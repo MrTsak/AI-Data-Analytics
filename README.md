@@ -1,49 +1,147 @@
 # Diabetes Data Analysis
 
-An educational machine-learning project with an initial set of 100,000 records: explore the data, compare two models and see how their estimates change, in your browser.
+**Machine Learning · Data Analysis · Interactive Visualisation**
 
-**Live demo:** [tsakioan.com/projects/diabetes](https://tsakioan.com/projects/diabetes/) · Greek version: [tsakioan.com/projects/diabetes/el](https://tsakioan.com/projects/diabetes/el/)
+An end-to-end educational machine learning project combining Python-based data analysis, predictive modelling and interactive browser-based visualisation.
 
-The Greek page (`web/el/index.html`) is a hand-written translation of `web/index.html`; both load the same scripts, and `web/js/i18n.js` holds the Greek text the scripts generate. When you change one page, change the other: `tests/js/pages.test.mjs` fails if their structure drifts apart.
+Originally developed as a desktop application for a Gatehouse Awards qualification, the project was later rebuilt with a shared Python analysis pipeline and a bilingual web application that runs entirely in the browser.
 
-![Dashboard hero](docs/screenshots/hero.png)
+[Live application](https://tsakioan.com/projects/diabetes/) · [Greek version](https://tsakioan.com/projects/diabetes/el/) · [Portfolio](https://tsakioan.com/)
 
-> **Educational machine-learning project. Not intended for medical use or diagnosis.** The results describe this dataset only and are not clinically validated. The model estimates do not measure anyone's actual personal risk of diabetes.
+| Cleaned data records | Best test-set ROC-AUC | Browser parity test cases |
+|:---:|:---:|:---:|
+| **96,128** | **0.963** | **198** |
 
-The project started as a CustomTkinter desktop app for a Gatehouse Awards qualification. It has since been rebuilt with a shared, tested Python pipeline and an interactive web version that runs entirely in the browser.
+![Diabetes Data Analysis dashboard](docs/screenshots/hero.png)
 
-## What it does
+> **Educational machine learning project. Not intended for medical use, diagnosis or clinical decision-making.** The results describe this dataset only and have not been clinically validated.
 
-- **Explore the data.** Compare the distributions of HbA1c, blood glucose, BMI and age for records with and without diabetes, plus the share of records with diabetes by gender, smoking history, hypertension and heart disease. A correlation heatmap and four research hypotheses with sources sit alongside.
-- **Group the records.** K-means clustering on age, BMI and HbA1c splits the records into three groups without using the diabetes outcome. Each group is then described by its actual centre and its proportion of records with diabetes.
-- **Compare models.** A Random Forest and a Logistic Regression are compared on ROC-AUC, recall, precision, F1 and accuracy, with ROC curves, confusion matrices and feature importance.
-- **Explore model predictions.** Change gender, age, BMI, HbA1c, glucose, hypertension, heart disease and smoking history, and both models' estimates update instantly in the browser; nothing is sent anywhere.
+## Project overview
 
-| Predictor | Model comparison |
+This project demonstrates the complete machine learning workflow, from data preparation and exploratory analysis to model training, evaluation and deployment in an interactive web application.
+
+The Python pipeline prepares the dataset, performs statistical analysis and clustering, trains predictive models and exports the results for use in the browser.
+
+The web application allows users to explore the dataset, compare model performance and interact with both predictive models without requiring a backend server.
+
+## Key features
+
+- Data cleaning, preprocessing and feature encoding.
+- Exploratory statistical analysis and interactive data visualisations.
+- K-means clustering with data-driven group descriptions.
+- Random Forest and Logistic Regression model comparison.
+- ROC curves, confusion matrices and feature importance visualisations.
+- Interactive model predictions calculated locally in the browser.
+- Responsive layouts with light and dark themes.
+- English and Greek language support.
+- Automated Python, JavaScript and browser testing.
+- Static deployment without external runtime dependencies.
+
+## Screenshots and demonstration
+
+| Interactive model predictions | Model performance comparison |
 |---|---|
-| ![Model predictions](docs/screenshots/predictor.png) | ![Model comparison](docs/screenshots/models.png) |
+| ![Interactive model predictions](docs/screenshots/predictor.png) | ![Model performance comparison](docs/screenshots/models.png) |
 
-| Dark mode | Phone |
+| Dark theme | Mobile interface |
 |---|---|
-| ![Explore section in dark mode](docs/screenshots/explore-dark.png) | ![Model predictions on a phone](docs/screenshots/phone.png) |
+| ![Data exploration in dark mode](docs/screenshots/explore-dark.png) | ![Mobile model predictions interface](docs/screenshots/phone.png) |
 
-## Results
+**[Explore the live application](https://tsakioan.com/projects/diabetes/)**
 
-On a held-out test set of 19,226 records (stratified 80/20 split):
+## Technology stack
+
+| Area | Technologies |
+|---|---|
+| Programming | Python, JavaScript |
+| Data processing | Pandas, NumPy |
+| Machine learning | scikit-learn |
+| Statistical visualisation | Matplotlib, Seaborn |
+| Web visualisation | D3.js, Observable Plot |
+| Web development | HTML, CSS, JavaScript |
+| Desktop application | CustomTkinter |
+| Testing | pytest, Node.js test runner, Playwright |
+| Continuous integration | GitHub Actions |
+| Deployment | GitHub Pages |
+
+## Data preparation and methodology
+
+### Data preparation
+
+The original dataset contains 100,000 records, including demographic information, health indicators and diabetes outcomes.
+
+| Preparation stage | Records |
+|---|---:|
+| Original dataset | 100,000 |
+| Duplicate records removed | 3,854 |
+| Records with gender recorded as "Other" excluded | 18 |
+| Final cleaned dataset | 96,128 |
+
+Duplicate records are removed before splitting to prevent identical records from appearing in both the training and test sets.
+
+The 18 records with gender recorded as "Other" are excluded because the sample is too small to support reliable modelling for that category.
+
+Smoking history is one-hot encoded, with "No info" used as the baseline category, avoiding an artificial numerical ordering.
+
+The preprocessing pipeline also handles missing outcomes, missing numerical and categorical values, and unrecognised categories:
+
+- Records without a diabetes outcome are removed.
+- Missing hypertension and heart disease values are replaced with the most common value.
+- Blank or unrecognised gender values are excluded in the same way as "Other".
+- Missing or unrecognised smoking history values are treated as "No info".
+
+Continuous missing values are filled using means calculated from the training set only, preventing information from the test set from influencing model training.
+
+### Exploratory data analysis
+
+The application explores:
+
+- Age, BMI, HbA1c and blood glucose distributions.
+- Differences between records with and without diabetes.
+- Relationships involving gender, smoking history, hypertension and heart disease.
+- Correlations between numerical variables.
+- Four research hypotheses supported by referenced sources.
+
+### Clustering
+
+K-means clustering groups records using age, BMI and HbA1c without using the diabetes outcome.
+
+Three clusters are generated and described using their actual centres and proportions of records labelled as having diabetes.
+
+### Predictive modelling
+
+The cleaned dataset is divided into stratified training and test sets using an 80/20 split.
+
+Two classification models are trained and evaluated:
+
+- Random Forest with 150 trees and a maximum depth of 7.
+- Logistic Regression.
+
+Both models are trained without class weights.
+
+### Model performance
+
+The models were evaluated on a held-out test set containing 19,226 records.
 
 | Metric | Random Forest | Logistic Regression |
-|---|---|---|
+|---|:---:|:---:|
 | ROC-AUC | **0.963** | 0.960 |
-| Recall (share of records with diabetes found) | **0.680** | 0.636 |
-| Precision (share of positive predictions that have diabetes) | **1.000** | 0.860 |
-| F1 | **0.809** | 0.731 |
+| Recall | **0.680** | 0.636 |
+| Precision | **1.000** | 0.860 |
+| F1 score | **0.809** | 0.731 |
 | Accuracy | **0.972** | 0.959 |
 
-The best model is chosen by ROC-AUC, not accuracy, because only 8.8% of the records have diabetes. The Random Forest ranks records slightly better (0.963 against 0.960), but it is a conservative detector: it classifies a record as positive only when it is confident. On the held-out test set, Random Forest correctly identified 1,153 of the 1,696 records labelled as having diabetes (68.0% recall), with no false positives. Logistic Regression correctly identified 1,078 records (63.6% recall) and produced 176 false positives. Random Forest performed better across all five reported evaluation metrics on this particular test set. Neither model is suitable for medical screening, and the results describe this dataset only.
+ROC-AUC is used as the primary model comparison metric because only 8.8% of the records are labelled as having diabetes, making accuracy alone potentially misleading.
 
-Both models are trained without class weights. The Low/Moderate/High model estimate bands are relative to the 8.8% rate (Moderate from 2×, High from 5×). The model predictions section is for comparing how inputs move each model's estimate, not for reading off anyone's actual risk. HbA1c and blood glucose carry most of the predictive signal.
+On the held-out test set, Random Forest correctly identified 1,153 of the 1,696 records labelled as having diabetes (68.0% recall), with no false positives. Logistic Regression correctly identified 1,078 records (63.6% recall) and produced 176 false positives.
 
-## Methodological limitations
+Random Forest performed better across all five reported evaluation metrics on this particular test set.
+
+The application's Low, Moderate and High model estimate bands are relative to the dataset's 8.8% rate, with Moderate beginning at twice that rate and High at five times that rate.
+
+These estimates demonstrate how changes in input variables affect model outputs. They must not be interpreted as an individual's actual probability of developing diabetes.
+
+### Methodological limitations
 
 - The reported results are based on a single 80/20 train-test split rather than cross-validation.
 - Classification metrics are reported at a decision threshold of 0.5.
@@ -52,108 +150,260 @@ Both models are trained without class weights. The Low/Moderate/High model estim
 - The reported metrics describe performance on the selected test set and do not establish clinical validity or generalisability to real-world populations.
 - The application is intended for educational purposes only and must not be used for medical diagnosis or clinical decision-making.
 
-## Dataset
+## Project architecture
 
-The dataset’s origin is not documented, so treat the results as illustrative.
+The project separates data analysis and model training from the browser-based presentation layer.
 
-The data file is **not included** in this repository. Its licence on Kaggle is "Data files © Original Authors", which does not grant permission to redistribute it, so the file is not published here.
+```mermaid
+flowchart TD
+    A[Original CSV dataset] --> B[Data preparation]
+    B --> C[Exploratory analysis]
+    B --> D[K-means clustering]
+    B --> E[Model training and evaluation]
+    C --> F[JSON export]
+    D --> F
+    E --> F
+    F --> G[Interactive web application]
+    G --> H[Data visualisations]
+    G --> I[Browser-based model predictions]
+    B --> J[Desktop application]
+    C --> J
+    D --> J
+    E --> J
+```
 
-To run the analysis or the tests:
+### Browser-based inference
 
-1. Open the [Diabetes Prediction Dataset by iammustafatz on Kaggle](https://www.kaggle.com/datasets/iammustafatz/diabetes-prediction-dataset) and read its licence terms.
-2. Download the CSV file and save it in this repository as `data/sample.csv`. The file stays on your machine and is ignored by git.
+Model training takes place in Python. The export pipeline produces:
 
-The published results in `web/data/` are summaries and models trained on the data. They contain no individual records: the cluster chart counts groups of at least 5 records, and the browser parity test uses synthetic inputs.
+- Statistical summaries and clustering results.
+- Logistic Regression scaler parameters, coefficients and intercept.
+- Random Forest tree structures, split thresholds and leaf probabilities.
 
-## Data preparation
+The JavaScript implementation reproduces the trained models' prediction logic, including scikit-learn's float32 input conversion.
 
-The dataset (`data/sample.csv`, not included, see below) has 100,000 records with gender, age, hypertension, heart disease, smoking history, BMI, HbA1c, blood glucose and the diabetes outcome. Preparation steps:
+Browser predictions are validated against Python model outputs using 198 synthetic test inputs, including edge cases and inputs located at tree split thresholds.
 
-- **3,854 exact duplicate rows are removed** before splitting, so identical records can't appear in both the training and test sets and inflate scores.
-- **18 records with gender "Other" are excluded.** That's too few to learn anything reliable from.
-- **Smoking history is one-hot encoded**, with "No info" as the baseline. Earlier versions used an arbitrary 0–5 number, which implied a false ordering.
-- In a replacement dataset, rows with no diabetes outcome are dropped, missing yes/no values (hypertension, heart disease) take the most common value, missing continuous values are filled with the training-set mean after the split (so test rows never influence it), blank or unrecognised genders are excluded like "Other", and unknown smoking values count as "No info".
+The permitted numerical difference is 0.000001.
+
+The application requires no backend inference service and sends no prediction inputs to an external server.
 
 ## Project structure
 
-```
-analysis/            Shared Python pipeline (used by both versions)
-  data.py            load, dedupe, encode
-  models.py          train + evaluate Random Forest and Logistic Regression
-  clustering.py      K-means with stable, data-driven group labels
-scripts/
-  export_web.py      run the pipeline, write web/data/*.json
-web/                 Static site: copy this folder to deploy
-  index.html, styles.css
-  js/                app.js, charts.js, predictor.js, models.js (model runtime)
-  data/              generated results and exported models
-  vendor/            d3, Observable Plot, DM Sans and Manrope fonts (with licences)
-main.py              Desktop app (original Gatehouse version, fixed)
-tests/               pytest, Node and browser tests
+```text
+AI-Data-Analytics/
+├── analysis/                   Shared Python analysis pipeline
+│   ├── data.py                 Loading, cleaning and feature encoding
+│   ├── models.py               Model training and evaluation
+│   └── clustering.py           K-means clustering and group descriptions
+├── scripts/
+│   └── export_web.py           Runs the pipeline and writes web/data/*.json
+├── main.py                     Desktop application (CustomTkinter)
+├── web/                        Static web application
+│   ├── index.html              English page
+│   ├── el/
+│   │   └── index.html          Greek page
+│   ├── styles.css
+│   ├── favicon.svg
+│   ├── og-image.png            English link-preview image
+│   ├── og-image-el.png         Greek link-preview image
+│   ├── js/
+│   │   ├── app.js              Page set-up and section content
+│   │   ├── charts.js           Chart builders
+│   │   ├── predictor.js        Interactive model predictions
+│   │   ├── models.js           Browser implementation of both models
+│   │   └── i18n.js             Greek text generated by the scripts
+│   ├── data/                   Generated statistics and exported models (JSON)
+│   └── vendor/                 D3.js, Observable Plot, DM Sans and Manrope, with their licences
+├── tests/
+│   ├── test_*.py               Python pipeline, export and desktop tests
+│   └── js/                     JavaScript parity and browser tests
+├── docs/
+│   ├── screenshots/            README screenshots
+│   └── superpowers/            Design specification and implementation plan
+├── .github/workflows/tests.yml GitHub Actions workflow
+├── requirements.txt            Python dependencies
+├── requirements-dev.txt        Python dependencies plus pytest
+└── LICENSE
 ```
 
-## Running it
+## Installation and usage
 
-Python 3.10 or newer is needed. Add the dataset first (see [Dataset](#dataset)).
+### Clone the repository
 
 ```bash
 git clone https://github.com/MrTsak/AI-Data-Analytics.git
 cd AI-Data-Analytics
-pip install -r requirements-dev.txt
 ```
 
-**Web version locally:**
+### Run the web application
+
+The committed model exports and statistical summaries allow the web application to run without downloading the original dataset or retraining the models.
 
 ```bash
 python -m http.server -d web 8000
-# open http://localhost:8000
 ```
 
-**Desktop version** (needs Tk; on Linux install `python3-tk`):
+Open:
+
+- English: http://localhost:8000/
+- Greek: http://localhost:8000/el/
+
+No frontend build process is required.
+
+### Set up the Python environment
+
+Python 3.10 or newer is the intended environment.
+
+Create and activate a virtual environment before installing the project dependencies.
+
+Linux and macOS:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+Windows (PowerShell):
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+Windows (Command Prompt):
+
+```bat
+py -m venv .venv
+.venv\Scripts\activate.bat
+```
+
+Then install the dependencies:
+
+```bash
+pip install -r requirements-dev.txt
+```
+
+### Run the desktop application
+
+The desktop application represents the original version developed for the Gatehouse Awards qualification and uses the shared Python analysis pipeline.
+
+Download the dataset as described in the [Dataset and attribution](#dataset-and-attribution) section before running:
 
 ```bash
 python main.py
 ```
 
-**Regenerate the web data** after changing the pipeline or dataset:
+Tkinter is required. On Linux, this may require installing the `python3-tk` system package.
+
+### Regenerate the web data
+
+After obtaining the dataset and installing the Python dependencies:
 
 ```bash
 python scripts/export_web.py
 ```
 
-## Deploying to a website
+This runs the analysis pipeline and generates the JSON files used by the web application.
 
-`web/` is a self-contained static site. It makes no external requests, uses only relative paths, and needs no build step. Copy the whole folder to your host under any path, for example:
+### Static deployment
 
-```
-your-site/
-  projects/
-    diabetes/   ← contents of web/
-```
+The `web/` directory is a self-contained static website using relative paths and bundled runtime dependencies.
 
-It then works at `https://your-site/projects/diabetes/`. Link to it with the trailing slash, since some hosts don't add it automatically and the page's relative paths need it. Any static host works (plain HTML hosting, GitHub Pages, Netlify and so on).
+It can be deployed to GitHub Pages or another static hosting service without a frontend build process or backend server.
 
-## How the browser predictions work
+When deploying under a subdirectory, use a trailing slash in the application URL to ensure relative paths resolve correctly.
 
-Training happens in Python. `export_web.py` writes:
+## Testing and reproducibility
 
-- the Logistic Regression's scaler means and scales, coefficients and intercept (`model_lr.json`)
-- every Random Forest tree as compact arrays of split feature, threshold, children and leaf probability (`model_rf.json`, about 240 KB)
+The project includes Python pipeline tests, model export tests, JavaScript prediction parity tests and browser-based integration tests.
 
-`web/js/models.js` reimplements prediction for both, including scikit-learn's float32 input cast. A parity test checks that the browser's probabilities match scikit-learn's to within 1e-6 on 198 cases, including extreme values and inputs that sit exactly on split thresholds.
-
-## Tests
-
-The tests and the export script need the dataset file in `data/sample.csv` (see [Dataset](#dataset)).
+### Python tests
 
 ```bash
-python -m pytest tests                 # pipeline, export, desktop (desktop tests need a display)
-xvfb-run -a python -m pytest tests     # include desktop tests on a headless Linux box
-node --test tests/js/*.test.mjs        # JS/Python parity + browser smoke test (Playwright)
+python -m pytest tests
 ```
 
-The smoke test serves `web/` under `/projects/diabetes/`, checks that every chart renders, and checks that the model estimates respond to input.
+Some Python tests require the original dataset at `data/sample.csv`.
+
+Desktop tests additionally require Tkinter and a graphical display. On headless Linux systems, a virtual display can be used:
+
+```bash
+xvfb-run -a python -m pytest tests
+```
+
+### JavaScript and browser tests
+
+The GitHub Actions workflow uses Node.js 22. Install Playwright 1.63.0 and its Chromium browser with the same commands as the workflow:
+
+```bash
+npm install --no-save --no-package-lock playwright@1.63.0
+npx playwright install --with-deps chromium
+```
+
+Then run:
+
+```bash
+node --test tests/js/*.test.mjs
+```
+
+These tests verify model prediction parity, chart rendering, interactive model predictions and consistency between the English and Greek pages.
+
+The committed export files allow the JavaScript and browser tests to run without access to the original dataset.
+
+### Reproducibility
+
+Regenerating the original model results requires access to the dataset and a compatible Python environment.
+
+The original dataset is not distributed with this repository, and the exact dependency versions used to generate the published model exports have not been recorded.
+
+Consequently, identical retraining results across different environments cannot currently be guaranteed.
+
+## Dataset and attribution
+
+The project uses the [Diabetes Prediction Dataset by iammustafatz](https://www.kaggle.com/datasets/iammustafatz/diabetes-prediction-dataset), available on Kaggle.
+
+The dataset's original provenance is not documented.
+
+The dataset is not included in this repository. Its Kaggle licence is listed as "Data files © Original Authors" and does not grant permission to redistribute the file.
+
+To obtain the dataset:
+
+1. Visit the dataset page and review its licence terms.
+2. Download the CSV file.
+3. Save it as `data/sample.csv` inside the repository.
+
+The dataset is excluded from Git tracking.
+
+The published JSON files contain statistical summaries and trained model parameters rather than individual dataset records. Cluster visualisations use groups of at least five records, and browser parity tests use synthetic inputs.
+
+## Maintenance and development
+
+The English and Greek web pages are maintained separately while sharing the same application scripts.
+
+Greek text generated dynamically by JavaScript is maintained in `web/js/i18n.js`.
+
+Changes to the English page should be reflected in the Greek page. Automated tests verify that their structures remain consistent.
+
+The live application is hosted as part of the [personal portfolio repository](https://github.com/MrTsak/tsakioan-portfolio). Updates should be synchronised using the documented workflow in that repository.
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). Bundled third-party files in `web/vendor/` keep their own licences: d3 (ISC), Observable Plot (ISC), and the DM Sans and Manrope fonts (SIL Open Font License), the same fonts as tsakioan.com.
+Copyright (c) 2025-2026 Ioannis Tsakalidis.
+
+The original project source code is distributed under the MIT Licence. See [LICENSE](LICENSE).
+
+Bundled third-party dependencies retain their respective licences:
+
+- D3.js — ISC Licence.
+- Observable Plot — ISC Licence.
+- DM Sans — SIL Open Font License.
+- Manrope — SIL Open Font License.
+
+The dataset is subject to its own licence and is not redistributed with this project.
+
+---
+
+Developed by [Ioannis Tsakalidis](https://tsakioan.com/).
+
+[Portfolio](https://tsakioan.com/) · [GitHub](https://github.com/MrTsak) · [LinkedIn](https://www.linkedin.com/in/tsak/)
