@@ -221,7 +221,8 @@ AI-Data-Analytics/
 ├── docs/
 │   ├── screenshots/            README screenshots
 │   └── superpowers/            Design specification and implementation plan
-├── .github/workflows/tests.yml GitHub Actions workflow
+├── .github/
+│   └── workflows/tests.yml     GitHub Actions workflow
 ├── requirements.txt            Python dependencies
 ├── requirements-dev.txt        Python dependencies plus pytest
 └── LICENSE
