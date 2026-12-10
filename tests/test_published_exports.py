@@ -13,7 +13,7 @@ import pytest
 
 from analysis.data import FEATURES
 from scripts.export_web import FILES, rf_predict_from_json
-from tests.conftest import WEB_DATA, lr_predict_from_json
+from tests.conftest import WEB_DATA, assert_parity, lr_predict_from_json
 
 
 def _load(name):
@@ -40,14 +40,14 @@ def test_published_random_forest_matches_parity_fixture(parity):
     X, want, _ = parity
     model = _load("model_rf.json")
     assert model["features"] == FEATURES
-    assert np.allclose([rf_predict_from_json(model, row) for row in X], want, atol=1e-6)
+    assert_parity([rf_predict_from_json(model, row) for row in X], want)
 
 
 def test_published_logistic_regression_matches_parity_fixture(parity):
     X, _, want = parity
     model = _load("model_lr.json")
     assert model["features"] == FEATURES
-    assert np.allclose(lr_predict_from_json(model, X), want, atol=1e-6)
+    assert_parity(lr_predict_from_json(model, X), want)
 
 
 def test_summary_counts_are_consistent():

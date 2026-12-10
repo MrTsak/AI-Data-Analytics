@@ -16,7 +16,7 @@ from analysis.data import FEATURES, SMOKING_LABELS, encode_patient, load_dataset
 from analysis.models import MODEL_NAMES, train_models
 from scripts.export_web import FILES, main, rf_predict_from_json
 from tests import synthetic
-from tests.conftest import ROOT, lr_predict_from_json
+from tests.conftest import ROOT, assert_parity, lr_predict_from_json
 
 SMOKING_COLS = [f for f in FEATURES if f.startswith("smoking_")]
 
@@ -221,7 +221,7 @@ def test_rf_json_matches_sklearn(exported):
     model = _load(d, "model_rf.json")
     X = ctx.X_test.iloc[:500]
     got = np.array([rf_predict_from_json(model, row) for row in X.to_numpy()])
-    assert np.allclose(got, ctx.rf.predict_proba(X)[:, 1], atol=1e-6)
+    assert_parity(got, ctx.rf.predict_proba(X)[:, 1])
 
 
 def test_lr_json_matches_sklearn(exported):
@@ -229,7 +229,7 @@ def test_lr_json_matches_sklearn(exported):
     model = _load(d, "model_lr.json")
     assert model["features"] == FEATURES
     X = ctx.X_test
-    assert np.allclose(lr_predict_from_json(model, X.to_numpy()), ctx.lr.predict_proba(X)[:, 1], atol=1e-6)
+    assert_parity(lr_predict_from_json(model, X.to_numpy()), ctx.lr.predict_proba(X)[:, 1])
 
 
 def test_parity_cases_match_both_models(exported):
@@ -238,10 +238,10 @@ def test_parity_cases_match_both_models(exported):
     X = pd.DataFrame([c["input"] for c in cases])[FEATURES]
     rf, lr = _load(d, "model_rf.json"), _load(d, "model_lr.json")
     want_rf, want_lr = np.array([c["rf"] for c in cases]), np.array([c["lr"] for c in cases])
-    assert np.allclose(ctx.rf.predict_proba(X)[:, 1], want_rf, atol=1e-12)
-    assert np.allclose(ctx.lr.predict_proba(X)[:, 1], want_lr, atol=1e-12)
-    assert np.allclose([rf_predict_from_json(rf, row) for row in X.to_numpy()], want_rf, atol=1e-6)
-    assert np.allclose(lr_predict_from_json(lr, X.to_numpy()), want_lr, atol=1e-6)
+    assert_parity(ctx.rf.predict_proba(X)[:, 1], want_rf, tolerance=1e-12)
+    assert_parity(ctx.lr.predict_proba(X)[:, 1], want_lr, tolerance=1e-12)
+    assert_parity([rf_predict_from_json(rf, row) for row in X.to_numpy()], want_rf)
+    assert_parity(lr_predict_from_json(lr, X.to_numpy()), want_lr)
 
 
 def test_export_handles_messy_replacement_dataset(tmp_path, messy_csv):

@@ -229,7 +229,7 @@ AI-Data-Analytics/
 ├── requirements-desktop.txt    Desktop application dependencies (includes the core)
 ├── requirements-dev.txt        Full development environment (desktop plus pytest)
 ├── constraints.in              Input for constraints.txt
-├── constraints.txt             Exact versions of the verified Python 3.12 environment
+├── constraints.txt             Exact versions verified on Python 3.12 (Linux x86-64)
 └── LICENSE
 ```
 
@@ -304,13 +304,13 @@ Full development environment, including the tests:
 pip install -r requirements-dev.txt
 ```
 
-To install the exact versions verified in continuous integration on Python 3.12, add the constraints file:
+To install the exact versions verified on Python 3.12 under Linux (x86-64), add the constraints file:
 
 ```bash
 pip install -r requirements-dev.txt -c constraints.txt
 ```
 
-The constraints file applies to Python 3.12. On other supported versions, install without it. See [Reproducibility](#reproducibility) for what these versions do and do not represent.
+The constraints file applies to Python 3.12. This exact environment has been verified only on Linux (x86-64), not independently on Windows or macOS. On other supported Python versions, install without it. See [Reproducibility](#reproducibility) for what these versions do and do not represent.
 
 ### Run the desktop application
 
@@ -376,6 +376,8 @@ The desktop tests currently require Tkinter and an X display, detected through t
 xvfb-run -a python -m pytest tests -rs
 ```
 
+Continuous integration also sets `REQUIRE_SYNTHETIC=1`, which fails the run unless every synthetic, published export and synthetic desktop test that was collected runs and passes. The original-dataset tests are then the only permitted skips.
+
 To run only the desktop tests, and make them fail if Tkinter or the display is missing or if any synthetic desktop test does not run and pass, set `REQUIRE_DESKTOP=1`, as continuous integration does:
 
 ```bash
@@ -422,7 +424,7 @@ The original dataset is not distributed with this repository, and the exact depe
 
 The pinned dependency constraints describe a newly verified testing environment. They do not represent the historical training environment used to generate the published model exports. Identical retraining results cannot currently be guaranteed.
 
-`constraints.txt` was generated from `constraints.in` on Ubuntu 24.04 (x86-64) with Python 3.12.3, pip 26.1.1, pip-tools 7.5.3 and click 8.2.1:
+`constraints.txt` was generated from `constraints.in` on Ubuntu 24.04 (x86-64) with Python 3.12.3, pip 26.1.1, pip-tools 7.5.3 and click 8.2.1. It has been verified on Python 3.12 under Linux (x86-64) only: locally and in the Ubuntu jobs of continuous integration. It has not been independently verified on Windows or macOS:
 
 ```bash
 python -m pip install pip==26.1.1 pip-tools==7.5.3 click==8.2.1

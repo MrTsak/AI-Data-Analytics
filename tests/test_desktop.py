@@ -30,7 +30,7 @@ else:
     ctk = pytest.importorskip("customtkinter")
 
 
-@pytest.fixture(scope="module", params=["synthetic", "original"])
+@pytest.fixture(scope="module", params=["synthetic", pytest.param("original", marks=pytest.mark.original_dataset)])
 def app(request):
     import main
 

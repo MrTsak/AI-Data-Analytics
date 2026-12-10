@@ -41,6 +41,10 @@ jobs:
     name: Python ${{ matrix.python-version }} tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # REQUIRE_SYNTHETIC=1 fails the run unless every dataset-independent test runs and passes:
+    # only original-dataset tests may skip, because the dataset is not available in CI.
+    env:
+      REQUIRE_SYNTHETIC: "1"
     strategy:
       fail-fast: false
       matrix:
@@ -73,6 +77,10 @@ jobs:
     name: Desktop tests (Python 3.12, Xvfb)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # REQUIRE_SYNTHETIC=1 fails the run unless every dataset-independent test runs and passes:
+    # only original-dataset tests may skip, because the dataset is not available in CI.
+    env:
+      REQUIRE_SYNTHETIC: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -101,6 +109,10 @@ jobs:
     name: Lowest direct dependencies (Python ${{ matrix.python-version }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # REQUIRE_SYNTHETIC=1 fails the run unless every dataset-independent test runs and passes:
+    # only original-dataset tests may skip, because the dataset is not available in CI.
+    env:
+      REQUIRE_SYNTHETIC: "1"
     strategy:
       fail-fast: false
       matrix:

@@ -1,3 +1,4 @@
-# Input for constraints.txt, the exact versions of the verified Python 3.12 test environment.
+# Input for constraints.txt, the exact versions of the test environment verified on Python 3.12
+# under Linux (x86-64).
 # Regenerate constraints.txt with the command in the README's "Reproducibility" section.
 -r requirements-dev.txt
