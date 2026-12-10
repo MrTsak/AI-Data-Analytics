@@ -29,13 +29,17 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      # No package.json: install Playwright for this run only, plus the Chromium it drives.
+      # No package.json: install Playwright for this run only, plus the browsers it drives. The
+      # Content Security Policy tests run in Chromium, Firefox and WebKit; the other browser tests
+      # use Chromium.
       - run: npm install --no-save --no-package-lock playwright@1.63.0
-      - run: npx playwright install --with-deps chromium
-      # REQUIRE_BROWSER makes the browser tests fail instead of skipping if Playwright is missing.
+      - run: npx playwright install --with-deps chromium firefox webkit
+      # REQUIRE_BROWSER makes the browser tests fail instead of skipping if Playwright is missing;
+      # REQUIRE_ALL_BROWSERS makes the CSP tests fail if Firefox or WebKit cannot start.
       - run: node --test tests/js/*.test.mjs
         env:
           REQUIRE_BROWSER: "1"
+          REQUIRE_ALL_BROWSERS: "1"
 
   python:
     name: Python ${{ matrix.python-version }} tests
