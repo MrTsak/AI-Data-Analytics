@@ -34,7 +34,7 @@ The web application allows users to explore the dataset, compare model performan
 - Interactive model predictions calculated locally in the browser.
 - Responsive layouts with light and dark themes.
 - English and Greek language support.
-- Automated Python, JavaScript and browser testing.
+- Automated Python, JavaScript and browser tests, with JavaScript and browser tests currently run in continuous integration.
 - Static deployment without external runtime dependencies.
 
 ## Screenshots and demonstration
@@ -184,7 +184,7 @@ The JavaScript implementation reproduces the trained models' prediction logic, i
 
 Browser predictions are validated against Python model outputs using 198 synthetic test inputs, including edge cases and inputs located at tree split thresholds.
 
-The permitted numerical difference is 0.000001.
+The absolute numerical difference must be smaller than 0.000001.
 
 The application requires no backend inference service and sends no prediction inputs to an external server.
 
@@ -325,9 +325,9 @@ The project includes Python pipeline tests, model export tests, JavaScript predi
 python -m pytest tests
 ```
 
-Some Python tests require the original dataset at `data/sample.csv`.
+Most Python tests require the original dataset at `data/sample.csv`.
 
-Desktop tests additionally require Tkinter and a graphical display. On headless Linux systems, a virtual display can be used:
+The desktop tests currently require Tkinter and an X display, detected through the `DISPLAY` environment variable. They may therefore be skipped on Windows and macOS. On headless Linux systems, a virtual display can be used:
 
 ```bash
 xvfb-run -a python -m pytest tests
