@@ -124,7 +124,7 @@
           <li>The data: an initial set of 100,000 records. After removing 3,854 duplicate records and 18 records with “Other” in the gender field, 96,128 records remained. They were split into a training set (80%) and a test set (20%), keeping the same share of records with diabetes in each.</li>
           <li>The models: a Random Forest (150 trees, depth 7) and a logistic regression, both trained on the training set only. Missing values were filled with averages calculated from the training set alone, so the test set never influenced training.</li>
           <li>Evaluation: ROC-AUC, recall, precision, F1 and the share of correct predictions (accuracy). Only 8.8% of records have diabetes, so accuracy alone can look high while a model misses cases. Metrics that need a class decision use a 0.5 threshold.</li>
-          <li>Checks: the pipeline has automated tests. On 200 test inputs, the estimates calculated in the browser matched the Python models to within 0.000001.</li>
+          <li>Checks: the pipeline has automated tests. On 198 test inputs, the estimates calculated in the browser matched the Python models to within 0.000001.</li>
           <li>Limitations: the dataset has no information on lifestyle, diet, family history or genetic factors, and the origin of the original records is not documented. The results have not been validated clinically or on an independent population. Neither model is suitable for medical screening.</li>
         </ul>
       </div>

@@ -34,14 +34,23 @@ On a held-out test set of 19,226 records (stratified 80/20 split):
 | Metric | Random Forest | Logistic Regression |
 |---|---|---|
 | ROC-AUC | **0.963** | 0.960 |
-| Recall (share of records with diabetes found) | 0.680 | **0.636** |
+| Recall (share of records with diabetes found) | **0.680** | 0.636 |
 | Precision (share of positive predictions that have diabetes) | **1.000** | 0.860 |
 | F1 | **0.809** | 0.731 |
 | Accuracy | **0.972** | 0.959 |
 
-The best model is chosen by ROC-AUC, not accuracy, because only 8.8% of the records have diabetes. The Random Forest ranks records slightly better (0.963 against 0.960), but it is a conservative detector: it classifies a record as positive only when it is confident. In the test set it made no false positives, yet it missed 543 of the 1,696 records with diabetes. The Logistic Regression found more of them (64%) at the cost of 176 false positives. Neither model is suitable for medical screening, and the results describe this dataset only.
+The best model is chosen by ROC-AUC, not accuracy, because only 8.8% of the records have diabetes. The Random Forest ranks records slightly better (0.963 against 0.960), but it is a conservative detector: it classifies a record as positive only when it is confident. On the held-out test set, Random Forest correctly identified 1,153 of the 1,696 records labelled as having diabetes (68.0% recall), with no false positives. Logistic Regression correctly identified 1,078 records (63.6% recall) and produced 176 false positives. Random Forest performed better across all five reported evaluation metrics on this particular test set. Neither model is suitable for medical screening, and the results describe this dataset only.
 
-Both models are trained without class weights, so their probabilities are already on the dataset's own scale (on simulated data with a known 6% risk, the average prediction matched the observed rate). The Low/Moderate/High model estimate bands are relative to the 8.8% rate (Moderate from 2×, High from 5×). The model predictions section is for comparing how inputs move each model's estimate, not for reading off anyone's actual risk. HbA1c and blood glucose carry most of the predictive signal.
+Both models are trained without class weights. The Low/Moderate/High model estimate bands are relative to the 8.8% rate (Moderate from 2×, High from 5×). The model predictions section is for comparing how inputs move each model's estimate, not for reading off anyone's actual risk. HbA1c and blood glucose carry most of the predictive signal.
+
+## Methodological limitations
+
+- The reported results are based on a single 80/20 train-test split rather than cross-validation.
+- Classification metrics are reported at a decision threshold of 0.5.
+- The dataset exhibits unusually strong separation between classes in some HbA1c and blood glucose ranges. This may contribute to the high reported model performance.
+- The origin and labelling process of the dataset have not been independently verified.
+- The reported metrics describe performance on the selected test set and do not establish clinical validity or generalisability to real-world populations.
+- The application is intended for educational purposes only and must not be used for medical diagnosis or clinical decision-making.
 
 ## Dataset
 
@@ -131,7 +140,7 @@ Training happens in Python. `export_web.py` writes:
 - the Logistic Regression's scaler means and scales, coefficients and intercept (`model_lr.json`)
 - every Random Forest tree as compact arrays of split feature, threshold, children and leaf probability (`model_rf.json`, about 240 KB)
 
-`web/js/models.js` reimplements prediction for both, including scikit-learn's float32 input cast. A parity test checks that the browser's probabilities match scikit-learn's to within 1e-6 on 200 cases, including extreme values and inputs that sit exactly on split thresholds.
+`web/js/models.js` reimplements prediction for both, including scikit-learn's float32 input cast. A parity test checks that the browser's probabilities match scikit-learn's to within 1e-6 on 198 cases, including extreme values and inputs that sit exactly on split thresholds.
 
 ## Tests
 
