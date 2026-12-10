@@ -342,6 +342,31 @@ It can be deployed to GitHub Pages or another static hosting service without a f
 
 When deploying under a subdirectory, use a trailing slash in the application URL to ensure relative paths resolve correctly.
 
+### Content Security Policy
+
+Both pages carry a Content Security Policy and a referrer policy as `<meta>` tags, directly after `<meta charset>` and before anything that runs or loads. Meta tags are used because GitHub Pages, which hosts the live application, cannot send custom HTTP headers.
+
+```text
+default-src 'none'; script-src 'self' <inline script hash>; style-src 'self' <Plot style hash>;
+img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none';
+object-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'
+```
+
+- Scripts, styles, fonts, images and data load only from the site itself. Nothing is loaded from another origin.
+- No inline code runs except the small theme script in each page's `<head>`, allowed by its SHA-256 hash. `'unsafe-inline'` and `'unsafe-eval'` are not used.
+- `style-src` allows the stylesheet and the one `<style>` element that Observable Plot adds when it draws a chart, by its hash. Inline `style="…"` attributes are blocked, so the scripts set styles through `element.style`, which the policy allows.
+- Trusted Types (`require-trusted-types-for 'script'` with no policies) blocks HTML-string DOM writes such as `innerHTML`. The scripts build the page with DOM methods and `textContent`. Trusted Types is enforced in Chrome and Edge 83+, Firefox 148+ and Safari 26+. Older browsers ignore these two directives and still apply the rest of the policy; the application does not use the Trusted Types API, so it works the same in every browser.
+- `<meta name="referrer" content="strict-origin-when-cross-origin">` sends only the site's origin, never the page address, to other sites, and nothing over HTTP.
+
+A meta-tag policy cannot set `frame-ancestors`, violation reporting or `sandbox`, and cannot replace headers such as HSTS or `X-Content-Type-Options`; these need a host that can send HTTP headers.
+
+**When you change an inline script or the vendored libraries:**
+
+- Any change to the theme script, even whitespace, changes its hash. Avoid new inline scripts and styles: put code in `web/js/` and styles in `styles.css`. If an inline script must change, update the hash in the CSP of both pages. `node --test tests/js/csp.test.mjs` fails and prints the expected hash.
+- Do not use `innerHTML`, `insertAdjacentHTML`, `document.write`, D3's `selection.html()`, `eval`, `new Function` or `setAttribute('style', …)`. The tests reject them, and the browser would block them.
+- The `style-src` hash belongs to the runtime stylesheet of Observable Plot 0.6.16. After upgrading Plot, run the CSP tests: if Plot's stylesheet changed, the browser test fails and shows the new hash. Replace `PLOT_STYLE_HASHES` in `tests/js/csp.test.mjs` and the hash in both pages' CSP.
+- The live copy in the portfolio repository is synchronised from `web/` unchanged, so the policy is maintained here.
+
 ## Testing and reproducibility
 
 The project includes Python pipeline tests, model export tests, JavaScript prediction parity tests and browser-based integration tests.
@@ -401,13 +426,15 @@ node --test tests/js/*.test.mjs
 
 These tests verify model prediction parity, chart rendering, interactive model predictions and consistency between the English and Greek pages.
 
+`tests/js/csp.test.mjs` checks the [Content Security Policy](#content-security-policy). Static checks confirm that the policy is strict, comes first in `<head>`, and lists exactly the hashes of the inline scripts, and that the pages and scripts contain no inline event handlers, style attributes or HTML-string DOM writes. Browser checks use every section, both languages and both themes with zero CSP violations, confirm that the only runtime `<style>` is Plot's hashed stylesheet, and show that injected inline scripts, event handlers, style attributes, external resources and `innerHTML` writes are blocked. They run in Chromium, and also in Firefox and WebKit when those are installed (`npx playwright install firefox webkit`). Set `REQUIRE_ALL_BROWSERS=1` to make a missing browser fail the run, as continuous integration does.
+
 The committed export files allow the JavaScript and browser tests to run without access to the original dataset.
 
 ### Continuous integration
 
 The GitHub Actions workflow runs on every pull request and on every push to `master`:
 
-- **JavaScript and browser tests**, as described above.
+- **JavaScript and browser tests**, as described above, with the CSP tests in Chromium, Firefox and WebKit.
 - **Python tests** on Python 3.11, 3.12, 3.13 and 3.14: the synthetic tests and the published export tests. Python 3.12 installs the exact versions in `constraints.txt`. The other versions install the newest versions the requirement ranges allow.
 - **Desktop tests** on Python 3.12 under Xvfb, with `REQUIRE_DESKTOP=1`.
 - **Lowest direct dependencies** on Python 3.11 and 3.12: every direct dependency is installed at the lowest version its requirements file allows, and the Python and desktop tests are run against it.
@@ -459,7 +486,7 @@ Greek text generated dynamically by JavaScript is maintained in `web/js/i18n.js`
 
 Changes to the English page should be reflected in the Greek page. Automated tests verify that their structures remain consistent.
 
-The live application is hosted as part of the [personal portfolio repository](https://github.com/MrTsak/tsakioan-portfolio). Updates should be synchronised using the documented workflow in that repository.
+The live application is hosted as part of the [personal portfolio repository](https://github.com/MrTsak/tsakioan-portfolio). Updates should be synchronised using the documented workflow in that repository. This repository is the source of truth for the application, including the Content Security Policy in its pages: make changes here first, then copy `web/` to the portfolio unchanged.
 
 ## Licence
 

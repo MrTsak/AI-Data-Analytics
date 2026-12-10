@@ -66,14 +66,36 @@ function mount(el, ...nodes) {
 }
 
 // Legend keys draw the same cue as the chart: bar fill, outline, line style or dot shape.
+// They are built as DOM nodes, with colours set through element.style, so the page's Content
+// Security Policy (no inline style attributes) and Trusted Types (no innerHTML) allow them.
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function swatchBox(css) {
+  const i = document.createElement('i');
+  i.className = 'swatch';
+  i.style.cssText = css;
+  return i;
+}
+
+function svgKey(className, viewBox, tag, attrs) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', className);
+  svg.setAttribute('viewBox', viewBox);
+  svg.setAttribute('aria-hidden', 'true');
+  const shape = document.createElementNS(SVG_NS, tag);
+  for (const [name, value] of Object.entries(attrs)) shape.setAttribute(name, value);
+  svg.append(shape);
+  return svg;
+}
+
 const SWATCH = {
-  solid: (c) => `<i class="swatch" style="background:${c};opacity:.75"></i>`,
-  outline: (c) => `<i class="swatch" style="border:2px solid ${c};background:color-mix(in srgb, ${c} 30%, transparent)"></i>`,
-  line: (c) => `<svg class="key" viewBox="0 0 26 10" aria-hidden="true"><line x1="1" y1="5" x2="25" y2="5" stroke="${c}" stroke-width="2.5"/></svg>`,
-  dash: (c) => `<svg class="key" viewBox="0 0 26 10" aria-hidden="true"><line x1="1" y1="5" x2="25" y2="5" stroke="${c}" stroke-width="2.5" stroke-dasharray="7 4"/></svg>`,
-  circle: (c) => `<svg class="key key-dot" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="${c}"/></svg>`,
-  square: (c) => `<svg class="key key-dot" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" fill="${c}"/></svg>`,
-  triangle: (c) => `<svg class="key key-dot" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .8 11.4 10.6H.6z" fill="${c}"/></svg>`,
+  solid: (c) => swatchBox(`background:${c};opacity:.75`),
+  outline: (c) => swatchBox(`border:2px solid ${c};background:color-mix(in srgb, ${c} 30%, transparent)`),
+  line: (c) => svgKey('key', '0 0 26 10', 'line', { x1: 1, y1: 5, x2: 25, y2: 5, stroke: c, 'stroke-width': 2.5 }),
+  dash: (c) => svgKey('key', '0 0 26 10', 'line', { x1: 1, y1: 5, x2: 25, y2: 5, stroke: c, 'stroke-width': 2.5, 'stroke-dasharray': '7 4' }),
+  circle: (c) => svgKey('key key-dot', '0 0 12 12', 'circle', { cx: 6, cy: 6, r: 5, fill: c }),
+  square: (c) => svgKey('key key-dot', '0 0 12 12', 'rect', { x: 1.5, y: 1.5, width: 9, height: 9, fill: c }),
+  triangle: (c) => svgKey('key key-dot', '0 0 12 12', 'path', { d: 'M6 .8 11.4 10.6H.6z', fill: c }),
 };
 
 function legend(items) {
@@ -81,7 +103,7 @@ function legend(items) {
   p.className = 'legend';
   for (const [label, color, kind = 'solid'] of items) {
     const s = document.createElement('span');
-    s.innerHTML = SWATCH[kind](color);
+    s.append(SWATCH[kind](color));
     s.append(typeof label === 'string' ? t(label) : label.text);
     p.append(s);
   }
@@ -145,13 +167,30 @@ function renderText(d) {
 
 function renderMetricsTable(models) {
   const rows = [['auc', 'ROC-AUC'], ['recall', 'Recall'], ['precision', 'Precision'], ['f1', 'F1 score'], ['accuracy', 'Accuracy']];
-  const head = `<thead><tr><th scope="col">${t('Metric')}</th>${MODEL_NAMES.map((n) => `<th scope="col">${modelName(n)}</th>`).join('')}</tr></thead>`;
-  const body = rows.map(([key, label]) => {
+  // Built as DOM nodes with textContent rather than an HTML string (see legend()).
+  const cell = (tag, text, scope) => {
+    const c = document.createElement(tag);
+    if (scope) c.scope = scope;
+    c.textContent = text;
+    return c;
+  };
+  const headRow = document.createElement('tr');
+  headRow.append(cell('th', t('Metric'), 'col'), ...MODEL_NAMES.map((n) => cell('th', modelName(n), 'col')));
+  const head = document.createElement('thead');
+  head.append(headRow);
+  const body = document.createElement('tbody');
+  for (const [key, label] of rows) {
     const vals = MODEL_NAMES.map((n) => models.metrics[n][key]);
     const max = Math.max(...vals);
-    return `<tr><th scope="row">${t(label)}</th>${vals.map((v) => `<td class="${v === max ? 'best' : ''}">${num(v, 3)}</td>`).join('')}</tr>`;
-  }).join('');
-  $('#metrics-table').innerHTML = `${head}<tbody>${body}</tbody>`;
+    const tr = document.createElement('tr');
+    tr.append(cell('th', t(label), 'row'), ...vals.map((v) => {
+      const td = cell('td', num(v, 3));
+      td.className = v === max ? 'best' : '';
+      return td;
+    }));
+    body.append(tr);
+  }
+  $('#metrics-table').replaceChildren(head, body);
 }
 
 function renderFindings(d) {
