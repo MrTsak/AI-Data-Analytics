@@ -6,7 +6,7 @@ from tests.conftest import DATA
 SMOKING_COLS = [f for f in FEATURES if f.startswith("smoking_")]
 
 
-def test_drops_duplicates():
+def test_drops_duplicates(real_dataset):
     ds = load_dataset(DATA)
     assert ds.n_original == 100_000
     assert ds.n_duplicates == 3854
@@ -14,20 +14,20 @@ def test_drops_duplicates():
     assert not ds.raw.duplicated().any()
 
 
-def test_excludes_other_gender():
+def test_excludes_other_gender(real_dataset):
     ds = load_dataset(DATA)
     assert ds.n_other_gender > 0
     assert set(ds.raw["gender"]) == {"Female", "Male"}
 
 
-def test_features_one_hot():
+def test_features_one_hot(real_dataset):
     ds = load_dataset(DATA)
     assert list(ds.X.columns) == FEATURES
     assert (ds.X[SMOKING_COLS].sum(axis=1) <= 1).all()
     assert len(ds.X) == len(ds.y) == len(ds.raw)
 
 
-def test_encode_patient_matches_X():
+def test_encode_patient_matches_X(real_dataset):
     ds = load_dataset(DATA)
     for i in [0, 5, 123, 4567]:
         row = ds.raw.iloc[i].to_dict()

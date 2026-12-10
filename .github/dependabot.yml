@@ -1,0 +1,32 @@
+# Monthly dependency updates, grouped to keep pull requests few. Every update runs the full CI.
+# Updates change only the test environment: they never retrain or regenerate web/data/.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: monthly
+    # Keep the tested version ranges in the requirements files unless a new release falls
+    # outside them; constraints.txt (pip-compile output) is regenerated to the new versions.
+    versioning-strategy: increase-if-necessary
+    groups:
+      python-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Known breaking releases, excluded by the upper bounds in the requirements files:
+      # scikit-learn 1.14 removes LogisticRegression's `C`, used by analysis/models.py, and
+      # Matplotlib 3.13 removes a box-plot option that seaborn 0.13 uses in the desktop app.
+      - dependency-name: scikit-learn
+        versions: [">=1.14"]
+      - dependency-name: matplotlib
+        versions: [">=3.13"]
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"]
+    open-pull-requests-limit: 3

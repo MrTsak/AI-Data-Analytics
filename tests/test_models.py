@@ -6,7 +6,7 @@ from tests.conftest import DATA
 
 
 @pytest.fixture(scope="module")
-def results():
+def results(real_dataset):
     return train_models(load_dataset(DATA))
 
 
@@ -32,7 +32,7 @@ def test_roc_downsampled(results):
         assert roc["fpr"][-1] == 1 and roc["tpr"][-1] == 1
 
 
-def test_missing_values_filled_from_training_rows_only():
+def test_missing_values_filled_from_training_rows_only(real_dataset):
     import numpy as np
 
     ds = load_dataset(DATA)

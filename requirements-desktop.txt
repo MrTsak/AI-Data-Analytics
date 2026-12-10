@@ -1,0 +1,8 @@
+# Desktop application (main.py): the core analysis dependencies plus the GUI and charts.
+# Tkinter itself comes with Python (on Linux, it may need the python3-tk system package).
+-r requirements.txt
+# Matplotlib 3.13 removes a box-plot option that seaborn 0.13 still uses.
+matplotlib>=3.10,<3.13
+seaborn>=0.13.2,<0.14
+# 5.2.1 is the first release that runs on Python 3.12 or later (5.2.0 imports distutils).
+customtkinter>=5.2.1,<7

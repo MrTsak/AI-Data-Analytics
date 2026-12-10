@@ -1,22 +1,50 @@
-"""Headless checks for the desktop app (needs a display, e.g. `xvfb-run -a pytest`)."""
+"""Headless checks for the desktop app (needs a display, e.g. `xvfb-run -a pytest`).
+
+Each test runs twice: on the deterministic SYNTHETIC dataset (tests/synthetic.py), which needs
+no download, and on the original dataset when data/sample.csv is present.
+"""
 import os
 
 import pytest
 
+from tests.conftest import REQUIRE_DESKTOP
+
+pytestmark = pytest.mark.desktop
+
+
+def _unavailable(reason):
+    if REQUIRE_DESKTOP:
+        pytest.fail(f"REQUIRE_DESKTOP=1 but {reason}", pytrace=False)
+    pytest.skip(reason, allow_module_level=True)
+
+
 if not os.environ.get("DISPLAY"):
-    pytest.skip("no display available", allow_module_level=True)
+    _unavailable("no display available")
+try:
+    import tkinter  # noqa: F401
+except ImportError:
+    _unavailable("Tkinter is not installed")
+if REQUIRE_DESKTOP:
+    import customtkinter as ctk
+else:
+    ctk = pytest.importorskip("customtkinter")
 
-ctk = pytest.importorskip("customtkinter")
 
-
-@pytest.fixture(scope="module")
-def app():
+@pytest.fixture(scope="module", params=["synthetic", "original"])
+def app(request):
     import main
 
-    root = ctk.CTk()
-    application = main.DiabetesPredictorApp(root)
-    yield application
-    root.destroy()
+    with pytest.MonkeyPatch.context() as mp:
+        if request.param == "synthetic":
+            # The app always loads its default dataset path; point it at the synthetic file.
+            path, load = request.getfixturevalue("synthetic_csv"), main.load_dataset
+            mp.setattr(main, "load_dataset", lambda: load(path))
+        else:
+            request.getfixturevalue("real_dataset")
+        root = ctk.CTk()
+        application = main.DiabetesPredictorApp(root)
+        yield application
+        root.destroy()
 
 
 def _show(app, tab):
