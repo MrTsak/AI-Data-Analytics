@@ -1,6 +1,7 @@
-matplotlib>=3.5
-pandas>=1.5
-numpy>=1.23
-seaborn>=0.12
-scikit-learn>=1.2
-customtkinter>=5.0
+# Core analysis dependencies: the shared pipeline (analysis/) and the web export
+# (scripts/export_web.py). Lower bounds are the versions tested by the "lowest direct
+# dependencies" CI job; upper bounds exclude releases with known breaking changes.
+numpy>=2.2,<3
+pandas>=2.3,<4
+# scikit-learn 1.14 removes LogisticRegression's `C` parameter, which analysis/models.py uses.
+scikit-learn>=1.7,<1.14

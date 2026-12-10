@@ -7,7 +7,7 @@ from scripts.export_web import FILES, main, rf_predict_from_json
 
 
 @pytest.fixture(scope="module")
-def out(tmp_path_factory):
+def out(tmp_path_factory, real_dataset):
     d = tmp_path_factory.mktemp("web_data")
     ctx = main(d)
     return d, ctx
@@ -53,7 +53,7 @@ def test_rf_json_matches_sklearn(out):
     assert np.allclose(got, expected, atol=1e-6)
 
 
-def test_export_handles_messy_replacement_dataset(tmp_path):
+def test_export_handles_messy_replacement_dataset(tmp_path, real_dataset):
     import pandas as pd
     from tests.conftest import DATA
 

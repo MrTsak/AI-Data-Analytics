@@ -7,7 +7,7 @@ from tests.conftest import DATA
 
 
 @pytest.fixture(scope="module")
-def raw():
+def raw(real_dataset):
     return load_dataset(DATA).raw
 
 
