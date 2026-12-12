@@ -1,5 +1,5 @@
 // Model predictions: builds the form and updates both models' estimates on every input.
-import { predictLR, predictRF, vectorize, riskBand, bandSegments, clampInput, explainLR, stepAlign } from './models.js';
+import { predictLR, predictRF, vectorize, riskBand, bandSegments, displayPercent, clampInput, explainLR, stepAlign } from './models.js';
 import { LABELS } from './charts.js';
 import { t, pick, num, modelName } from './i18n.js';
 
@@ -44,10 +44,10 @@ function sliderRow(feat, r, onChange) {
   return { node: el('div', { class: 'row' }, el('div', { class: 'row-head' }, label, number), range), number, range };
 }
 
-function formatProb(p) {
-  if (p >= 0.995) return '>99%';
-  if (p < 0.001) return '<0.1%';
-  return `${num(p * 100, p < 0.1 ? 1 : 0)}%`;
+// Two decimals everywhere; displayPercent keeps the shown number in the category shown.
+function formatProb(p, base) {
+  const { prefix, hundredths } = displayPercent(p, base);
+  return `${prefix}${num(hundredths / 100, 2)}%`;
 }
 
 export function setupPredictor(data) {
@@ -143,14 +143,14 @@ export function setupPredictor(data) {
       const r = readouts[name];
       r.card.dataset.band = band;
       r.card.style.setProperty('--band', `var(${BAND_VAR[band]})`);
-      r.value.textContent = formatProb(prob);
+      r.value.textContent = formatProb(prob, prior);
       r.band.textContent = pick(`${band} model estimate`, `${t(band)} εκτίμηση του μοντέλου`);
       markers[name].dataset.band = band;
       markers[name].style.left = `${Math.min(98, Math.max(2, prob * 100))}%`;
     }
     drivers.textContent = explain(p);
     const spoken = Object.entries(probs)
-      .map(([name, prob]) => `${modelName(name)} ${formatProb(prob)}, ${pick(riskBand(prob, prior).toLowerCase(), t(riskBand(prob, prior)).toLowerCase())}`)
+      .map(([name, prob]) => `${modelName(name)} ${formatProb(prob, prior)}, ${pick(riskBand(prob, prior).toLowerCase(), t(riskBand(prob, prior)).toLowerCase())}`)
       .join('; ');
     scale.setAttribute('aria-label', `${t('Model estimate scale')}: ${spoken}`);
     announce(spoken);

@@ -90,6 +90,7 @@ const READ = () => {
     cards: Object.fromEntries([...document.querySelectorAll('.readout')].map((c) => [c.dataset.model, {
       band: c.dataset.band,
       value: c.querySelector('.readout-value').textContent,
+      valueFits: textRect(c.querySelector('.readout-value')).right <= c.getBoundingClientRect().right - parseFloat(getComputedStyle(c).paddingRight) + 0.5,
       label: c.querySelector('.readout-band').textContent,
       colour: getComputedStyle(c.querySelector('.readout-value')).color,
       labelColour: getComputedStyle(c.querySelector('.readout-band')).color,
@@ -173,7 +174,9 @@ test('cards, colours, scale segments, labels and markers agree in every language
                   const marker = s.markers[model];
                   const seg = s.segments.find((g) => g.band === want);
                   assert.equal(card.band, want, `${where}: ${model} card category`);
-                  assert.equal(card.value, L.shown(c.reported[model === 'Random Forest' ? 'rf' : 'lr']), `${where}: ${model} value`);
+                  // Two decimals; none of these scenarios is near a category edge, so this is plain rounding.
+                  assert.equal(card.value, L.shown(`${(Math.round(prob * 10000) / 100).toFixed(2)}%`), `${where}: ${model} value`);
+                  assert.ok(card.valueFits, `${where}: ${model} value fits its card`);
                   assert.ok(card.label.startsWith(L.bands[want]), `${where}: ${model} card label "${card.label}"`);
                   assert.equal(marker.band, want, `${where}: ${model} marker category`);
                   assert.ok(marker.x >= seg.left - 0.5 && marker.x <= seg.right + 0.5, `${where}: ${model} marker at ${marker.x}px outside ${want} segment ${seg.left}–${seg.right}`);

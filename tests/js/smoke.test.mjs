@@ -236,7 +236,7 @@ test('chart numbers follow each page language', { skip: !chromium && 'playwright
         assert.ok(shown.corr.includes('0,26') && !shown.corr.some((v) => v.startsWith(',')), `correlation cells keep the leading zero: ${shown.corr.slice(0, 6)}`);
         assert.ok(shown.roc.includes('0,5'), 'ROC axis ticks use a comma');
         assert.match(shown.table.join(' '), /0,963/);
-        assert.match(shown.scale, /\d,\d%/);
+        assert.match(shown.scale, /\d,\d\d%/); // two decimals with a decimal comma
         // A tooltip, as a visitor sees it.
         await page.locator('#corr-chart').scrollIntoViewIfNeeded();
         const cell = await page.locator('#corr-chart svg rect').nth(1).boundingBox();

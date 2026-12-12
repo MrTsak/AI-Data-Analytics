@@ -175,3 +175,68 @@ test('no scale or category percentages are hard-coded in the page code', () => {
   assert.doesNotMatch(src, /width:\s*(40|30|17\.6\d*|26\.4\d*|55\.9\d*|44\.1\d*)%/);
   assert.doesNotMatch(src, /\b0?\.(176|441)\b|\b(17\.6|44\.1)\b/);
 });
+
+// ---------- displayed percentages ----------
+import { displayPercent } from '../../web/js/models.js';
+
+const shown = (p) => {
+  const { prefix, hundredths } = displayPercent(p, prior);
+  return `${prefix}${(hundredths / 100).toFixed(2)}%`;
+};
+const shownBand = (p) => {
+  const { hundredths } = displayPercent(p, prior);
+  return riskBand(hundredths / 10000, prior);
+};
+
+test('estimates are shown with two decimals', () => {
+  assert.equal(shown(0.0652155526), '6.52%');
+  assert.equal(shown(0.2129652500), '21.30%');
+  assert.equal(shown(0.8645560847), '86.46%');
+  assert.equal(shown(0.5), '50.00%');
+  assert.equal(shown(0.000049), '<0.01%');
+  assert.equal(shown(0.00005), '0.01%');
+  assert.equal(shown(0.99994), '99.99%');
+  assert.equal(shown(0.99995), '>99.99%');
+  assert.equal(shown(1), '>99.99%');
+  assert.equal(shown(0), '<0.01%');
+});
+
+test('values just below, at and just above each category edge are shown in their own category', () => {
+  const edges = bandEdges(prior);
+  const cases = [];
+  for (const band of ['Moderate', 'High']) {
+    const e = edges[band];
+    const ulp = Math.max(Number.EPSILON * e, Number.MIN_VALUE);
+    cases.push(
+      [e - 0.00004, 'below, would round up to the edge'],
+      [e - 0.000005, 'below, would round up to the edge'],
+      [e - ulp, 'immediately below'],
+      [e, 'at'],
+      [e + ulp, 'immediately above'],
+      [e + 0.000004, 'above'],
+      [e + 0.00006, 'above, rounds up'],
+    );
+  }
+  for (const [p, what] of cases) {
+    assert.equal(shownBand(p), riskBand(p, prior), `${p} (${what}) shown as ${shown(p)}`);
+    const { hundredths } = displayPercent(p, prior);
+    assert.ok(Math.abs(hundredths / 100 - p * 100) <= 0.01 + 1e-9, `${p} shown as ${shown(p)}`);
+  }
+  // With this dataset's rate (8.82%) the edges are 17.64% and 44.10%.
+  assert.equal(shown(edges.Moderate - 0.00001), '17.63%');
+  assert.equal(shown(edges.Moderate), '17.64%');
+  assert.equal(shown(edges.Moderate + 0.00001), '17.64%');
+  assert.equal(shown(edges.High - 0.00001), '44.09%');
+  assert.equal(shown(edges.High), '44.10%');
+  assert.equal(shown(edges.High + 0.00001), '44.10%');
+});
+
+test('the shown value never leaves its category and stays within 0.01 percentage points', () => {
+  for (let k = 0; k <= 200000; k++) {
+    const p = k / 200000;
+    const { prefix, hundredths } = displayPercent(p, prior);
+    if (prefix) continue;
+    assert.equal(shownBand(p), riskBand(p, prior), `p = ${p}`);
+    assert.ok(Math.abs(hundredths / 100 - p * 100) < 0.01 + 1e-9, `p = ${p}`);
+  }
+});
