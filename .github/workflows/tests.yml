@@ -23,7 +23,9 @@ jobs:
   javascript:
     name: JavaScript and browser tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The width sweeps (tests/js/sweep.test.mjs) step through every width from 320px to 1440px in
+    # three browsers, which takes several minutes.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

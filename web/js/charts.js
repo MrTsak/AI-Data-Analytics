@@ -205,17 +205,36 @@ export function rocChart(metrics, names, width) {
   });
 }
 
+// Rough width of a tick label at the 13px chart font: 0.62em per character overestimates both
+// DM Sans and Manrope (Latin and Greek), so labels wrap a little early rather than a little late.
+// It needs no font metrics, so it gives the same answer before and after the web fonts load.
+const labelWidth = (s) => s.length * 13 * 0.62;
+const longest = (list) => Math.max(...list.map(labelWidth));
+const words = (s) => s.split(' ');
+
 export function confusion(cm, title, width) {
   const c = palette();
   const labels = ['No diabetes', 'Diabetes'].map(t);
   const rows = [];
   cm.forEach((row, i) => row.forEach((v, j) =>
     rows.push({ actual: labels[i], predicted: labels[j], v, correct: i === j })));
+  // Each column gets half of what the margins leave. When a class name is wider than its column the
+  // names go on two lines (one word per line), and on the narrowest charts the row names do too, so
+  // the left margin can give the columns more room. The text itself never changes.
+  const gap = 12;
+  const column = (left) => (width - left - 20) / 2;
+  const wrapX = longest(labels) + gap > column(132);
+  const wrapY = wrapX && longest(labels.flatMap(words)) + gap > column(132);
+  const marginLeft = wrapY ? Math.ceil(longest(labels.flatMap(words)) + 34) : 132;
+  const extra = wrapX ? 13 : 0; // one more line of column names above the grid
+  const lines = (on) => (on ? (d) => words(d).join('\n') : undefined);
   return Plot.plot({
-    ...base(c, width), height: 260, marginLeft: 132, marginTop: 64, marginBottom: 8,
+    ...base(c, width), height: 260 + extra, marginLeft, marginTop: 64 + extra, marginBottom: 8,
     title: modelName(title),
-    x: { domain: labels, label: t('Model prediction'), axis: 'top', labelAnchor: 'center', labelOffset: 46 },
-    y: { domain: labels, label: t('Actual class'), labelAnchor: 'center', labelOffset: 122 },
+    x: { domain: labels, label: t('Model prediction'), axis: 'top', labelAnchor: 'center', labelOffset: 46 + extra,
+      tickFormat: lines(wrapX) },
+    y: { domain: labels, label: t('Actual class'), labelAnchor: 'center', labelOffset: marginLeft - 10,
+      tickFormat: lines(wrapY) },
     marks: [
       Plot.cell(rows, { x: 'predicted', y: 'actual', fill: (d) => (d.correct ? c.neg : c.pos),
         fillOpacity: (d) => (d.correct ? 0.22 : 0.18), inset: 2 }),

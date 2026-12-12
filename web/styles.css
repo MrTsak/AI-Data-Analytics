@@ -265,6 +265,15 @@ input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: va
   .topbar nav a[hreflang] { order: -1; }
   html { scroll-padding-top: 8rem; }
 }
+/* The Greek section names are longer: from 861px to about 935px the one-row Greek header is wider than
+   the screen, so the Greek page moves to the same two-row header sooner (the rules above, scoped to Greek). */
+@media (min-width: 861px) and (max-width: 980px) {
+  .topbar:lang(el) { flex-wrap: wrap; row-gap: .25rem; padding-top: .5rem; padding-bottom: .5rem; }
+  .topbar:lang(el) .theme-toggle { margin-left: auto; }
+  .topbar:lang(el) nav { order: 3; flex-basis: 100%; margin-left: 0; overflow-x: auto; gap: 1.25rem; padding: .5rem 8px; margin: -.4rem -8px 0; }
+  .topbar:lang(el) nav a[hreflang] { order: -1; }
+  html:lang(el) { scroll-padding-top: 8rem; }
+}
 /* Small screens: the hero headline names the page, so the top bar keeps only the way back,
    the theme switch and the section links. */
 @media (max-width: 600px) {

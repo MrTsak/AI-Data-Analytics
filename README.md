@@ -462,6 +462,8 @@ These tests verify model prediction parity, chart rendering, interactive model p
 
 `tests/js/layout.test.mjs` checks, at the same widths, in both languages and both themes, that the whole page fits the screen without hiding overflow, that the model metrics table fits its column with no clipped cells, and that the longest estimate the cards can show fits its card. It runs in the same browsers.
 
+`tests/js/sweep.test.mjs` steps through every page width from 320 to 1440 pixels, 1 pixel apart, in both languages and both themes, and checks that the page fits the screen, that every part of the header stays on screen, and that no labels of the confusion matrices overlap or leave their chart. It also draws the confusion matrices at every width from 250 to 700 pixels and checks the same for their labels. It runs in the same browsers and takes several minutes.
+
 `tests/js/csp.test.mjs` checks the [Content Security Policy](#content-security-policy). Static checks confirm that the policy is strict, comes first in `<head>`, and lists exactly the hashes of the inline scripts, and that the pages and scripts contain no inline event handlers, style attributes or HTML-string DOM writes. Browser checks use every section, both languages and both themes with zero CSP violations, confirm that the only runtime `<style>` is Plot's hashed stylesheet, and show that injected inline scripts, event handlers, style attributes, external resources and `innerHTML` writes are blocked. They run in Chromium, and also in Firefox and WebKit when those are installed (`npx playwright install firefox webkit`). Set `REQUIRE_ALL_BROWSERS=1` to make a missing browser fail the run, as continuous integration does.
 
 The committed export files allow the JavaScript and browser tests to run without access to the original dataset.
@@ -470,7 +472,7 @@ The committed export files allow the JavaScript and browser tests to run without
 
 The GitHub Actions workflow runs on every pull request and on every push to `master`:
 
-- **JavaScript and browser tests**, as described above, with the CSP, prediction-scale and layout tests in Chromium, Firefox and WebKit.
+- **JavaScript and browser tests**, as described above, with the CSP, prediction-scale, layout and width-sweep tests in Chromium, Firefox and WebKit.
 - **Python tests** on Python 3.11, 3.12, 3.13 and 3.14: the synthetic tests and the published export tests. Python 3.12 installs the exact versions in `constraints.txt`. The other versions install the newest versions the requirement ranges allow.
 - **Desktop tests** on Python 3.12 under Xvfb, with `REQUIRE_DESKTOP=1`.
 - **Lowest direct dependencies** on Python 3.11 and 3.12: every direct dependency is installed at the lowest version its requirements file allows, and the Python and desktop tests are run against it.
