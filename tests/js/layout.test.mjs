@@ -96,7 +96,8 @@ test('the whole page fits the screen in every language, theme, width and browser
               assert.equal(m.pageWidth, m.viewport, `${where}: page is ${m.pageWidth}px wide; too wide: ${m.wide.join(', ')}`);
               assert.equal(m.table.rows, 6, `${where}: metrics table rows`);
               assert.ok(m.table.right <= m.table.columnRight + 0.5, `${where}: metrics table ends at ${m.table.right}px, column at ${m.table.columnRight}px`);
-              assert.ok(m.table.fontSize >= 12.8, `${where}: metrics table text ${m.table.fontSize}px`);
+              // 0.8rem = 12.8px; Firefox stores font sizes in 1/60 px units and reports 12.7969px.
+              assert.ok(m.table.fontSize >= 12.75, `${where}: metrics table text ${m.table.fontSize}px`);
               assert.deepEqual(m.table.clipped, [], `${where}: clipped metrics cells`);
 
               // The longest estimate the cards can show still fits inside its card.
