@@ -279,6 +279,8 @@ input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: va
 .coverage h3 { font: 600 .95rem/1.35 var(--display); color: var(--ink); margin: 0; letter-spacing: 0; }
 .coverage p { margin: .1rem 0 0; max-width: none; overflow-wrap: anywhere; }
 .coverage summary { width: fit-content; padding: .3rem 0; cursor: pointer; color: var(--ink); font-weight: 600; }
+/* Collapsed details take no layout at all (some engines otherwise keep a hidden, stale-sized box). */
+.coverage details:not([open]) > :not(summary) { display: none; }
 .coverage-list { margin: .15rem 0 .35rem; padding-left: 1.1rem; }
 .coverage-list > li + li { margin-top: .35rem; }
 .coverage-label { display: block; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
