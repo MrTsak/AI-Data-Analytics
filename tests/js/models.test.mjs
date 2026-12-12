@@ -84,3 +84,94 @@ test('clampInput treats overflowing numbers as out of range', () => {
   assert.equal(clampInput('1e400', r), 95);
   assert.equal(clampInput('-1e400', r), 10);
 });
+
+// ---------- audit scenarios and category boundaries ----------
+import { BAND_MULTIPLES, BANDS, bandEdges, bandSegments } from '../../web/js/models.js';
+
+const scenarios = JSON.parse(readFileSync(new URL('../fixtures/model_scenarios.json', import.meta.url))).cases;
+const prior = load('summary.json').positive_rate;
+// Leaf values are exported with 8 decimals, so the forest can differ from scikit-learn by ~1e-10.
+const RF_TOLERANCE = 1e-9;
+const LR_TOLERANCE = 1e-12;
+const label = (c) => `HbA1c ${c.input.HbA1c_level}, glucose ${c.input.blood_glucose_level}`;
+
+test('the four reported scenarios use the page defaults, including smoking "No info"', () => {
+  const reported = scenarios.filter((c) => c.reported);
+  assert.deepEqual(reported.map((c) => [c.input.HbA1c_level, c.input.blood_glucose_level]),
+    [[6, 210], [6, 211], [6.7, 210], [6.8, 210]]);
+  for (const c of reported) {
+    assert.equal(c.input.smoking_history, 'No Info');
+    const x = vectorize(rf.features, c.input);
+    assert.ok(rf.features.filter((f) => f.startsWith('smoking_')).every((f) => x[rf.features.indexOf(f)] === 0));
+  }
+});
+
+test('JS reproduces scikit-learn exactly on the reported and threshold-adjacent scenarios', () => {
+  for (const c of scenarios) {
+    const x = vectorize(rf.features, c.input);
+    assert.deepEqual(x, c.features, `${label(c)}: feature vector`);
+    const pRF = predictRF(rf, x);
+    const pLR = predictLR(lr, vectorize(lr.features, c.input));
+    assert.ok(Math.abs(pRF - c.rf) < RF_TOLERANCE, `${label(c)}: RF ${pRF} vs ${c.rf}`);
+    assert.ok(Math.abs(pLR - c.lr) < LR_TOLERANCE, `${label(c)}: LR ${pLR} vs ${c.lr}`);
+  }
+});
+
+test('changing glucose or HbA1c changes only that feature', () => {
+  const base = scenarios.find((c) => c.input.HbA1c_level === 6 && c.input.blood_glucose_level === 210);
+  for (const c of scenarios) {
+    const diff = c.features.map((v, i) => (v !== base.features[i] ? rf.features[i] : null)).filter(Boolean);
+    assert.ok(diff.every((f) => f === 'HbA1c_level' || f === 'blood_glucose_level'), `${label(c)}: ${diff}`);
+  }
+});
+
+test('the reported scenarios fall in the expected categories', () => {
+  const at = (h, g) => scenarios.find((c) => c.input.HbA1c_level === h && c.input.blood_glucose_level === g);
+  const bands = [[6, 210], [6, 211], [6.7, 210], [6.8, 210]].map(([h, g]) => {
+    const c = at(h, g);
+    return [riskBand(c.rf, prior), riskBand(c.lr, prior)];
+  });
+  assert.deepEqual(bands, [['Low', 'Moderate'], ['High', 'Moderate'], ['Low', 'High'], ['High', 'High']]);
+});
+
+test('category edges come from one definition and the dataset base rate', () => {
+  assert.deepEqual(BANDS, ['Low', 'Moderate', 'High']);
+  const edges = bandEdges(prior);
+  assert.equal(edges.Low, 0);
+  assert.equal(edges.Moderate, BAND_MULTIPLES.Moderate * prior);
+  assert.equal(edges.High, BAND_MULTIPLES.High * prior);
+  assert.ok(Object.isFrozen(BAND_MULTIPLES) && Object.isFrozen(BANDS));
+});
+
+test('values just below, at and just above each edge are categorised consistently', () => {
+  const edges = bandEdges(prior);
+  const below = (v) => v - Math.max(Number.EPSILON * v, Number.MIN_VALUE);
+  for (const [band, lower] of [['Moderate', 'Low'], ['High', 'Moderate']]) {
+    const e = edges[band];
+    assert.equal(riskBand(below(e), prior), lower, `${band} edge - ε`);
+    assert.equal(riskBand(e, prior), band, `${band} edge`);
+    assert.equal(riskBand(e + Number.EPSILON, prior), band, `${band} edge + ε`);
+  }
+  assert.equal(riskBand(0, prior), 'Low');
+  assert.equal(riskBand(1, prior), 'High');
+});
+
+test('scale segments tile 0–1 and agree with riskBand everywhere', () => {
+  const segs = bandSegments(prior);
+  assert.deepEqual(segs.map((s) => s.band), BANDS);
+  assert.equal(segs[0].from, 0);
+  assert.equal(segs.at(-1).to, 1);
+  for (let i = 1; i < segs.length; i++) assert.equal(segs[i].from, segs[i - 1].to);
+  for (let k = 0; k <= 10000; k++) {
+    const p = k / 10000;
+    const seg = segs.find((s) => p >= s.from && (p < s.to || s.to === 1));
+    assert.equal(seg.band, riskBand(p, prior), `p = ${p}`);
+  }
+});
+
+test('no scale or category percentages are hard-coded in the page code', () => {
+  const src = ['js/predictor.js', 'styles.css']
+    .map((f) => readFileSync(new URL(`../../web/${f}`, import.meta.url), 'utf8')).join('\n');
+  assert.doesNotMatch(src, /width:\s*(40|30|17\.6\d*|26\.4\d*|55\.9\d*|44\.1\d*)%/);
+  assert.doesNotMatch(src, /\b0?\.(176|441)\b|\b(17\.6|44\.1)\b/);
+});

@@ -137,7 +137,7 @@ On the held-out test set, Random Forest correctly identified 1,153 of the 1,696 
 
 Random Forest performed better across all five reported evaluation metrics on this particular test set.
 
-The application's Low, Moderate and High model estimate bands are relative to the dataset's 8.8% rate, with Moderate beginning at twice that rate and High at five times that rate.
+The application's Low, Moderate and High model estimate bands are relative to the dataset's 8.8% rate, with Moderate beginning at twice that rate and High at five times that rate. They are dataset-relative categories for comparing model outputs, not clinically validated risk categories. A single definition in `web/js/models.js` (`BAND_MULTIPLES`, `bandEdges` and `bandSegments`) sets the category of each card, its colour, and the width and label of each segment of the probability scale, so a marker always sits in the segment named on its card.
 
 These estimates demonstrate how changes in input variables affect model outputs. They must not be interpreted as an individual's actual probability of developing diabetes.
 
@@ -149,6 +149,36 @@ These estimates demonstrate how changes in input variables affect model outputs.
 - The origin and labelling process of the dataset have not been independently verified.
 - The reported metrics describe performance on the selected test set and do not establish clinical validity or generalisability to real-world populations.
 - The application is intended for educational purposes only and must not be used for medical diagnosis or clinical decision-making.
+
+### Model behaviour and dataset audit
+
+A later audit examined why the Random Forest's estimate can change sharply for a one-unit change in an input. For example, for a 52-year-old woman with a BMI of 33.3, no hypertension or heart disease and no smoking information, the estimate rises from 6.5% to 86% when blood glucose changes from 210 to 211 mg/dL at an HbA1c of 6.0%, and from 6.5% to 89% when HbA1c changes from 6.7% to 6.8% at 210 mg/dL. The Logistic Regression estimate changes smoothly over the same steps (21% to 22%, and 57% to 63%).
+
+The figures below are aggregates. They can be reproduced with the original dataset by running `python -m scripts.audit_model_behaviour`, which prints counts and scores only. `tests/test_model_scenarios.py` checks them: the tree-threshold figures without the dataset, the dataset figures when it is present.
+
+**Confirmed observations**
+
+- **Implementation.** The browser implementation reproduces scikit-learn on these scenarios: Random Forest differences are below 0.000000001 (the exported leaf values carry eight decimals) and Logistic Regression differences are at the level of floating-point rounding. The sharp changes come from the trained Random Forest, not from the export or the JavaScript.
+- **Gaps in the observed values.** Blood glucose takes 18 distinct values in the dataset, and HbA1c takes 18. No record has a blood glucose value between 200 and 220 mg/dL, and none has an HbA1c value between 6.6% and 6.8%.
+- **Shared decision-tree thresholds.** scikit-learn places a split midway between neighbouring observed values. All 150 trees in the published Random Forest contain the splits `blood_glucose_level <= 210` and `HbA1c_level <= 6.7`, so the averaged forest does not smooth the change.
+- **Trees affected.** For the example above, 128 of the 150 trees reach a different leaf when blood glucose changes from 210 to 211 mg/dL, and 132 do when HbA1c changes from 6.7% to 6.8%. In every one of those trees, the leaf's share of records with diabetes rises from below 0.3 to at least 0.5, usually 1.0.
+- **Labels and glucose or HbA1c.** After cleaning (96,128 records), every record with blood glucose of at least 220 mg/dL is labelled as having diabetes (3,264 of 3,264), as is every record with HbA1c of at least 6.8% (3,888 of 3,888). No record with blood glucose below 126 mg/dL or HbA1c below 5.7% is labelled as having diabetes (0 of 52,106). Between those values (38,351 records, 7.3% labelled as having diabetes), the rate for each combination of glucose and HbA1c value lies between 5.5% and 10.2%, except at 158 mg/dL, where no record is labelled as having diabetes, and shows no trend with either value. In that range the rate varies instead with age, BMI, hypertension and heart disease.
+- **Random Forest classifications and a simple rule.** At the 0.5 decision threshold, the Random Forest's classifications are identical to the rule "blood glucose of at least 220 mg/dL or HbA1c of at least 6.8%" for all 19,226 test records. Both give the confusion matrix shown above (no false positives, 1,153 of 1,696 records with diabetes identified). The reported precision of 1.000 and recall of 0.680 therefore reflect how the dataset is labelled rather than what the model has learned. The rule alone reaches a ROC-AUC of 0.840. On the 18,073 test records outside the rule, the ROC-AUC is 0.885 for the Random Forest and 0.888 for Logistic Regression.
+- **Calibration.** On the test set, the Brier score is 0.025 for the Random Forest and 0.033 for Logistic Regression (0.080 for always predicting the 8.8% rate), and the log loss is 0.104 and 0.119 (0.298). The mean estimates, 8.9% for both models, match the observed 8.8%. Calibration is uneven by region: for the test records inside the rule, all of which are labelled as having diabetes, the Random Forest's estimates average 91.7% (lowest 81.5%) and the Logistic Regression's average 83.4% (lowest 0.6%). The Random Forest's estimates are concentrated near 0 and near 1, with none between 44% and 80%.
+- **Cross-validation and sensitivity.** Five-fold stratified cross-validation on the training records gives a ROC-AUC of 0.967 ± 0.002 for the Random Forest and 0.962 ± 0.001 for Logistic Regression, close to the test results, so the models do not appear overfitted. In experimental models that were not published, the sharp change at 210 to 211 mg/dL remained with tree depths of 4, 10 and unlimited, with minimum leaf sizes of 50 and 200, and with every feature considered at each split. Weighting the classes made the estimates markedly less calibrated (Brier score 0.068).
+- **Duplicates.** Exact duplicate records are removed before the split. Of the remaining test records, 25 (0.13%) share every input value with a training record. 91 combinations of input values appear with both labels.
+
+**Hypotheses, not confirmed**
+
+- The labelling pattern is consistent with labels generated by rules: fixed above and below certain glucose and HbA1c values, and related to age, BMI, hypertension and heart disease between them. These values are close to, but not the same as, commonly used diagnostic thresholds. The dataset's documentation does not describe how the labels were assigned, so this cannot be verified.
+- The small number of distinct glucose and HbA1c values, and a BMI of exactly 27.32 in 22.5% of records, suggest that values were rounded, grouped or filled in before publication.
+
+**Interpretation**
+
+- The label records existing diabetes status at a single point in time. It is not a measure of future risk.
+- The sharp changes in the Random Forest's estimates are expected for this model on this dataset. They reflect the gaps and labelling patterns in the training data, not a sudden change in medical risk at 210 mg/dL or 6.7%. Estimates for glucose values between 200 and 220 mg/dL, and HbA1c values between 6.6% and 6.8%, fall in ranges the dataset does not contain.
+- The reported results describe predictive performance on this dataset only. They are not evidence of clinical validity. The original evaluation results above are kept as they were produced; this section explains their limitations.
+- The published models were not retrained or changed as a result of the audit.
 
 ## Project architecture
 
@@ -197,7 +227,8 @@ AI-Data-Analytics/
 │   ├── models.py               Model training and evaluation
 │   └── clustering.py           K-means clustering and group descriptions
 ├── scripts/
-│   └── export_web.py           Runs the pipeline and writes web/data/*.json
+│   ├── export_web.py           Runs the pipeline and writes web/data/*.json
+│   └── audit_model_behaviour.py Prints the aggregate audit figures (needs the dataset)
 ├── main.py                     Desktop application (CustomTkinter)
 ├── web/                        Static web application
 │   ├── index.html              English page
@@ -218,6 +249,7 @@ AI-Data-Analytics/
 ├── tests/
 │   ├── synthetic.py            Deterministic synthetic test data generator
 │   ├── test_*.py               Python pipeline, export, published-export and desktop tests
+│   ├── fixtures/               Recorded scikit-learn outputs for the audit scenarios
 │   └── js/                     JavaScript parity and browser tests
 ├── docs/
 │   ├── screenshots/            README screenshots
@@ -376,7 +408,7 @@ The project includes Python pipeline tests, model export tests, JavaScript predi
 The Python tests fall into three groups:
 
 - **Synthetic tests** run the data preparation, model training, evaluation, clustering and export code on a deterministic synthetic dataset generated by `tests/synthetic.py`. The synthetic files are written only to temporary test directories. These tests need no download and run in continuous integration.
-- **Published export tests** check the committed files in `web/data/` without the dataset, including that both exported models reproduce the 198 browser parity test cases.
+- **Published export tests** check the committed files in `web/data/` without the dataset, including that both exported models reproduce the 198 browser parity test cases. `tests/test_model_scenarios.py` checks the four reported prediction scenarios and their neighbouring threshold values against the scikit-learn outputs recorded in `tests/fixtures/model_scenarios.json`, and the decision-tree thresholds described in [Model behaviour and dataset audit](#model-behaviour-and-dataset-audit).
 - **Original-dataset tests** check the published results against the original dataset at `data/sample.csv`. They are skipped, with the reason stated, when the dataset is not present.
 
 Run every test that your environment supports. `-rs` lists each skipped test with its reason:
@@ -426,6 +458,8 @@ node --test tests/js/*.test.mjs
 
 These tests verify model prediction parity, chart rendering, interactive model predictions and consistency between the English and Greek pages.
 
+`tests/js/models.test.mjs` also checks the reported scenarios and their neighbouring threshold values against the same recorded scikit-learn outputs, and the category boundaries just below, at and just above each edge. `tests/js/predictor-scale.test.mjs` runs the reported scenarios on both pages, in both themes, at 1440, 1280, 1024, 768, 390 and 320 pixels wide, and checks that each card's category, value, label and colours, the marker position, and the scale segments and labels agree. Like the CSP tests, it runs in Chromium, and in Firefox and WebKit when they are installed.
+
 `tests/js/csp.test.mjs` checks the [Content Security Policy](#content-security-policy). Static checks confirm that the policy is strict, comes first in `<head>`, and lists exactly the hashes of the inline scripts, and that the pages and scripts contain no inline event handlers, style attributes or HTML-string DOM writes. Browser checks use every section, both languages and both themes with zero CSP violations, confirm that the only runtime `<style>` is Plot's hashed stylesheet, and show that injected inline scripts, event handlers, style attributes, external resources and `innerHTML` writes are blocked. They run in Chromium, and also in Firefox and WebKit when those are installed (`npx playwright install firefox webkit`). Set `REQUIRE_ALL_BROWSERS=1` to make a missing browser fail the run, as continuous integration does.
 
 The committed export files allow the JavaScript and browser tests to run without access to the original dataset.
@@ -434,7 +468,7 @@ The committed export files allow the JavaScript and browser tests to run without
 
 The GitHub Actions workflow runs on every pull request and on every push to `master`:
 
-- **JavaScript and browser tests**, as described above, with the CSP tests in Chromium, Firefox and WebKit.
+- **JavaScript and browser tests**, as described above, with the CSP and prediction-scale tests in Chromium, Firefox and WebKit.
 - **Python tests** on Python 3.11, 3.12, 3.13 and 3.14: the synthetic tests and the published export tests. Python 3.12 installs the exact versions in `constraints.txt`. The other versions install the newest versions the requirement ranges allow.
 - **Desktop tests** on Python 3.12 under Xvfb, with `REQUIRE_DESKTOP=1`.
 - **Lowest direct dependencies** on Python 3.11 and 3.12: every direct dependency is installed at the lowest version its requirements file allows, and the Python and desktop tests are run against it.
@@ -450,6 +484,8 @@ Regenerating the original model results requires access to the dataset and a com
 The original dataset is not distributed with this repository, and the exact dependency versions used to generate the published model exports have not been recorded.
 
 The pinned dependency constraints describe a newly verified testing environment. They do not represent the historical training environment used to generate the published model exports. Identical retraining results cannot currently be guaranteed.
+
+During the [model behaviour audit](#model-behaviour-and-dataset-audit), retraining with the current code on the original dataset reproduced the published Random Forest exactly and the Logistic Regression to within floating-point rounding, using Python 3.13 with scikit-learn 1.9.1, NumPy 2.5.3 and pandas 3.0.5 on Linux (x86-64). This shows that the published models can be reproduced in that environment. It does not identify the environment originally used.
 
 `constraints.txt` was generated from `constraints.in` on Ubuntu 24.04 (x86-64) with Python 3.12.3, pip 26.1.1, pip-tools 7.5.3 and click 8.2.1. It has been verified on Python 3.12 under Linux (x86-64) only: locally and in the Ubuntu jobs of continuous integration. It has not been independently verified on Windows or macOS:
 

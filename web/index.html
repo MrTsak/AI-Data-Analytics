@@ -111,7 +111,12 @@
       </div>
       <div class="predict-grid">
         <form class="predict-form" id="predict-form" novalidate></form>
-        <div class="predict-result" id="predict-result"></div>
+        <div class="predict-result" id="predict-result">
+          <div class="estimate-note">
+            <h3>Understanding the model estimates</h3>
+            <p>Random Forest predictions may change sharply when an input crosses a learned decision threshold. This behaviour reflects gaps and labelling patterns in the training dataset rather than sudden changes in medical risk. The displayed percentages and categories are educational model outputs, not clinically validated risk estimates.</p>
+          </div>
+        </div>
         <p class="sr-only" id="predict-summary" role="status" aria-live="polite"></p>
       </div>
       <p class="disclaimer">The estimates come from models trained on this dataset only. They have not been clinically validated and do not measure anyone’s actual personal risk of diabetes. The project is for educational use only.</p>

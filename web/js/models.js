@@ -45,10 +45,29 @@ export function predictRF(model, x) {
   return total / model.trees.length;
 }
 
-/** Bands are relative to the dataset's base rate: Moderate from 2x, High from 5x. */
-export function riskBand(p, base = 0.088) {
-  if (p >= 5 * base) return 'High';
-  if (p >= 2 * base) return 'Moderate';
+/** The one definition of the estimate categories. They are relative to the dataset's base rate
+ *  (Moderate from 2x, High from 5x) and are not clinical risk categories. The cards, their
+ *  colours and the scale segments all derive from these multiples. */
+export const BAND_MULTIPLES = Object.freeze({ Moderate: 2, High: 5 });
+export const BANDS = Object.freeze(['Low', 'Moderate', 'High']);
+
+/** Where each category starts on the 0–1 probability scale, for a given base rate. */
+export function bandEdges(base) {
+  return { Low: 0, Moderate: BAND_MULTIPLES.Moderate * base, High: BAND_MULTIPLES.High * base };
+}
+
+/** Each category's share of the 0–1 scale: [from, to), the last one ending at 1. */
+export function bandSegments(base) {
+  const edges = bandEdges(base);
+  return BANDS.map((band, i) => ({ band, from: edges[band], to: i + 1 < BANDS.length ? edges[BANDS[i + 1]] : 1 }));
+}
+
+/** A category starts at its edge: p equal to an edge belongs to the higher category. `base` is the
+ *  dataset's positive rate (summary.json), passed in so no second copy of it lives here. */
+export function riskBand(p, base) {
+  const edges = bandEdges(base);
+  if (p >= edges.High) return 'High';
+  if (p >= edges.Moderate) return 'Moderate';
   return 'Low';
 }
 
