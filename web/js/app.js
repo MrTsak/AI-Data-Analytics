@@ -4,7 +4,7 @@ import { setupPredictor } from './predictor.js';
 import { t, pick, pct, num, modelName, featureLabel, isGreek } from './i18n.js';
 
 const MODEL_NAMES = ['Random Forest', 'Logistic Regression'];
-const FILES = ['summary', 'explore', 'clusters', 'models', 'model_lr', 'model_rf', 'form'];
+const FILES = ['summary', 'explore', 'clusters', 'models', 'model_lr', 'model_rf', 'model_gam', 'form'];
 // Background from published sources, shown apart from this dataset's own results.
 const HYPOTHESES = [
   ['An HbA1c of 5.7–6.4% indicates prediabetes, which raises the chance of developing type 2 diabetes; 6.5% or above indicates diabetes', 'https://www.niddk.nih.gov/health-information/diabetes/overview/tests-diagnosis'],

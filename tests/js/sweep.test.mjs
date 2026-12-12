@@ -75,13 +75,48 @@ const CHART_TEXTS = (selector) => {
   return problems;
 };
 
+// The three-model predictor at the current width: each row's text inside its row (names wrap, never cut
+// off; the estimate stays on one line), the lane markers whole inside the scale, and the scale's labels
+// apart from each other and inside the scale.
+const PREDICTOR = () => {
+  const problems = [];
+  const box = (e) => e.getBoundingClientRect();
+  const text = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+  for (const row of document.querySelectorAll('.readout')) {
+    const r = box(row);
+    const inner = { left: r.left + parseFloat(getComputedStyle(row).borderLeftWidth), right: r.right - 1 };
+    for (const part of row.querySelectorAll('.readout-abbr, .readout-name, .readout-value, .readout-band')) {
+      const t = text(part);
+      if (t.left < inner.left - 0.5 || t.right > inner.right + 0.5) problems.push(`${row.dataset.key} ${part.className} outside its row`);
+      if (part.scrollWidth > part.clientWidth + 1) problems.push(`${row.dataset.key} ${part.className} cut off`);
+    }
+    const v = row.querySelector('.readout-value');
+    if (text(v).height > parseFloat(getComputedStyle(v).fontSize) * 1.6) problems.push(`${row.dataset.key} estimate wraps`);
+  }
+  const plot = box(document.querySelector('.scale-plot'));
+  for (const m of document.querySelectorAll('.marker')) {
+    const r = box(m);
+    if (r.left < plot.left - 0.5 || r.right > plot.right + 0.5) problems.push(`${m.className} marker outside the scale`);
+  }
+  const labels = [...document.querySelectorAll('.scale-labels span, .scale-ends span, .lane-id')].map((e) => ({ name: e.textContent, r: text(e) }));
+  for (let i = 0; i < labels.length; i++) {
+    for (let j = i + 1; j < labels.length; j++) {
+      const a = labels[i].r; const b = labels[j].r;
+      const across = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      const down = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      if (down > 0.5 && across > -2) problems.push(`scale labels "${labels[i].name}" and "${labels[j].name}" touch`);
+    }
+  }
+  return problems;
+};
+
 const SWEEP = () => {
   const vw = document.documentElement.clientWidth;
   const header = [...document.querySelectorAll('.topbar > *')]
     .filter((e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().right > vw + 0.5)
     .map((e) => e.className || e.tagName);
   const labels = window.chartTexts('#confusion-charts svg');
-  return { pageWidth: document.documentElement.scrollWidth, viewport: vw, header, labels };
+  return { pageWidth: document.documentElement.scrollWidth, viewport: vw, header, labels, predictor: window.predictorProblems() };
 };
 
 function eachPage(fn) {
@@ -102,6 +137,7 @@ function eachPage(fn) {
             await page.evaluate(() => document.fonts.ready);
             // The page's CSP forbids eval, so the shared checker is handed to the page by Playwright.
             await page.evaluate(`window.chartTexts = ${CHART_TEXTS}`);
+            await page.evaluate(`window.predictorProblems = ${PREDICTOR}`);
             await fn(page, name, `${name} /${path} ${theme}`, path);
             await ctx.close();
           }
@@ -114,7 +150,7 @@ function eachPage(fn) {
   };
 }
 
-test('nothing overflows at any width from 320px to 1440px',
+test('nothing overflows at any width from 320px to 1440px, and the predictor stays readable',
   { skip: !playwright && 'playwright not installed', timeout: 1200000 }, eachPage(async (page, name, where) => {
     const failures = [];
     for (let width = 320; width <= 1440; width++) {
@@ -124,6 +160,7 @@ test('nothing overflows at any width from 320px to 1440px',
       if (m.pageWidth !== m.viewport) failures.push(`${width}px: page is ${m.pageWidth}px wide`);
       if (m.header.length) failures.push(`${width}px: header past the edge: ${m.header.join(', ')}`);
       if (m.labels.length) failures.push(`${width}px: ${m.labels.join('; ')}`);
+      if (m.predictor.length) failures.push(`${width}px: ${m.predictor.join('; ')}`);
     }
     assert.deepEqual(failures.slice(0, 10), [], `${where} (${failures.length} problems)`);
   }));
