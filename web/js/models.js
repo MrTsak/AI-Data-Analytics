@@ -45,6 +45,30 @@ export function predictRF(model, x) {
   return total / model.trees.length;
 }
 
+/** Monotone piecewise-linear GAM (web/data/model_gam.json, schema ramp-gam-v1), on the logit scale:
+ *  intercept, plus one piecewise-linear term per listed feature, plus linear terms. Each term's input
+ *  is clipped to its knot range; ramp j rises from 0 at knot j to 1 at knot j + 1 and is flat outside.
+ *  The glucose and HbA1c coefficients are non-negative, so the estimate never falls as they rise.
+ *  Pure arithmetic in the export's own feature order, the same as tests/js/gam-reference.mjs. */
+export function gamLogit(model, x) {
+  const at = (name) => x[model.features.indexOf(name)];
+  let z = model.intercept;
+  for (const term of model.terms) {
+    const k = term.knots;
+    const v = Math.min(Math.max(at(term.feature), term.clip[0]), term.clip[1]);
+    for (let j = 0; j < term.coef.length; j++) {
+      const r = Math.min(Math.max((v - k[j]) / (k[j + 1] - k[j]), 0), 1);
+      z += term.coef[j] * r;
+    }
+  }
+  for (const [name, coef] of Object.entries(model.linear)) z += coef * at(name);
+  return z;
+}
+
+export function predictGAM(model, x) {
+  return 1 / (1 + Math.exp(-gamLogit(model, x)));
+}
+
 /** The one definition of the estimate categories. They are relative to the dataset's base rate
  *  (Moderate from 2x, High from 5x) and are not clinical risk categories. The cards, their
  *  colours and the scale segments all derive from these multiples. */
