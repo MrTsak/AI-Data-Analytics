@@ -1,0 +1,285 @@
+<title>Diabetes model optimisation</title>
+<meta name="claude:search" content="An experimental model-optimisation report for a diabetes risk estimator: an optimised Random Forest, monotone gradient boosting and two smooth monotone additive models compared with the production Logistic Regression and Random Forest on fixed cross-validation folds and a once-only held-out test. It shows the two reported jumps for every candidate, sensitivity, calibration, browser cost and a data-coverage flag proposal. Laid out like a newspaper data-desk write-up with dumbbell rows, tables and plots.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an experiment report for the project owner, read carefully before approving a production change
+   IDEA the sequel to the investigation write-up: same data-desk layout, finding as headline, every number from a results file
+   PICTURE dumbbells: each candidate's estimate before and after the two reported one-step input changes
+   COLOUR pale pink band, near-black ink, claret for the jump, one fixed swatch per candidate (validated categorical order)
+   TYPE Libre Franklin 800 for heads, 400 for text
+   LAYOUT laptop: headline + key figures left, two dumbbell panels right; phone: stacked in that order */
+:root{color-scheme:light dark;--bg:light-dark(#fffaf8,#16110f);--band:light-dark(#ffe3dc,#2a1d18);--ink:light-dark(#1a1817,#f3ebe7);--soft:light-dark(#5c5552,#b9aea9);--rule:light-dark(#e6d6cf,#3d302b);--panel:light-dark(#ffffff,#1f1815);--teal:light-dark(#0d7680,#4fb3bb);--claret:light-dark(#990f3d,#e46b8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Libre Franklin",system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+.top{background:var(--band);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 2.5rem)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(20px,4vw,56px);align-items:start}
+h1{font-weight:800;font-size:clamp(30px,4.2vw,44px);line-height:1.06;letter-spacing:-.02em;margin:0 0 .9rem}
+h2{font-weight:800;font-size:clamp(22px,2.6vw,28px);line-height:1.15;letter-spacing:-.01em;margin:0 0 .8rem}
+h3{font-weight:600;font-size:18px;margin:1.6rem 0 .5rem}
+p,li{max-width:74ch}
+.lede{font-size:18px;margin:0 0 1.2rem}
+.note{font-size:13px;color:var(--soft)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:12px 20px;margin:1.2rem 0}
+.fig-n{font-weight:800;font-size:clamp(24px,2.6vw,30px);line-height:1.05;letter-spacing:-.02em;color:var(--claret);white-space:nowrap}
+.fig-l{font-size:14px;color:var(--soft);line-height:1.35}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:14px 14px 10px;margin-bottom:14px}
+.panel h4{margin:0 0 8px;font-size:14px;font-weight:600}
+.db{display:grid;grid-template-columns:minmax(0,12.2em) minmax(0,1fr) 6.6em;align-items:center;gap:8px;font-size:13px;height:22px;font-variant-numeric:tabular-nums}
+.dn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dt{position:relative;height:14px;background:linear-gradient(90deg,var(--rule) 1px,transparent 1px) 0 0/25% 100%}
+.dl{position:absolute;top:6px;height:2px;background:var(--claret)}
+.dd{position:absolute;top:2px;width:10px;height:10px;margin-left:-5px;border-radius:50%;border:2px solid var(--panel)}
+.dd.o{background:var(--panel);border:2px solid var(--soft)}
+.dv{text-align:right;white-space:nowrap;color:var(--soft)}
+.axis{display:grid;grid-template-columns:minmax(0,12.2em) minmax(0,1fr) 6.6em;gap:8px;font-size:12px;color:var(--soft)}
+.axis div:nth-child(2){display:flex;justify-content:space-between}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:7px;vertical-align:0}
+nav.toc{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;margin-top:1.2rem}
+nav.toc a{color:var(--ink)}
+section{border-top:1px solid var(--rule)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,3vw,40px)}
+.scroll{overflow-x:auto;margin:1rem 0}
+table{border-collapse:collapse;font-size:14px;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+th:first-child,td:first-child{text-align:left;white-space:nowrap}
+thead th{font-weight:600;border-bottom:2px solid var(--ink)}
+td.good{color:var(--teal);font-weight:600}td.bad{color:var(--claret);font-weight:600}
+figure{margin:1.2rem 0}figure img{display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:8px;background:#fff}
+figcaption{font-size:14px;color:var(--soft);margin-top:6px}
+.callout{border-left:4px solid var(--claret);background:var(--panel);padding:12px 16px;border-radius:0 8px 8px 0;margin:1rem 0}
+.callout p{margin:.4rem 0}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:9px;margin-right:6px;vertical-align:1px}
+.ok{background:color-mix(in srgb,var(--teal) 18%,transparent);color:var(--teal)}
+.hy{background:color-mix(in srgb,var(--claret) 14%,transparent);color:var(--claret)}
+code{font-size:.92em;overflow-wrap:anywhere}
+ol.rank>li{margin-bottom:.9rem}
+@media(max-width:860px){.hero,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:5px 4px}.db,.axis{grid-template-columns:minmax(0,8.5em) minmax(0,1fr) 6.8em;font-size:12px}}
+</style>
+
+<header class="band top"><div class="wrap">
+<div class="hero">
+<div>
+<h1>Better forests are available. Only an assumption removes the glucose jump, and nothing removes the HbA1c jump.</h1>
+<p class="lede">Eight models were compared on the same 15 cross-validation folds, then scored once on the held-out test set after the choices were locked. The optimised Random Forest, monotone boosting and two smooth additive models are all clearly more accurate and better calibrated than the production forest. None of them makes the 6.7 → 6.8 HbA1c step gradual. Only the additive models make the glucose rise gradual, and that rise lies where there are no records, so it reflects how the model is built rather than anything the data show.</p>
+<div class="figs">
+<div><div class="fig-n">0.1038 → 0.0844</div><div class="fig-l">Cross-validated log loss, production forest → optimised forest (lower is better)</div></div>
+<div><div class="fig-n">{{PROD_GLU}} → {{RAMP_GLU}}</div><div class="fig-l">Largest change from a 1 mg/dL glucose step, in percentage points: production forest → piecewise-linear GAM</div></div>
+<div><div class="fig-n">{{RAMP_HBA}}</div><div class="fig-l">Largest change from a 0.1-point HbA1c step, even in the smoothest accurate model (production forest: {{PROD_HBA}})</div></div>
+<div><div class="fig-n">0 violations</div><div class="fig-l">All eight evaluators run under the production CSP and Trusted Types policy in Chromium {{CHROME}}</div></div>
+</div>
+<p class="note">Experimental phase only. No production model, exported file, website or repository was changed, and nothing was committed. The private dataset stayed local, and this page contains no records.</p>
+</div>
+<div>
+<div class="panel"><h4>Scenario A: glucose 210 → 211 mg/dL (female, 42, BMI 27.3, HbA1c 5.5)</h4>
+{{DUMB_A}}
+<div class="axis"><div></div><div><span>0%</span><span>25</span><span>50</span><span>75</span><span>100%</span></div><div></div></div></div>
+<div class="panel"><h4>Scenario B: HbA1c 6.7 → 6.8% (female, 51, BMI 31.9, glucose 210)</h4>
+{{DUMB_B}}
+<div class="axis"><div></div><div><span>0%</span><span>25</span><span>50</span><span>75</span><span>100%</span></div><div></div></div></div>
+<p class="note">Open dot: estimate before the step; filled dot: after. Smoking was left at the website default, "No Info".</p>
+</div>
+</div>
+<nav class="toc" aria-label="Sections">
+<a href="#s1">1 Recommendation</a><a href="#s2">2 Protocol</a><a href="#s3">3 Candidates</a><a href="#s4">4 Performance</a><a href="#s5">5 Calibration</a><a href="#s6">6 The jumps</a><a href="#s7">7 Learned vs assumed</a><a href="#s8">8 Browser</a><a href="#s9">9 Coverage flag</a><a href="#s10">10 Files and checks</a>
+</nav>
+</div></header>
+
+<section class="band" id="s1"><div class="wrap">
+<h2>1. Recommendation: replace the forest's settings, keep LR, and treat smoothness as a separate decision</h2>
+<ol class="rank">
+<li><b>Keep the production Logistic Regression</b> as the simple baseline. It is the worst performer in this comparison, but it is the only smooth model on the site and the comparison section is built around it.</li>
+<li><b>Replace the production forest with the optimised Random Forest</b> (150 trees, all features considered at every split, leaf ≥ 40, depth ≤ 10). It is a drop-in replacement: the existing exporter and browser evaluator work unchanged, and the site keeps its "Random Forest" name in English and Greek.
+<ul>
+<li>Log loss falls from 0.1038 to 0.0844 on CV and from 0.1039 to 0.0855 on the held-out test.</li>
+<li>Calibration error falls from 0.020 to 0.0023.</li>
+<li>Every held-out record covered by the deterministic rule (glucose ≥ 220 or HbA1c ≥ 6.8) is estimated at ≥ 99%; the production forest gives as little as 81%.</li>
+<li>Costs: the file is 61% larger (396 KB against 246 KB; 79 KB gzipped), and the jump becomes <i>larger</i>: Scenario A goes 2.2 → 100. It does not answer the jumps.</li>
+</ul></li>
+<li><b>Alternative for the forest slot: monotone HGB with 2 features.</b> It has the same accuracy (held-out log loss 0.0856), the file is 5× smaller (79 KB), and it guarantees that the estimate never falls as glucose or HbA1c rises. In return it needs a new exporter, a ~10-line evaluator, and new wording because it is no longer a Random Forest. Its HbA1c step lands at 6.6 → 6.7 rather than 6.7 → 6.8 (§6).</li>
+<li><b>Smoothness is a separate product decision, not a by-product of accuracy.</b> The piecewise-linear GAM keeps full accuracy: it has the lowest held-out log loss, 0.0851 (confidence intervals overlap), and the file is 1.9 KB. It reduces the largest glucose step from {{PROD_GLU}} to {{RAMP_GLU}} points. It does this by assuming the logit rises along a straight line from 200 to 220 mg/dL, a range with no records. If you want this behaviour, add it as an optional third model with the coverage flag of §9, not as a silent replacement. It still jumps {{RAMP_HBA}} points on HbA1c, and it is less certain than the forests for some rule-positive profiles, mostly children (§5).</li>
+<li><b>Implement the coverage flag (§9) whichever model you choose.</b> Every model's output inside a transition gap or an empty combination is an assumption, and only a flag can make that visible honestly.</li>
+</ol>
+<p><span class="tag hy">Not recommended</span>
+<ul>
+<li><b>Monotone HGB with 6 features:</b> no accuracy gain, a larger file, and 18% at glucose 250 with HbA1c 4.5, a combination absent from the training data.</li>
+<li><b>Cubic-spline GAM:</b> worse log loss than the piecewise-linear one, a rule-positive estimate as low as 14.5%, and a pyGAM dependency at training time.</li>
+<li><b>The report configuration of the RF:</b> the optimised forest beats it on every metric.</li>
+</ul></p>
+<div class="callout"><p><b>Does any candidate genuinely address the jumps?</b> On HbA1c, no. Between 6.6 (8.4% positive) and 6.8 (100% positive) the website allows only one value, 6.7. Any model faithful at both ends must therefore climb about 90 points across two slider steps, and the smoothest accurate model still moves {{RAMP_HBA}} points in one step.</p>
+<p>On glucose, the two GAMs replace the single 210 → 211 cliff with a gradual rise across 200–220. That rise is created by their assumptions: an additive, monotone logit that is linear (ramp) or spline-shaped between observed values. It is not learned, because no records exist between 200 and 220. Within the accurate range of smoothing strengths, the estimate at 210 moves between 11% and 17% while log loss changes by only 0.0003 (§6), so the data cannot decide where inside the gap the rise happens. Monotone boosting does not address the jumps either: it guarantees direction, not smoothness.</p></div>
+</div></section>
+
+<section class="band" id="s2"><div class="wrap">
+<h2>2. Protocol: tuning on training folds only, rules frozen before the test set was scored</h2>
+<div class="two">
+<div>
+<ul>
+<li>Training partition: 76,902 rows. Test partition: 19,226 rows. These are the production split (stratified 80/20, seed 42), left unchanged.</li>
+<li>Folds: 5 splits × 3 repeats of stratified K-fold, seed 2026, built on the training partition only. Every candidate and every configuration searched used exactly these 15 folds; the fold indices are saved.</li>
+<li>Search: RF on 108 configurations (5 folds), then the 8 best plus the production and report configurations on all 15. HGB: 16 configurations per constraint variant, the best 3 of each on 15 folds. GAMs: 4 smoothing strengths each, the best 2 on 15 folds.</li>
+<li>Selection rule, written and hashed before any search: lowest mean 15-fold log loss. Among configurations within one standard error of the best, take the smallest exported JSON, then the fewest downward glucose or HbA1c steps.</li>
+</ul>
+</div>
+<div>
+<ul>
+<li>The selection rules and the frozen candidate list were saved with SHA-256 hashes <code>cf3df700…a7fd8</code> and <code>33050d3e…08cc8c</code>. The held-out script refuses to run if either file has changed. It ran once, with 1,000 bootstrap resamples for 95% confidence intervals.</li>
+<li><b>The test set is not untouched.</b> The earlier investigation examined the whole dataset, test rows included: it found the deterministic rule, the 200–220 and 6.6–6.8 gaps, and the production models' test metrics. That knowledge shaped which model families were worth trying. Test rows were never used for fitting, tuning or choosing between configurations, but the held-out numbers below are a confirmation, not a fresh, unbiased estimate.</li>
+<li>The post-hoc smoothing sweep in §6 was run after freezing, on 5 folds, only to show the trade-off. It played no part in selection.</li>
+</ul>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="s3"><div class="wrap">
+<h2>3. Candidates: two production baselines, two forests, two monotone boosters, two smooth additive models</h2>
+{{CFG}}
+<p class="note">Monotonicity assumption, used by the HGB and GAM candidates: with everything else fixed, a higher glucose or HbA1c value never lowers the estimate. In this dataset every observed rate is non-decreasing in both labs, except one pair, glucose 155 (8.0%) → 158 (0%). That pair is the very sparse low-glucose tail, and a monotone model smooths it over. The assumption fits the data and the clinical direction, but it does not make an estimate clinically valid and does not remove discontinuities (§6).</p>
+</div></section>
+
+<section class="band" id="s4"><div class="wrap">
+<h2>4. Performance: the six new candidates are statistically tied, and all clearly beat production</h2>
+<h3>Cross-validation, mean of 15 identical folds (best in teal)</h3>
+{{CVT}}
+<h3>Held-out test, evaluated once after freezing</h3>
+{{HOT}}
+<figure><img src="plots/c5_metrics.png" alt="Dot plots of log loss, Brier score, ECE, ROC-AUC, PR-AUC and middle-region ROC-AUC for the eight candidates, with cross-validation error bars and held-out diamonds"><figcaption>Dots show the mean over the 15 folds, with bars at ± 1 SD; open diamonds show the held-out test. The six new candidates differ by less than one fold SD on every metric. Recall stays near 0.68 for all of them because a third of positives sit in the overlapping middle region, where no model can separate them (see the investigation report).</figcaption></figure>
+</div></section>
+
+<section class="band" id="s5"><div class="wrap">
+<h2>5. Calibration: all new candidates are within 0.3 points on average, but the additive models doubt some certain cases</h2>
+<figure><img src="plots/c4_calibration.png" alt="Eight reliability diagrams of out-of-fold estimates against observed rates"><figcaption>Out-of-fold estimates from repeat 1, in 10 equal-count bins; ECE is the 15-fold mean ± SD. The production forest is the only clearly miscalibrated model: it over-predicts in the middle bins and under-predicts the top bin.</figcaption></figure>
+<h3>Records covered by the deterministic rule (held-out test, 1,153 records, all positive)</h3>
+{{UC}}
+<p>The additive models must express "glucose ≥ 220 means certain" as a sum of separate effects. For profiles whose other terms pull the logit down, children above all, the sum does not reach 100%. This is the price of their smoothness. The forests and boosters can represent the rule as an interaction and estimate all 1,153 records at ≥ 99%. The rightmost column is the highest estimate given to records with glucose &lt; 126 and HbA1c &lt; 5.7, all of which are negative.</p>
+</div></section>
+
+<section class="band" id="s6"><div class="wrap">
+<h2>6. The jumps: reproduced for every candidate, removed by none on HbA1c</h2>
+{{SCT}}
+<figure><img src="plots/c1_scenarioA_glucose.png" alt="Eight small panels of Scenario A estimates as glucose varies from 80 to 300, each with the production forest in grey"><figcaption>Scenario A: one panel per candidate, with the production forest repeated in grey for reference. Shaded bands are gaps with no records in which the observed rate changes.</figcaption></figure>
+<figure><img src="plots/c2_scenarioB_hba1c.png" alt="Eight small panels of Scenario B estimates as HbA1c varies from 3.5 to 9"><figcaption>Scenario B. Its profile has glucose 210, which itself lies inside the glucose gap, so the additive models begin from an assumed half-way glucose effect. That is why their estimate at HbA1c 6.6 is already 33–53%.</figcaption></figure>
+<figure><img src="plots/c3_gap_zoom.png" alt="Two rows of four panels zooming into the glucose 200 to 220 and HbA1c 6.6 to 6.8 gaps at fine resolution, two candidates per panel"><figcaption>The two gaps at fine resolution (glucose step 0.25, HbA1c step 0.01), with two related candidates per panel. Every curve inside the shading is the model's assumption.</figcaption></figure>
+
+<h3>Sensitivity over 400 training-record profiles and the six reference profiles, one website step at a time (points)</h3>
+{{SENS}}
+<figure><img src="plots/c6_max_step.png" alt="Bar charts of the maximum change between neighbouring inputs for glucose, HbA1c, age and BMI per candidate"><figcaption>Largest change between neighbouring slider values. Age and BMI never exceed 16 points for any model. Glucose and HbA1c are where the models differ.</figcaption></figure>
+<div class="two">
+<div>
+<h3>Why the HbA1c jump cannot be smoothed honestly</h3>
+<p>The website's HbA1c slider moves in 0.1 steps. The data hold 6.6 (8.4% positive) and 6.8 (100%) with nothing between, so 6.7 is the only reachable value inside the gap. A model that keeps both observed ends must rise about 90 points within two steps, which means at least about 45 points per step, however smooth its formula. The glucose gap is different: it spans 20 slider steps, so a gradual rise is at least arithmetically possible there.</p>
+<h3>Monotone HGB moves the step, it does not soften it</h3>
+<p>HGB stores the split threshold in float64 as (6.6 + 6.8) / 2 = 6.699999999999999. An input of exactly 6.7 therefore falls on the high side, and the step happens at 6.6 → 6.7 (Scenario B: 4.7% → 99.9%). The forests use float32 thresholds of 6.7, so 6.7 stays low and the step happens at 6.7 → 6.8. Neither placement is learned, since no record exists at 6.7. The difference is purely numerical.</p>
+</div>
+<div>
+<h3>Post-hoc smoothing sweep (not used for selection)</h3>
+{{PH}}
+<p class="note">Stronger smoothing makes the steps smaller only by making the model worse. At λ 1e-3 the piecewise-linear GAM's log loss rises to 0.099, close to the production forest. Across the accurate range (λ ≤ 1e-5) log loss changes by 0.0003 while the estimate at glucose 210 moves between 11% and 17%. The data cannot tell those curves apart.</p>
+</div>
+</div>
+<p><span class="tag ok">No peaks</span> No candidate creates a local peak inside a data gap. Downward steps do occur in the forests (non-monotone wiggles of more than 0.5 points). In monotone HGB-2 and both GAMs they occur only in age and BMI, which were left unconstrained on purpose, because a non-monotone age or BMI effect may be real.</p>
+</div></section>
+
+<section class="band" id="s7"><div class="wrap">
+<h2>7. Learned versus assumed: where the data stop, the models disagree completely</h2>
+<div class="two">
+<div>
+<p><b>Learned:</b> estimates at glucose and HbA1c values present in the data (18 of each), for combinations with enough records. Inside that territory all six new candidates agree closely; their CV and held-out metrics are indistinguishable.</p>
+<p><b>Assumed:</b></p>
+<ul>
+<li>Every value between two recorded lab values. Glucose 201–219 and HbA1c 6.7 matter most, because the observed rate changes across those gaps.</li>
+<li>BMI above 60.5.</li>
+<li>Combinations missing from the data. The training partition has <b>no</b> records with glucose ≥ 220 and HbA1c &lt; 5.7, and none with glucose ≤ 100 and HbA1c ≥ 6.8. For Scenario A's profile at glucose 250 and HbA1c 4.5, the candidates give 9.4% (ramp GAM), 18% (HGB-6), 99.5% (spline GAM) and 100% (optimised RF). Each is just what its structure does by default.</li>
+</ul>
+<p>Smooth models replace an arbitrary cliff with an arbitrary slope. Neither is evidence, and a slope is not automatically more truthful.</p>
+</div>
+<figure style="margin-top:0"><img src="plots/c7_glucose_hba1c_maps.png" alt="Eight heat maps of the estimate over glucose and HbA1c for Scenario A's profile"><figcaption>Estimate over glucose × HbA1c for Scenario A's profile; white lines mark values present in the data. The lower-right and upper-left corners hold no training records.</figcaption></figure>
+</div>
+</div></section>
+
+<section class="band" id="s8"><div class="wrap">
+<h2>8. Browser deployment: every candidate is feasible; the GAMs are the lightest</h2>
+{{BRT}}
+<div class="two">
+<div>
+<p>Measured in headless Chromium {{CHROME}}. Each model JSON was served from the same origin with the production policy (script and style hashes removed, Trusted Types kept):</p>
+<p><code>{{CSP}}</code></p>
+<p>The test found 0 CSP violations and 0 console errors. Heap for all eight models together: {{HEAP}}. Parity was checked on 3,277 synthetic inputs (random patients plus both scenario sweeps; no dataset records). The RF differences of about 7e-10 come from the existing float32 comparison and match production behaviour.</p>
+</div>
+<div>
+<h3>Implementation effort (not implemented)</h3>
+<ul>
+<li><b>LR, any RF configuration:</b> no code change, only a new model JSON.</li>
+<li><b>Monotone HGB:</b> a new Python exporter, plus a ~10-line pure evaluator (sum of leaf values, then sigmoid; float64 <code>&lt;=</code> comparisons).</li>
+<li><b>Piecewise-linear GAM:</b> a ~15-line evaluator. Training is a short NumPy/SciPy fit (bounded L-BFGS-B) with no new dependency.</li>
+<li><b>Cubic-spline GAM:</b> a ~30-line evaluator (uniform cubic B-spline basis with linear extrapolation). Training needs pyGAM 0.12.</li>
+</ul>
+<p>All evaluators are pure functions on numbers. They need no <code>eval</code>, no HTML strings and no new origins, so CSP and Trusted Types stay exactly as they are.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="s9"><div class="wrap">
+<h2>9. Coverage flag: two separate checks, shipped as flags only</h2>
+<div class="two">
+<div>
+<h3>Individual values</h3>
+<ul>
+<li><b>Glucose and HbA1c:</b> each input is classed as <i>observed</i>, <i>between recorded values</i> (the rate is flat across the gap) or <i>in a transition gap</i> (the rate changes across it).
+<ul>
+<li>Glucose transition gaps: 100–126 (0 → 8.7%), 200–220 (9.1 → 100%), and 155–158 (8.0 → 0%), a sparse-tail artefact.</li>
+<li>HbA1c transition gaps: 5.0–5.7 (0 → 8.7%) and 6.6–6.8 (8.4 → 100%).</li>
+<li>Of 221 glucose slider values, 46 fall in transition gaps; of 56 HbA1c values, 7 do.</li>
+</ul></li>
+<li><b>Age and BMI:</b> a value is classed by how many records lie within ± 0.5 of it. Every age is supported. BMI 10–10.4 and above 60.5 are unsupported; 10.5–12.5 and 50.7–60.4 are sparse.</li>
+</ul>
+<h3>Combinations</h3>
+<p>Cells are formed from age band × BMI band × glucose regime (&lt; 126, 126–219, ≥ 220) × HbA1c regime (&lt; 5.7, 5.7–6.7, ≥ 6.8) × hypertension × heart disease, {{COV_TOT}} cells in all. {{COV_NE}} cells hold any training records and {{COV_K}} hold at least 20. A cell with fewer than 20 is flagged "poorly represented"; this covers {{COV_SHARE}}% of training records. A value inside a gap counts as either neighbouring regime, so Scenario A and B are not flagged as combinations even though their lab values are.</p>
+</div>
+<div>
+<h3>Examples</h3>
+<ul>
+<li><b>Scenarios A and B:</b> glucose 210 in a transition gap, and HbA1c 5.5 (A) or 6.7 (B) in a transition gap; the combination is well represented.</li>
+<li><b>Age 6, glucose 280:</b> the values are supported, but the combination is poorly represented.</li>
+<li><b>Age 75, BMI 55, hypertension and heart disease:</b> BMI is sparse and the combination is poorly represented.</li>
+<li><b>Glucose 250, HbA1c 4.5:</b> the cell is empty. This is exactly where the candidates diverge from 9% to 100% (§7).</li>
+</ul>
+<h3>Privacy and behaviour</h3>
+<p>The browser would receive the 18 + 18 recorded lab values, the gap list, two BMI ranges and a 1,728-bit cell mask: about 2.5 KB, or 307 bytes gzipped. It would receive no counts and no records. Nearest-neighbour or density checks were rejected, because they would need training records in the browser. The flag only describes; it never blocks or alters an input. No wording has been drafted: English and Greek text will follow your approval.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="s10"><div class="wrap">
+<h2>10. Files preserved, production untouched</h2>
+<div class="two">
+<div>
+<ul>
+<li>Workspace: <code>/home/user/model-experiments/</code>, outside both repositories.
+<ul>
+<li><code>scripts/</code>: lib, models, searches 11–13, comparison 14, held-out 15, parity 16, coverage 17, plots 18, post-hoc 19, this report 20.</li>
+<li><code>browser/</code>: evaluators and benchmarks.</li>
+<li><code>results/</code>: every JSON and log.</li>
+<li><code>exports/</code>: model JSONs.</li>
+<li><code>plots/</code>.</li>
+</ul></li>
+<li>The private dataset and <code>cache/</code> (fitted pickles and out-of-fold arrays) stay local only.</li>
+<li><code>experiment-bundle.zip</code>, sent with this report in the session, holds scripts, browser code, results, plots and the eight frozen model JSONs. It contains no dataset rows and no cache. The container is temporary, so save the bundle if you want a lasting copy.</li>
+</ul>
+</div>
+<div>
+<ul>
+<li><code>AI-Data-Analytics</code>: master at <code>7095b72</code>, clean working tree.</li>
+<li><code>tsakioan-portfolio</code>: main at <code>276fb1b</code>, clean working tree.</li>
+<li>Production exports unchanged: <code>model_rf.json</code> e0d5ff5c…c518, <code>model_lr.json</code> 19ddc7fd…7900.</li>
+<li>Nothing committed, pushed, merged or deployed. The websites, chart code and wording are untouched.</li>
+</ul>
+<p><b>Waiting for your approval</b> before any production model is replaced, any evaluator added, or any coverage flag or wording implemented.</p>
+</div>
+</div>
+</div></section>

@@ -1,0 +1,73 @@
+{
+ "chromium": "158.0.8127.36",
+ "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'",
+ "violations": [],
+ "console_errors": [],
+ "total_heap_all_models": 2631780,
+ "models": {
+  "lr_prod": {
+   "kind": "LR",
+   "fetch_parse_ms": 4.4,
+   "parity_max_abs": 6.661338147750939e-16,
+   "us_per_prediction": 0.23,
+   "checksum": 10813.977386315113,
+   "heap_bytes": 34112
+  },
+  "rf_prod": {
+   "kind": "RF",
+   "fetch_parse_ms": 11.6,
+   "parity_max_abs": 6.644473582451127e-10,
+   "us_per_prediction": 9.565,
+   "checksum": 12079.26562608259,
+   "heap_bytes": 376152
+  },
+  "rf_report": {
+   "kind": "RF",
+   "fetch_parse_ms": 7.1,
+   "parity_max_abs": 6.836640420448958e-10,
+   "us_per_prediction": 6.62,
+   "checksum": 12686.946552272675,
+   "heap_bytes": 252392
+  },
+  "rf_opt": {
+   "kind": "RF",
+   "fetch_parse_ms": 10.2,
+   "parity_max_abs": 6.490481485599275e-10,
+   "us_per_prediction": 4.105,
+   "checksum": 13267.71261683392,
+   "heap_bytes": 553504
+  },
+  "hgb_mono2": {
+   "kind": "HGB",
+   "fetch_parse_ms": 4.7,
+   "parity_max_abs": 0,
+   "us_per_prediction": 1.505,
+   "checksum": 13247.384097971486,
+   "heap_bytes": 134608
+  },
+  "hgb_mono6": {
+   "kind": "HGB",
+   "fetch_parse_ms": 8.5,
+   "parity_max_abs": 0,
+   "us_per_prediction": 3.53,
+   "checksum": 10227.843921109099,
+   "heap_bytes": 218824
+  },
+  "gam_ramp": {
+   "kind": "ramp",
+   "fetch_parse_ms": 3.9,
+   "parity_max_abs": 1.7763568394002505e-15,
+   "us_per_prediction": 0.935,
+   "checksum": 11904.376136415023,
+   "heap_bytes": 36216
+  },
+  "gam_spline": {
+   "kind": "spline",
+   "fetch_parse_ms": 3.6,
+   "parity_max_abs": 4.3298697960381105e-15,
+   "us_per_prediction": 1.505,
+   "checksum": 12523.764372813552,
+   "heap_bytes": 36264
+  }
+ }
+}
