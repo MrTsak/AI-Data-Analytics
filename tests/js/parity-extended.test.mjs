@@ -1,11 +1,11 @@
 // JavaScript against scikit-learn on 3,277 synthetic inputs and the 198 published parity cases, for all
-// three models. LR and RF use the dashboard's own evaluators (web/js/models.js); the GAM uses the isolated
-// test evaluator in gam-reference.mjs until the three-model interface adds it to models.js.
+// three models, using the dashboard's own evaluators (web/js/models.js). The isolated GAM evaluator in
+// gam-reference.mjs is kept as an independent check: the production evaluator must agree with it exactly.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { predictLR, predictRF, vectorize } from '../../web/js/models.js';
-import { gamLogit, predictGAM } from './gam-reference.mjs';
+import { predictLR, predictRF, predictGAM, gamLogit, vectorize } from '../../web/js/models.js';
+import * as reference from './gam-reference.mjs';
 
 const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url)));
 const model = { lr: json('../../web/data/model_lr.json'), rf: json('../../web/data/model_rf.json'), gam: json('../../web/data/model_gam.json') };
@@ -50,9 +50,25 @@ test('GAM: the logit never decreases as glucose or HbA1c rises', () => {
   }
 });
 
+test('GAM: the production evaluator equals the isolated reference exactly', () => {
+  let n = 0;
+  for (const x of fixture.x) {
+    assert.equal(gamLogit(model.gam, x), reference.gamLogit(model.gam, x));
+    assert.equal(predictGAM(model.gam, x), reference.predictGAM(model.gam, x));
+    n++;
+  }
+  for (const c of parity) {
+    const x = vectorize(model.gam.features, c.input);
+    assert.equal(predictGAM(model.gam, x), reference.predictGAM(model.gam, x));
+  }
+  assert.equal(n, 3277);
+});
+
 test('GAM evaluator source is pure arithmetic', () => {
-  const src = readFileSync(new URL('./gam-reference.mjs', import.meta.url), 'utf8');
-  for (const banned of ['eval(', 'Function(', 'import(', 'fetch(', 'XMLHttpRequest', 'localStorage', 'innerHTML']) {
-    assert.ok(!src.includes(banned), banned);
+  for (const file of ['./gam-reference.mjs', '../../web/js/models.js']) {
+    const src = readFileSync(new URL(file, import.meta.url), 'utf8');
+    for (const banned of ['eval(', 'Function(', 'import(', 'fetch(', 'XMLHttpRequest', 'localStorage', 'innerHTML', 'import ']) {
+      assert.ok(!src.includes(banned), `${file}: ${banned}`);
+    }
   }
 });

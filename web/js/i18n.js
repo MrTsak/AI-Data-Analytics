@@ -75,8 +75,12 @@ export const t = (text) => (isGreek && GREEK[text]) || text;
 /** Chart labels for features and categories. */
 export const featureLabel = (key, labels) => t(labels[key] ?? key);
 
+// Display names still awaiting approved wording (docs/content-inventory.md, item P1). Temporary
+// placeholders, on the integration branch only: they are replaced by the approved English and Greek text.
+const PENDING_NAMES = { 'Monotone piecewise-linear GAM': '‹P1 GAM name›' };
+
 /** Model names as displayed on this page. */
-export const modelName = (name) => t(name);
+export const modelName = (name) => PENDING_NAMES[name] ?? t(name);
 
 /** Format a number with the page's decimal separator. */
 export const num = (x, digits = 0) =>

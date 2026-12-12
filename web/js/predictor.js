@@ -1,5 +1,5 @@
-// Model predictions: builds the form and updates both models' estimates on every input.
-import { predictLR, predictRF, vectorize, riskBand, bandSegments, displayPercent, clampInput, explainLR, stepAlign } from './models.js';
+// Model predictions: builds the form and updates all three models' estimates on every input.
+import { predictLR, predictRF, predictGAM, vectorize, riskBand, bandSegments, displayPercent, clampInput, explainLR, stepAlign } from './models.js';
 import { LABELS } from './charts.js';
 import { t, pick, num, modelName } from './i18n.js';
 
@@ -9,7 +9,17 @@ const UNITS_EL = { age: 'έτη', bmi: 'kg/m²', HbA1c_level: '%', blood_glucose
 const SHORT = { age: 'Age', bmi: 'BMI', HbA1c_level: 'HbA1c', blood_glucose_level: 'Blood glucose' };
 const SHORT_EL = { age: 'Ηλικία', bmi: 'BMI', HbA1c_level: 'HbA1c', blood_glucose_level: 'Γλυκόζη αίματος' };
 const BAND_VAR = { Low: '--neg', Moderate: '--mid', High: '--pos' };
-const BAND_OPACITY = { Low: 0.35, Moderate: 0.45, High: 0.45 };
+// The segments sit behind all three lanes, so they are paler than on the old single track.
+const BAND_OPACITY = { Low: 0.16, Moderate: 0.2, High: 0.16 };
+const PREDICT = { lr: predictLR, rf: predictRF, gam: predictGAM };
+// Short identifiers shown with each model's shape (circle, square, triangle) in the rows and lanes.
+const ABBR = { lr: 'LR', rf: 'RF', gam: 'GAM' };
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const SHAPES = {
+  lr: ['circle', { cx: 8, cy: 8, r: 6.2 }],
+  rf: ['rect', { x: 2, y: 2, width: 12, height: 12, rx: 1.5 }],
+  gam: ['path', { d: 'M8 1.5 15 14.5H1z' }],
+};
 
 // Names as shown on this page: English on the English page, Greek on the Greek page.
 const shortName = (feat) => pick(SHORT[feat], SHORT_EL[feat]);
@@ -25,6 +35,20 @@ function el(tag, attrs = {}, ...children) {
   }
   node.append(...children);
   return node;
+}
+
+// A model's shape. Colours come from styles.css classes (CSP: no style attributes on SVG).
+function glyph(key, extra = '') {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', `glyph ${key} ${extra}`.trim());
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const [tag, attrs] = SHAPES[key];
+  const shape = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) shape.setAttribute(k, v);
+  svg.append(shape);
+  return svg;
 }
 
 function sliderRow(feat, r, onChange) {
@@ -87,39 +111,65 @@ export function setupPredictor(data) {
   form.append(el('label', { class: 'field', for: 'in-smoking' }, el('span', {}, t('Smoking history')), select));
   form.addEventListener('submit', (e) => e.preventDefault());
 
-  // Result area
-  const cards = data.summary.best === 'Logistic Regression'
-    ? ['Logistic Regression', 'Random Forest'] : ['Random Forest', 'Logistic Regression'];
+  // Result area: one row per model, in a fixed order, all three always shown with equal weight.
+  const models = data.models.models.map((name) => {
+    const key = data.models.keys[name];
+    return { name, key, abbr: ABBR[key], model: data[`model_${key}`], predict: PREDICT[key] };
+  });
   const readouts = {};
   const readoutWrap = el('div', { class: 'readouts' });
-  for (const name of cards) {
-    const value = el('p', { class: 'readout-value' }, '–');
-    const band = el('p', { class: 'readout-band' }, '');
-    const card = el('div', { class: 'readout', 'data-model': name },
-      el('p', { class: 'readout-name' }, modelName(name)), value, band);
-    readouts[name] = { card, value, band };
+  for (const m of models) {
+    const ids = ['name', 'value', 'band'].map((part) => `readout-${m.key}-${part}`);
+    const value = el('p', { class: 'readout-value', id: ids[1] }, '–');
+    const band = el('p', { class: 'readout-band', id: ids[2] }, '');
+    // The row's accessible name is its own visible text: model, estimate, category.
+    const card = el('div', { class: 'readout', 'data-model': m.name, 'data-key': m.key, role: 'group', 'aria-labelledby': ids.join(' ') },
+      el('p', { class: 'readout-id' }, glyph(m.key), el('span', { class: 'readout-abbr', 'aria-hidden': 'true' }, m.abbr),
+        el('span', { class: 'readout-name', id: ids[0] }, modelName(m.name))),
+      value, band);
+    readouts[m.name] = { card, value, band };
     readoutWrap.append(card);
   }
-  const markers = {
-    'Random Forest': el('span', { class: 'marker rf' }, 'RF'),
-    'Logistic Regression': el('span', { class: 'marker lr' }, 'LR'),
-  };
-  // The scale segments and their labels are sized from the same edges riskBand uses, so a marker
-  // always sits in the segment named on its card.
+
+  // Shared scale: the category segments are drawn once, behind three aligned lanes (one per model).
+  // The segments, lanes and labels share one frame, so a marker sits at exactly its estimate's
+  // position, 0% and 100% included, and always inside the segment named in its row.
   const prior = data.summary.positive_rate;
   const segments = bandSegments(prior);
   const width = ({ from, to }) => `width:${(to - from) * 100}%`;
   const track = el('div', { class: 'scale-track', 'aria-hidden': 'true' },
     ...segments.map((s) => el('span', { 'data-band': s.band,
       style: `${width(s)};background:var(${BAND_VAR[s.band]});opacity:${BAND_OPACITY[s.band]}` })));
-  const scale = el('div', { class: 'scale', role: 'img', 'aria-label': t('Model estimate scale') },
-    markers['Random Forest'], track, markers['Logistic Regression'],
-    // Label widths come from the same segments, as custom properties read by styles.css.
-    el('div', { class: 'scale-labels', style: segments.map((s) => `--w-${s.band}:${(s.to - s.from) * 100}%`).join(';') },
-      ...segments.map((s) => el('span', { 'data-band': s.band }, t(s.band)))));
+  const markers = {};
+  const lanes = models.map((m) => {
+    markers[m.name] = el('span', { class: `marker ${m.key}` }, glyph(m.key, 'marker-glyph'));
+    return el('div', { class: 'lane', 'data-key': m.key }, markers[m.name]);
+  });
+  const laneIds = el('div', { class: 'lane-ids', 'aria-hidden': 'true' },
+    ...models.map((m) => el('span', { class: 'lane-id', 'data-key': m.key }, glyph(m.key), m.abbr)));
+  // Label widths come from the same segments, as custom properties read by styles.css.
+  const labels = el('div', { class: 'scale-labels', style: segments.map((s) => `--w-${s.band}:${(s.to - s.from) * 100}%`).join(';') },
+    ...segments.map((s) => el('span', { 'data-band': s.band }, t(s.band))));
+  const ends = el('div', { class: 'scale-ends' }, el('span', {}, `${num(0)}%`), el('span', {}, `${num(100)}%`));
+  const plot = el('div', { class: 'scale-plot' }, track, el('div', { class: 'lanes', 'aria-hidden': 'true' }, ...lanes), labels, ends);
+  const scale = el('div', { class: 'scale', role: 'img', 'aria-label': t('Model estimate scale') }, laneIds, plot);
   const drivers = el('p', { class: 'drivers' });
   // The page's explanatory note stays after the results.
   result.prepend(readoutWrap, scale, drivers);
+
+  // Category labels that would touch (narrow screens, longer Greek words) move to a second row.
+  // Only the labels move; segments and markers keep their exact positions.
+  function fitLabels() {
+    labels.classList.remove('two-rows');
+    const r = [...labels.children].map((s) => {
+      const range = document.createRange();
+      range.selectNodeContents(s);
+      return range.getBoundingClientRect();
+    });
+    if (r.some((b, i) => i && r[i - 1].right + 8 > b.left)) labels.classList.add('two-rows');
+  }
+  addEventListener('resize', fitLabels);
+  document.fonts?.ready.then(fitLabels);
 
   function patient() {
     const p = {
@@ -133,11 +183,10 @@ export function setupPredictor(data) {
   }
 
   function render() {
+    fitLabels();
     const p = patient();
-    const probs = {
-      'Random Forest': predictRF(data.model_rf, vectorize(data.model_rf.features, p)),
-      'Logistic Regression': predictLR(data.model_lr, vectorize(data.model_lr.features, p)),
-    };
+    // Each model's own estimate, unchanged: no smoothing, averaging or adjustment.
+    const probs = Object.fromEntries(models.map((m) => [m.name, m.predict(m.model, vectorize(m.model.features, p))]));
     for (const [name, prob] of Object.entries(probs)) {
       const band = riskBand(prob, prior);
       const r = readouts[name];
@@ -148,6 +197,7 @@ export function setupPredictor(data) {
       markers[name].dataset.band = band;
       // Exact position: never moved away from the estimate's value (no clamping at the ends).
       markers[name].style.left = `${prob * 100}%`;
+      markers[name].dataset.prob = String(prob);
     }
     drivers.textContent = explain(p);
     const spoken = Object.entries(probs)

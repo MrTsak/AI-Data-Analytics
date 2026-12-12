@@ -1,5 +1,5 @@
-// The prediction cards, their colours, the scale segments, the scale labels and the markers must
-// all tell the same story. Runs the four reported scenarios in English and Greek, light and dark
+// The three model rows, their colours, the scale segments, the scale labels and the three lane
+// markers must all tell the same story. Runs the four reported scenarios in English and Greek, light and dark
 // themes, at six widths, in Chromium, Firefox and WebKit (Firefox and WebKit are required in CI).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,6 +43,7 @@ const prior = JSON.parse(readFileSync(`${web}data/summary.json`, 'utf8')).positi
 const scenarios = JSON.parse(readFileSync(new URL('../fixtures/model_scenarios.json', import.meta.url))).cases
   .filter((c) => c.reported);
 const WIDTHS = [1440, 1280, 1024, 768, 390, 320];
+const MODELS = [['Logistic Regression', 'lr'], ['Random Forest', 'rf'], ['Monotone piecewise-linear GAM', 'gam']];
 const LANG = {
   en: {
     path: '',
@@ -79,7 +80,7 @@ async function launchAll() {
 
 // Everything the visitor sees in the result column, measured in the page.
 const READ = () => {
-  const rect = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width }; };
+  const rect = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width, top: r.top, bottom: r.bottom }; };
   const textRect = (e) => { const r = document.createRange(); r.selectNodeContents(e); return rect(r); };
   const track = document.querySelector('.scale-track');
   return {
@@ -94,12 +95,14 @@ const READ = () => {
       label: c.querySelector('.readout-band').textContent,
       colour: getComputedStyle(c.querySelector('.readout-value')).color,
       labelColour: getComputedStyle(c.querySelector('.readout-band')).color,
-      border: getComputedStyle(c).borderTopColor,
+      border: getComputedStyle(c).borderLeftColor,
     }])),
-    markers: {
-      'Random Forest': (() => { const m = document.querySelector('.marker.rf'); const r = rect(m); return { band: m.dataset.band, x: r.left + r.width / 2 }; })(),
-      'Logistic Regression': (() => { const m = document.querySelector('.marker.lr'); const r = rect(m); return { band: m.dataset.band, x: r.left + r.width / 2 }; })(),
-    },
+    markers: Object.fromEntries([...document.querySelectorAll('.readout')].map((c) => {
+      const m = document.querySelector(`.marker.${c.dataset.key}`);
+      const r = m.getBoundingClientRect();
+      return [c.dataset.model, { band: m.dataset.band, x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left, right: r.right }];
+    })),
+    plot: rect(document.querySelector('.scale-plot')),
     predict: { ...rect(document.querySelector('#predict')), overflowing: [...document.querySelectorAll('#predict *')]
       .filter((e) => e.getBoundingClientRect().right > document.querySelector('#predict').getBoundingClientRect().right + 0.5)
       .map((e) => e.className || e.tagName) },
@@ -163,12 +166,18 @@ test('cards, colours, scale segments, labels and markers agree in every language
                 assert.deepEqual(s.labels.map((l) => [l.band, l.text]), Object.entries(L.bands), `${where}: labels`);
                 s.labels.forEach((l, i) => {
                   assert.ok(Math.abs(l.left - s.segments[i].left) <= 1 && Math.abs(l.width - s.segments[i].width) <= 1, `${where}: ${l.band} label spans its segment`);
-                  if (i) assert.ok(s.labels[i - 1].text_.right <= l.text_.left, `${where}: ${s.labels[i - 1].band} and ${l.band} labels overlap`);
+                  // Labels never overlap: side by side, or the middle one on a second row below the others.
+                  if (i) {
+                    const a = s.labels[i - 1].text_, b = l.text_;
+                    assert.ok(a.right <= b.left || a.bottom <= b.top || b.bottom <= a.top, `${where}: ${s.labels[i - 1].band} and ${l.band} labels overlap`);
+                  }
                 });
                 assert.ok(s.labels[0].text_.left >= s.track.left - 0.5 && s.labels.at(-1).text_.right <= s.track.right + 0.5, `${where}: labels inside the scale`);
 
                 // Cards, colours and markers: one category per model, shown the same way everywhere.
-                for (const [model, prob] of [['Random Forest', c.rf], ['Logistic Regression', c.lr]]) {
+                assert.deepEqual(Object.keys(s.cards), MODELS.map(([m]) => m), `${where}: one row per model, in the fixed order`);
+                for (const [model, key] of MODELS) {
+                  const prob = c[key];
                   const want = riskBand(prob, prior);
                   const card = s.cards[model];
                   const marker = s.markers[model];
@@ -187,7 +196,12 @@ test('cards, colours, scale segments, labels and markers agree in every language
                   assert.equal(card.colour, seg.colour, `${where}: ${model} value colour matches its segment`);
                   assert.equal(card.labelColour, seg.colour, `${where}: ${model} label colour matches its segment`);
                   assert.equal(card.border, seg.colour, `${where}: ${model} card border matches its segment`);
+                  // Markers are drawn whole inside the scale, even at exactly 0% or 100%.
+                  assert.ok(marker.left >= s.plot.left - 0.5 && marker.right <= s.plot.right + 0.5, `${where}: ${model} marker clipped`);
                 }
+                // One lane per model, in the row order, so equal estimates never hide each other.
+                const ys = MODELS.map(([m]) => s.markers[m].y);
+                ys.forEach((y, i) => { if (i) assert.ok(y - ys[i - 1] >= 16, `${where}: lanes ${i - 1} and ${i} overlap`); });
 
                 // The prediction section fits the screen at every width.
                 assert.ok(s.predict.right <= s.viewport + 0.5, `${where}: prediction section wider than the screen`);

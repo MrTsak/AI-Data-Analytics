@@ -84,7 +84,8 @@ test('dashboard renders under a sub-path and the predictor responds', { skip: !c
     // Screen readers: a short delayed summary, not the whole result on every step.
     assert.equal(await page.getAttribute('#predict-result', 'aria-live'), null);
     await page.waitForFunction(() => /Random Forest [<>]?\d/.test(document.querySelector('#predict-summary')?.textContent || ''));
-    assert.match(await page.getAttribute('.scale', 'aria-label'), /Random Forest .*%.*Logistic Regression .*%/);
+    // All three models, in the rows' fixed order.
+    assert.match(await page.getAttribute('.scale', 'aria-label'), /Logistic Regression .*%.*Random Forest .*%.*GAM.* .*%/);
 
     // Phones keep the section links.
     await page.setViewportSize({ width: 390, height: 844 });

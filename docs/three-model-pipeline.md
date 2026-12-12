@@ -27,7 +27,7 @@ user-facing sections and all Greek text are written and approved separately.
 | Status | Frozen: `web/data/model_lr.json` is kept byte for byte and never rewritten | Optimised configuration `rf_opt` | Selected configuration `gam_ramp` |
 | Settings | StandardScaler, C 0.1, max_iter 1000, seed 42 | 150 trees, max_features 1.0, min_samples_leaf 40, max_depth 10, min_samples_split 8, seed 42 | ridge lam 1e-5; L-BFGS-B, maxiter 5000, ftol 1e-12, gtol 1e-8, start at zero |
 | Export | `model_lr.json` (lr-standardised-v1) | `model_rf.json` (rf-trees-v1) | `model_gam.json` (ramp-gam-v1) |
-| Browser evaluator | `predictLR` in `web/js/models.js` | `predictRF` in `web/js/models.js` | Not yet in the dashboard; isolated test evaluator in `tests/js/gam-reference.mjs` |
+| Browser evaluator | `predictLR` in `web/js/models.js` | `predictRF` in `web/js/models.js` | `predictGAM` in `web/js/models.js`; checked against the isolated evaluator `tests/js/gam-reference.mjs` |
 
 All three use the same features in the same order (`analysis/data.py` FEATURES), the same cleaning, the
 same stratified 80/20 split (seed 42) and training-partition means for missing continuous values.

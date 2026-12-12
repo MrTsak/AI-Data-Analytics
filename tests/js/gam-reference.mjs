@@ -1,7 +1,6 @@
 // Isolated test evaluator for web/data/model_gam.json (schema ramp-gam-v1). Pure arithmetic: no eval,
-// no dynamic code, no dependencies. The dashboard does not load the GAM yet; this file lets the tests check
-// the export from JavaScript now. The production evaluator will be added to web/js/models.js with the
-// three-model interface and must pass the same tests.
+// no dynamic code, no dependencies. It is the experimentally validated evaluator, kept separate from the
+// production one in web/js/models.js; tests/js/parity-extended.test.mjs requires the two to agree exactly.
 
 // Logit: intercept, plus each piecewise-linear term (input clipped to the knot range), plus linear terms.
 export function gamLogit(model, x) {
