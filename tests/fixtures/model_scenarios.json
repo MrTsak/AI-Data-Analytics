@@ -1,0 +1,371 @@
+{
+ "about": "Reference predictions for the model-behaviour audit. rf and lr are scikit-learn predict_proba class-1 probabilities from the models trained on the original dataset with analysis/models.py; those models are identical to the published web/data/model_rf.json and model_lr.json. Cases marked 'reported' are the four originally reported scenarios, with the percentages the page showed. The values are recorded, not tuned: do not edit them to change model behaviour.",
+ "features": [
+  "gender_male",
+  "age",
+  "hypertension",
+  "heart_disease",
+  "bmi",
+  "HbA1c_level",
+  "blood_glucose_level",
+  "smoking_never",
+  "smoking_former",
+  "smoking_current",
+  "smoking_not_current",
+  "smoking_ever"
+ ],
+ "cases": [
+  {
+   "input": {
+    "gender": "Female",
+    "age": 52,
+    "bmi": 33.3,
+    "hypertension": 0,
+    "heart_disease": 0,
+    "smoking_history": "No Info",
+    "HbA1c_level": 6.0,
+    "blood_glucose_level": 209
+   },
+   "features": [
+    0.0,
+    52.0,
+    0.0,
+    0.0,
+    33.3,
+    6.0,
+    209.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rf": 0.06521555256826746,
+   "lr": 0.20746357552275302
+  },
+  {
+   "input": {
+    "gender": "Female",
+    "age": 52,
+    "bmi": 33.3,
+    "hypertension": 0,
+    "heart_disease": 0,
+    "smoking_history": "No Info",
+    "HbA1c_level": 6.0,
+    "blood_glucose_level": 209.99
+   },
+   "features": [
+    0.0,
+    52.0,
+    0.0,
+    0.0,
+    33.3,
+    6.0,
+    209.99,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rf": 0.06521555256826747,
+   "lr": 0.21290971014889076
+  },
+  {
+   "input": {
+    "gender": "Female",
+    "age": 52,
+    "bmi": 33.3,
+    "hypertension": 0,
+    "heart_disease": 0,
+    "smoking_history": "No Info",
+    "HbA1c_level": 6.0,
+    "blood_glucose_level": 210
+   },
+   "features": [
+    0.0,
+    52.0,
+    0.0,
+    0.0,
+    33.3,
+    6.0,
+    210.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rf": 0.06521555256826747,
+   "lr": 0.21296524997099922,
+   "reported": {
+    "rf": "6.5%",
+    "lr": "21%"
+   }
+  },
+  {
+   "input": {
+    "gender": "Female",
+    "age": 52,
+    "bmi": 33.3,
+    "hypertension": 0,
+    "heart_disease": 0,
+    "smoking_history": "No Info",
+    "HbA1c_level": 6.0,
+    "blood_glucose_level": 210.01
+   },
+   "features": [
+    0.0,
+    52.0,
+    0.0,
+    0.0,
+    33.3,
+    6.0,
+    210.01,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rf": 0.8645560847378971,
+   "lr": 0.21302080036014917
+  },
+  {
+   "input": {
+    "gender": "Female",
+    "age": 52,
+    "bmi": 33.3,
+    "hypertension": 0,
+    "heart_disease": 0,
+    "smoking_history": "No Info",
+    "HbA1c_level": 6.0,
+    "blood_glucose_level": 211
+   },
+   "features": [
+    0.0,
+    52.0,
+    0.0,
+    0.0,
+    33.3,
+    6.0,
+    211.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rf": 0.8645560847378969,
+   "lr": 0.21857258505482877,
+   "reported": {
+    "rf": "86%",
+    "lr": "22%"
+   }
+  },
+  {
+   "input": {
+    "gender": "Female",
+    "age": 52,
+    "bmi": 33.3,
+    "hypertension": 0,
+    "heart_disease": 0,
+    "smoking_history": "No Info",
+    "HbA1c_level": 6.0,
+    "blood_glucose_level": 219
+   },
+   "features": [
+    0.0,
+    52.0,
+    0.0,
+    0.0,
+    33.3,
+    6.0,
+    219.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rf": 0.8645560847378969,
+   "lr": 0.2671971702601659
+  },
+  {
+   "input": {
+    "gender": "Female",
+    "age": 52,
+    "bmi": 33.3,
+    "hypertension": 0,
+    "heart_disease": 0,
+    "smoking_history": "No Info",
+    "HbA1c_level": 6.0,
+    "blood_glucose_level": 220
+   },
+   "features": [
+    0.0,
+    52.0,
+    0.0,
+    0.0,
+    33.3,
+    6.0,
+    220.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rf": 0.8645560847378971,
+   "lr": 0.27373578309974905
+  },
+  {
+   "input": {
+    "gender": "Female",
+    "age": 52,
+    "bmi": 33.3,
+    "hypertension": 0,
+    "heart_disease": 0,
+    "smoking_history": "No Info",
+    "HbA1c_level": 6.6,
+    "blood_glucose_level": 210
+   },
+   "features": [
+    0.0,
+    52.0,
+    0.0,
+    0.0,
+    33.3,
+    6.6,
+    210.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rf": 0.06525571992074522,
+   "lr": 0.5164498852491132
+  },
+  {
+   "input": {
+    "gender": "Female",
+    "age": 52,
+    "bmi": 33.3,
+    "hypertension": 0,
+    "heart_disease": 0,
+    "smoking_history": "No Info",
+    "HbA1c_level": 6.6999,
+    "blood_glucose_level": 210
+   },
+   "features": [
+    0.0,
+    52.0,
+    0.0,
+    0.0,
+    33.3,
+    6.6999,
+    210.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rf": 0.0652557199207452,
+   "lr": 0.5730784268695251
+  },
+  {
+   "input": {
+    "gender": "Female",
+    "age": 52,
+    "bmi": 33.3,
+    "hypertension": 0,
+    "heart_disease": 0,
+    "smoking_history": "No Info",
+    "HbA1c_level": 6.7,
+    "blood_glucose_level": 210
+   },
+   "features": [
+    0.0,
+    52.0,
+    0.0,
+    0.0,
+    33.3,
+    6.7,
+    210.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rf": 0.06525571992074522,
+   "lr": 0.5731344108338092,
+   "reported": {
+    "rf": "6.5%",
+    "lr": "57%"
+   }
+  },
+  {
+   "input": {
+    "gender": "Female",
+    "age": 52,
+    "bmi": 33.3,
+    "hypertension": 0,
+    "heart_disease": 0,
+    "smoking_history": "No Info",
+    "HbA1c_level": 6.7001,
+    "blood_glucose_level": 210
+   },
+   "features": [
+    0.0,
+    52.0,
+    0.0,
+    0.0,
+    33.3,
+    6.7001,
+    210.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rf": 0.8893030087162314,
+   "lr": 0.5731903929243206
+  },
+  {
+   "input": {
+    "gender": "Female",
+    "age": 52,
+    "bmi": 33.3,
+    "hypertension": 0,
+    "heart_disease": 0,
+    "smoking_history": "No Info",
+    "HbA1c_level": 6.8,
+    "blood_glucose_level": 210
+   },
+   "features": [
+    0.0,
+    52.0,
+    0.0,
+    0.0,
+    33.3,
+    6.8,
+    210.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rf": 0.8893030087162314,
+   "lr": 0.6279608798777566,
+   "reported": {
+    "rf": "89%",
+    "lr": "63%"
+   }
+  }
+ ]
+}
