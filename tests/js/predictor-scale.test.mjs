@@ -174,8 +174,11 @@ test('cards, colours, scale segments, labels and markers agree in every language
                   const marker = s.markers[model];
                   const seg = s.segments.find((g) => g.band === want);
                   assert.equal(card.band, want, `${where}: ${model} card category`);
-                  // Two decimals; none of these scenarios is near a category edge, so this is plain rounding.
-                  assert.equal(card.value, L.shown(`${(Math.round(prob * 10000) / 100).toFixed(2)}%`), `${where}: ${model} value`);
+                  // Two decimals; none of these scenarios is near a category edge, so this is plain rounding,
+                  // except at the ends of the scale, where the page shows ">99.99%" and "<0.01%" (models.test.mjs).
+                  const plain = `${(Math.round(prob * 10000) / 100).toFixed(2)}%`;
+                  const shownWant = prob >= 0.99995 ? '>99.99%' : prob < 0.00005 ? '<0.01%' : plain;
+                  assert.equal(card.value, L.shown(shownWant), `${where}: ${model} value`);
                   assert.ok(card.valueFits, `${where}: ${model} value fits its card`);
                   assert.ok(card.label.startsWith(L.bands[want]), `${where}: ${model} card label "${card.label}"`);
                   assert.equal(marker.band, want, `${where}: ${model} marker category`);

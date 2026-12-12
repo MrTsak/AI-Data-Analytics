@@ -32,11 +32,31 @@ def test_export_schema(out):
     assert len(cl["centers"]) == 3
     assert cl["grid"] and all(g["n"] >= 5 for g in cl["grid"])
     assert "sample" not in cl and sum(g["n"] for g in cl["grid"]) <= 96128
-    assert {"metrics", "best", "importances", "lr_coefs"} <= _load(d, "models.json").keys()
+    assert {"schema", "models", "metrics", "bootstrap", "evaluation", "best", "importances", "lr_coefs",
+            "sensitivity"} <= _load(d, "models.json").keys()
     assert {"features", "mean", "scale", "coef", "intercept"} <= _load(d, "model_lr.json").keys()
+    assert _load(d, "model_gam.json")["type"] == "ramp-gam"
+    assert _load(d, "coverage.json")["schema"] == "coverage-v1"
     form = _load(d, "form.json")
     assert set(form["numeric"]) == {"age", "bmi", "HbA1c_level", "blood_glucose_level"}
     assert len(_load(d, "parity.json")) == 198
+
+
+def test_frozen_and_refitted_models_are_the_published_files(out):
+    from tests.conftest import WEB_DATA
+
+    d, ctx = out
+    assert ctx.lr_frozen
+    for name in ("model_lr.json", "model_rf.json", "model_gam.json"):
+        assert (d / name).read_bytes() == (WEB_DATA / name).read_bytes(), name
+
+
+def test_every_published_file_is_reproduced(out):
+    from tests.conftest import WEB_DATA
+
+    d, _ = out
+    for name in FILES:
+        assert (d / name).read_bytes() == (WEB_DATA / name).read_bytes(), name
 
 
 def test_rf_size_under_2mb(out):

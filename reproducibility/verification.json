@@ -1,0 +1,148 @@
+{
+ "about": "Written by scripts/verify_frozen.py. Aggregate checks only; no records.",
+ "all_passed": true,
+ "versions": {
+  "python": "3.13.18",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "scikit-learn": "1.10.0",
+  "scipy": "1.18.1"
+ },
+ "checks": [
+  {
+   "check": "frozen configuration matches the experiment record",
+   "passed": true,
+   "selection_rules": "cf3df7005f00bb63d22a0bfeee86287170dfdd84bea19d04515884f9489a7fd8",
+   "frozen_candidates": "33050d3e5aa65ac455925cc3cda22e0432f5ca83e7cd3374f30bc9494a08cc8c"
+  },
+  {
+   "check": "dataset hash",
+   "passed": true,
+   "sha256": "f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b"
+  },
+  {
+   "check": "cleaned rows",
+   "passed": true,
+   "rows": 96128,
+   "original": 100000
+  },
+  {
+   "check": "train/test partition",
+   "passed": true,
+   "train": 76902,
+   "test": 19226
+  },
+  {
+   "check": "cross-validation folds",
+   "passed": true,
+   "sha256": "21d623abe478b14b9b26f22656fd29e17fbc4ba0859826cbb71535ed920ff132",
+   "folds": 15
+  },
+  {
+   "check": "GAM knots from the training partition match the frozen configuration",
+   "passed": true
+  },
+  {
+   "check": "training-partition knots equal the full-dataset knots the experiment used",
+   "passed": true
+  },
+  {
+   "check": "GAM optimiser converged",
+   "passed": true,
+   "iterations": 547
+  },
+  {
+   "check": "model_rf.json: refit is byte-identical to the frozen experimental export",
+   "passed": true,
+   "sha256": "798231621e168d953002f3ad28cd108d7217d56ee82a4258bef74dff11f31a2f"
+  },
+  {
+   "check": "model_rf.json: published file is the refit",
+   "passed": true
+  },
+  {
+   "check": "model_gam.json: refit is byte-identical to the frozen experimental export",
+   "passed": true,
+   "sha256": "68c84082a49020505277b9b29e2c73195825993215eb7892b092060a45eafc0a"
+  },
+  {
+   "check": "model_gam.json: published file is the refit",
+   "passed": true
+  },
+  {
+   "check": "model_lr.json: published file is the frozen model",
+   "passed": true
+  },
+  {
+   "check": "Logistic Regression refit agrees with the frozen model (informational; never written)",
+   "passed": true,
+   "max_parameter_difference": 8.881784197001252e-16,
+   "max_test_probability_difference": 6.661338147750939e-16
+  },
+  {
+   "check": "published metrics equal a fresh evaluation",
+   "passed": true,
+   "max_difference": 0.0
+  },
+  {
+   "check": "metrics equal the experiment's held-out record",
+   "passed": true,
+   "max_difference": 9.540979117872439e-18
+  },
+  {
+   "check": "bootstrap intervals equal the experiment's held-out record",
+   "passed": true,
+   "max_difference": 1.3877787807814457e-17
+  },
+  {
+   "check": "lr export reproduces scikit-learn on the test partition",
+   "passed": true,
+   "max_difference": 1.1102230246251565e-16
+  },
+  {
+   "check": "lr export reproduces scikit-learn on the 3,277 synthetic inputs",
+   "passed": true,
+   "max_difference": 2.220446049250313e-16
+  },
+  {
+   "check": "rf export reproduces scikit-learn on the test partition",
+   "passed": true,
+   "max_difference": 7.505909505045594e-10
+  },
+  {
+   "check": "rf export reproduces scikit-learn on the 3,277 synthetic inputs",
+   "passed": true,
+   "max_difference": 6.490480930487763e-10
+  },
+  {
+   "check": "gam export reproduces scikit-learn on the test partition",
+   "passed": true,
+   "max_difference": 1.2212453270876722e-15
+  },
+  {
+   "check": "gam export reproduces scikit-learn on the 3,277 synthetic inputs",
+   "passed": true,
+   "max_difference": 1.887379141862766e-15
+  },
+  {
+   "check": "tests/fixtures/parity_extended.json is current",
+   "passed": true
+  },
+  {
+   "check": "GAM glucose and HbA1c segment slopes are all non-negative (monotone by construction)",
+   "passed": true,
+   "smallest_slope": 0.0,
+   "segments": 34
+  },
+  {
+   "check": "GAM never decreases as glucose or HbA1c rises (300 profiles, dense grids; tolerance 1e-12)",
+   "passed": true,
+   "most_negative_step": -9.43689570931383e-16
+  },
+  {
+   "check": "historical depth-7 forest still reproduces its published export",
+   "passed": true,
+   "sha256": "e0d5ff5c2a5120e02a2f965da4f556e56f79c4f17377a66e0d6c2632736bc518"
+  }
+ ]
+}

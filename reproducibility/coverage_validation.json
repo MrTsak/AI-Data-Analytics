@@ -1,0 +1,354 @@
+{
+ "about": "Validate the coverage transition rule (analysis/coverage.py) on the training partition.",
+ "rules": {
+  "min_support": 100,
+  "transition_rate_difference": 0.2,
+  "transition_zero_vs": 0.05,
+  "transition_alpha": 0.001
+ },
+ "training_records": 76902,
+ "full_training_partition": {
+  "blood_glucose_level": {
+   "prototype": {
+    "transition_gaps": [
+     "100-126",
+     "155-158",
+     "158-159",
+     "200-220"
+    ],
+    "isolated_values": []
+   },
+   "prototype + minimum support": {
+    "transition_gaps": [
+     "100-126",
+     "155-158",
+     "158-159",
+     "200-220"
+    ],
+    "isolated_values": []
+   },
+   "prototype + minimum support + significance": {
+    "transition_gaps": [
+     "100-126",
+     "155-158",
+     "158-159",
+     "200-220"
+    ],
+    "isolated_values": []
+   },
+   "final (adds the isolated-value condition)": {
+    "transition_gaps": [
+     "100-126",
+     "200-220"
+    ],
+    "isolated_values": [
+     "158"
+    ]
+   }
+  },
+  "HbA1c_level": {
+   "prototype": {
+    "transition_gaps": [
+     "5-5.7",
+     "6.6-6.8"
+    ],
+    "isolated_values": []
+   },
+   "prototype + minimum support": {
+    "transition_gaps": [
+     "5-5.7",
+     "6.6-6.8"
+    ],
+    "isolated_values": []
+   },
+   "prototype + minimum support + significance": {
+    "transition_gaps": [
+     "5-5.7",
+     "6.6-6.8"
+    ],
+    "isolated_values": []
+   },
+   "final (adds the isolated-value condition)": {
+    "transition_gaps": [
+     "5-5.7",
+     "6.6-6.8"
+    ],
+    "isolated_values": []
+   }
+  }
+ },
+ "frequency_flagged": {
+  "cross-validation training folds (15)": {
+   "blood_glucose_level": {
+    "prototype": {
+     "transition_gaps": {
+      "100-126": 1.0,
+      "155-158": 1.0,
+      "158-159": 1.0,
+      "200-220": 1.0
+     },
+     "isolated_values": {}
+    },
+    "prototype + minimum support": {
+     "transition_gaps": {
+      "100-126": 1.0,
+      "155-158": 1.0,
+      "158-159": 1.0,
+      "200-220": 1.0
+     },
+     "isolated_values": {}
+    },
+    "prototype + minimum support + significance": {
+     "transition_gaps": {
+      "100-126": 1.0,
+      "155-158": 1.0,
+      "158-159": 1.0,
+      "200-220": 1.0
+     },
+     "isolated_values": {}
+    },
+    "final (adds the isolated-value condition)": {
+     "transition_gaps": {
+      "100-126": 1.0,
+      "200-220": 1.0
+     },
+     "isolated_values": {
+      "158": 1.0
+     }
+    }
+   },
+   "HbA1c_level": {
+    "prototype": {
+     "transition_gaps": {
+      "5-5.7": 1.0,
+      "6.6-6.8": 1.0
+     },
+     "isolated_values": {}
+    },
+    "prototype + minimum support": {
+     "transition_gaps": {
+      "5-5.7": 1.0,
+      "6.6-6.8": 1.0
+     },
+     "isolated_values": {}
+    },
+    "prototype + minimum support + significance": {
+     "transition_gaps": {
+      "5-5.7": 1.0,
+      "6.6-6.8": 1.0
+     },
+     "isolated_values": {}
+    },
+    "final (adds the isolated-value condition)": {
+     "transition_gaps": {
+      "5-5.7": 1.0,
+      "6.6-6.8": 1.0
+     },
+     "isolated_values": {}
+    }
+   }
+  },
+  "bootstrap resamples (200)": {
+   "blood_glucose_level": {
+    "prototype": {
+     "transition_gaps": {
+      "100-126": 1.0,
+      "155-158": 1.0,
+      "158-159": 1.0,
+      "200-220": 1.0
+     },
+     "isolated_values": {}
+    },
+    "prototype + minimum support": {
+     "transition_gaps": {
+      "100-126": 1.0,
+      "155-158": 1.0,
+      "158-159": 1.0,
+      "200-220": 1.0
+     },
+     "isolated_values": {}
+    },
+    "prototype + minimum support + significance": {
+     "transition_gaps": {
+      "100-126": 1.0,
+      "155-158": 1.0,
+      "158-159": 1.0,
+      "200-220": 1.0
+     },
+     "isolated_values": {}
+    },
+    "final (adds the isolated-value condition)": {
+     "transition_gaps": {
+      "100-126": 1.0,
+      "200-220": 1.0
+     },
+     "isolated_values": {
+      "158": 1.0
+     }
+    }
+   },
+   "HbA1c_level": {
+    "prototype": {
+     "transition_gaps": {
+      "5-5.7": 1.0,
+      "6.6-6.8": 1.0
+     },
+     "isolated_values": {}
+    },
+    "prototype + minimum support": {
+     "transition_gaps": {
+      "5-5.7": 1.0,
+      "6.6-6.8": 1.0
+     },
+     "isolated_values": {}
+    },
+    "prototype + minimum support + significance": {
+     "transition_gaps": {
+      "5-5.7": 1.0,
+      "6.6-6.8": 1.0
+     },
+     "isolated_values": {}
+    },
+    "final (adds the isolated-value condition)": {
+     "transition_gaps": {
+      "5-5.7": 1.0,
+      "6.6-6.8": 1.0
+     },
+     "isolated_values": {}
+    }
+   }
+  },
+  "2% subsamples (200)": {
+   "blood_glucose_level": {
+    "prototype": {
+     "transition_gaps": {
+      "100-126": 0.925,
+      "155-158": 0.89,
+      "158-159": 0.93,
+      "200-220": 1.0
+     },
+     "isolated_values": {}
+    },
+    "prototype + minimum support": {
+     "transition_gaps": {
+      "100-126": 0.715,
+      "155-158": 0.65,
+      "158-159": 0.675
+     },
+     "isolated_values": {}
+    },
+    "prototype + minimum support + significance": {
+     "transition_gaps": {
+      "100-126": 0.355,
+      "155-158": 0.21,
+      "158-159": 0.31
+     },
+     "isolated_values": {}
+    },
+    "final (adds the isolated-value condition)": {
+     "transition_gaps": {
+      "100-126": 0.355,
+      "155-158": 0.095,
+      "158-159": 0.195
+     },
+     "isolated_values": {
+      "158": 0.115
+     }
+    }
+   },
+   "HbA1c_level": {
+    "prototype": {
+     "transition_gaps": {
+      "5-5.7": 0.945,
+      "6.6-6.8": 1.0
+     },
+     "isolated_values": {}
+    },
+    "prototype + minimum support": {
+     "transition_gaps": {
+      "5-5.7": 0.875
+     },
+     "isolated_values": {}
+    },
+    "prototype + minimum support + significance": {
+     "transition_gaps": {
+      "5-5.7": 0.455
+     },
+     "isolated_values": {}
+    },
+    "final (adds the isolated-value condition)": {
+     "transition_gaps": {
+      "5-5.7": 0.455
+     },
+     "isolated_values": {}
+    }
+   }
+  },
+  "5% subsamples (200)": {
+   "blood_glucose_level": {
+    "prototype": {
+     "transition_gaps": {
+      "100-126": 0.985,
+      "155-158": 0.98,
+      "158-159": 0.985,
+      "200-220": 1.0
+     },
+     "isolated_values": {}
+    },
+    "prototype + minimum support": {
+     "transition_gaps": {
+      "100-126": 0.985,
+      "155-158": 0.98,
+      "158-159": 0.985
+     },
+     "isolated_values": {}
+    },
+    "prototype + minimum support + significance": {
+     "transition_gaps": {
+      "100-126": 0.985,
+      "155-158": 0.98,
+      "158-159": 0.985
+     },
+     "isolated_values": {}
+    },
+    "final (adds the isolated-value condition)": {
+     "transition_gaps": {
+      "100-126": 0.985,
+      "155-158": 0.015,
+      "158-159": 0.02
+     },
+     "isolated_values": {
+      "158": 0.965
+     }
+    }
+   },
+   "HbA1c_level": {
+    "prototype": {
+     "transition_gaps": {
+      "5-5.7": 1.0,
+      "6.6-6.8": 1.0
+     },
+     "isolated_values": {}
+    },
+    "prototype + minimum support": {
+     "transition_gaps": {
+      "5-5.7": 1.0
+     },
+     "isolated_values": {}
+    },
+    "prototype + minimum support + significance": {
+     "transition_gaps": {
+      "5-5.7": 1.0
+     },
+     "isolated_values": {}
+    },
+    "final (adds the isolated-value condition)": {
+     "transition_gaps": {
+      "5-5.7": 1.0
+     },
+     "isolated_values": {}
+    }
+   }
+  }
+ }
+}

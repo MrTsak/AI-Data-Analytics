@@ -14,6 +14,7 @@ import pytest
 from analysis.clustering import cluster_patients
 from analysis.data import FEATURES, SMOKING_LABELS, encode_patient, load_dataset
 from analysis.models import MODEL_NAMES, train_models
+from analysis.exported import predict_gam
 from scripts.export_web import FILES, main, rf_predict_from_json
 from tests import synthetic
 from tests.conftest import ROOT, assert_parity, lr_predict_from_json
@@ -205,7 +206,13 @@ def test_export_schema(exported, ds):
     assert len(cl["centers"]) == 3
     assert cl["grid"] and all(g["n"] >= 5 for g in cl["grid"])
     assert "sample" not in cl and sum(g["n"] for g in cl["grid"]) <= len(ds.raw)
-    assert {"metrics", "best", "importances", "lr_coefs"} <= _load(d, "models.json").keys()
+    models = _load(d, "models.json")
+    assert {"schema", "models", "metrics", "bootstrap", "evaluation", "best", "importances", "lr_coefs",
+            "sensitivity"} <= models.keys()
+    assert models["evaluation"]["lr_source"] == "fitted on this dataset"
+    assert len(models["models"]) == 3 and set(models["metrics"]) == set(models["models"])
+    assert _load(d, "model_gam.json")["type"] == "ramp-gam"
+    assert _load(d, "coverage.json")["source"] == "training partition only"
     assert {"features", "mean", "scale", "coef", "intercept"} <= _load(d, "model_lr.json").keys()
     assert set(_load(d, "form.json")["numeric"]) == {"age", "bmi", "HbA1c_level", "blood_glucose_level"}
     assert len(_load(d, "parity.json")) == 198
@@ -232,10 +239,20 @@ def test_lr_json_matches_sklearn(exported):
     assert_parity(lr_predict_from_json(model, X.to_numpy()), ctx.lr.predict_proba(X)[:, 1])
 
 
-def test_parity_cases_match_both_models(exported):
+def test_gam_json_matches_its_model(exported):
+    d, ctx = exported
+    model = _load(d, "model_gam.json")
+    assert model["features"] == FEATURES and ctx.gam.converged_
+    assert_parity(predict_gam(model, ctx.X_test.to_numpy()), ctx.gam.predict_proba(ctx.X_test)[:, 1], tolerance=1e-12)
+
+
+def test_parity_cases_match_all_three_models(exported):
     d, ctx = exported
     cases = _load(d, "parity.json")
     X = pd.DataFrame([c["input"] for c in cases])[FEATURES]
+    want_gam = np.array([c["gam"] for c in cases])
+    assert_parity(ctx.gam.predict_proba(X)[:, 1], want_gam, tolerance=1e-12)
+    assert_parity(predict_gam(_load(d, "model_gam.json"), X.to_numpy()), want_gam, tolerance=1e-12)
     rf, lr = _load(d, "model_rf.json"), _load(d, "model_lr.json")
     want_rf, want_lr = np.array([c["rf"] for c in cases]), np.array([c["lr"] for c in cases])
     assert_parity(ctx.rf.predict_proba(X)[:, 1], want_rf, tolerance=1e-12)

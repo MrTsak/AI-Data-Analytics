@@ -7,6 +7,10 @@ import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+
+// The Random Forest's published test-set ROC-AUC as the metrics table shows it (three decimals).
+const rfAuc = JSON.parse(readFileSync(new URL('../../web/data/models.json', import.meta.url))).metrics['Random Forest'].auc.toFixed(3);
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -235,7 +239,7 @@ test('chart numbers follow each page language', { skip: !chromium && 'playwright
         assert.deepEqual(offenders, [], 'no decimal points on the Greek page');
         assert.ok(shown.corr.includes('0,26') && !shown.corr.some((v) => v.startsWith(',')), `correlation cells keep the leading zero: ${shown.corr.slice(0, 6)}`);
         assert.ok(shown.roc.includes('0,5'), 'ROC axis ticks use a comma');
-        assert.match(shown.table.join(' '), /0,963/);
+        assert.ok(shown.table.includes(rfAuc.replace('.', ',')), `Random Forest ROC-AUC ${rfAuc} shown with a decimal comma`);
         assert.match(shown.scale, /\d,\d\d%/); // two decimals with a decimal comma
         // A tooltip, as a visitor sees it.
         await page.locator('#corr-chart').scrollIntoViewIfNeeded();
@@ -247,7 +251,7 @@ test('chart numbers follow each page language', { skip: !chromium && 'playwright
       } else {
         assert.ok(shown.corr.includes('.26'), 'English correlation cells keep their compact form');
         assert.ok(shown.roc.includes('0.5'), 'English ROC ticks use a point');
-        assert.match(shown.table.join(' '), /0\.963/);
+        assert.ok(shown.table.includes(rfAuc), `Random Forest ROC-AUC ${rfAuc} shown with a decimal point`);
       }
       // Every histogram bin keeps a distinct, ordered label that rounds its true edges.
       const bins = await page.evaluate(async () => {

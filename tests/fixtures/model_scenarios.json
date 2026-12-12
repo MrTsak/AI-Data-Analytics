@@ -1,5 +1,5 @@
 {
- "about": "Reference predictions for the model-behaviour audit. rf and lr are scikit-learn predict_proba class-1 probabilities from the models trained on the original dataset with analysis/models.py; those models are identical to the published web/data/model_rf.json and model_lr.json. Cases marked 'reported' are the four originally reported scenarios, with the percentages the page showed. The values are recorded, not tuned: do not edit them to change model behaviour.",
+ "about": "Reference predictions for the reported scenarios, written by scripts/build_fixtures.py. lr, rf and gam are scikit-learn predict_proba class-1 probabilities of the published models (web/data/model_lr.json, model_rf.json, model_gam.json). rf_depth7 is the forest published before the three-model phase, on which the scenarios were reported ('reported' holds the percentages the page showed then). rf_facts describes the published forest; rf_depth7_facts the historical one. The values are recorded, not tuned: regenerate them with the script, never by hand.",
  "features": [
   "gender_male",
   "age",
@@ -40,8 +40,10 @@
     0.0,
     0.0
    ],
-   "rf": 0.06521555256826746,
-   "lr": 0.20746357552275302
+   "lr": 0.2074635755227529,
+   "rf": 0.07706500079002788,
+   "gam": 0.5044462899488227,
+   "rf_depth7": 0.06521555256826746
   },
   {
    "input": {
@@ -68,8 +70,10 @@
     0.0,
     0.0
    ],
-   "rf": 0.06521555256826747,
-   "lr": 0.21290971014889076
+   "lr": 0.21290971014889076,
+   "rf": 0.07706500079002788,
+   "gam": 0.5753461589990545,
+   "rf_depth7": 0.06521555256826747
   },
   {
    "input": {
@@ -96,8 +100,10 @@
     0.0,
     0.0
    ],
-   "rf": 0.06521555256826747,
-   "lr": 0.21296524997099922,
+   "lr": 0.21296524997099905,
+   "rf": 0.07706500079002788,
+   "gam": 0.5760516094575108,
+   "rf_depth7": 0.06521555256826747,
    "reported": {
     "rf": "6.5%",
     "lr": "21%"
@@ -128,8 +134,10 @@
     0.0,
     0.0
    ],
-   "rf": 0.8645560847378971,
-   "lr": 0.21302080036014917
+   "lr": 0.21302080036014903,
+   "rf": 1.0,
+   "gam": 0.5767567500982244,
+   "rf_depth7": 0.8645560847378971
   },
   {
    "input": {
@@ -156,8 +164,10 @@
     0.0,
     0.0
    ],
-   "rf": 0.8645560847378969,
    "lr": 0.21857258505482877,
+   "rf": 1.0,
+   "gam": 0.6445998569961506,
+   "rf_depth7": 0.8645560847378969,
    "reported": {
     "rf": "86%",
     "lr": "22%"
@@ -188,8 +198,10 @@
     0.0,
     0.0
    ],
-   "rf": 0.8645560847378969,
-   "lr": 0.2671971702601659
+   "lr": 0.2671971702601657,
+   "rf": 1.0,
+   "gam": 0.9481316522788678,
+   "rf_depth7": 0.8645560847378969
   },
   {
    "input": {
@@ -216,8 +228,10 @@
     0.0,
     0.0
    ],
-   "rf": 0.8645560847378971,
-   "lr": 0.27373578309974905
+   "lr": 0.2737357830997489,
+   "rf": 1.0,
+   "gam": 0.960629974238416,
+   "rf_depth7": 0.8645560847378971
   },
   {
    "input": {
@@ -244,8 +258,10 @@
     0.0,
     0.0
    ],
-   "rf": 0.06525571992074522,
-   "lr": 0.5164498852491132
+   "lr": 0.516449885249113,
+   "rf": 0.07798583097289641,
+   "gam": 0.5912876704522819,
+   "rf_depth7": 0.06525571992074522
   },
   {
    "input": {
@@ -272,8 +288,10 @@
     0.0,
     0.0
    ],
-   "rf": 0.0652557199207452,
-   "lr": 0.5730784268695251
+   "lr": 0.5730784268695248,
+   "rf": 0.07798583097289641,
+   "gam": 0.9663488096762859,
+   "rf_depth7": 0.0652557199207452
   },
   {
    "input": {
@@ -300,8 +318,10 @@
     0.0,
     0.0
    ],
-   "rf": 0.06525571992074522,
-   "lr": 0.5731344108338092,
+   "lr": 0.5731344108338088,
+   "rf": 0.07798583097289641,
+   "gam": 0.9664459435427007,
+   "rf_depth7": 0.06525571992074522,
    "reported": {
     "rf": "6.5%",
     "lr": "57%"
@@ -332,8 +352,10 @@
     0.0,
     0.0
    ],
-   "rf": 0.8893030087162314,
-   "lr": 0.5731903929243206
+   "lr": 0.5731903929243202,
+   "rf": 1.0,
+   "gam": 0.9665428067403169,
+   "rf_depth7": 0.8893030087162314
   },
   {
    "input": {
@@ -360,12 +382,56 @@
     0.0,
     0.0
    ],
-   "rf": 0.8893030087162314,
-   "lr": 0.6279608798777566,
+   "lr": 0.6279608798777562,
+   "rf": 1.0,
+   "gam": 0.9982591581688705,
+   "rf_depth7": 0.8893030087162314,
    "reported": {
     "rf": "89%",
     "lr": "63%"
    }
   }
- ]
+ ],
+ "rf_facts": {
+  "trees": 150,
+  "glucose_thresholds_195_to_225": [
+   210.0
+  ],
+  "hba1c_thresholds_6.5_to_7.0": [
+   6.549999952316284,
+   6.700000047683716
+  ],
+  "trees_splitting_at": {
+   "glucose_210": 150,
+   "hba1c_6.7": 150
+  },
+  "trees_changing_leaf": {
+   "HbA1c 6.0, glucose 210 -> 211": 150,
+   "HbA1c 6.7 -> 6.8, glucose 210": 150
+  }
+ },
+ "rf_depth7_facts": {
+  "trees": 150,
+  "glucose_thresholds_195_to_225": [
+   200.0,
+   210.0,
+   220.0
+  ],
+  "hba1c_thresholds_6.5_to_7.0": [
+   6.5,
+   6.549999952316284,
+   6.599999904632568,
+   6.650000095367432,
+   6.700000047683716,
+   6.799999952316284
+  ],
+  "trees_splitting_at": {
+   "glucose_210": 150,
+   "hba1c_6.7": 150
+  },
+  "trees_changing_leaf": {
+   "HbA1c 6.0, glucose 210 -> 211": 128,
+   "HbA1c 6.7 -> 6.8, glucose 210": 132
+  }
+ }
 }
