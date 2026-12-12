@@ -1,0 +1,74 @@
+{
+ "lr_prod": {
+  "kind": "LR",
+  "bytes": 946,
+  "load_ms": 0.08,
+  "heap_bytes": 98408,
+  "parity_max_abs": 6.661338147750939e-16,
+  "us_per_prediction": 0.294,
+  "checksum": 27026.144848008473
+ },
+ "rf_prod": {
+  "kind": "RF",
+  "bytes": 245741,
+  "load_ms": 2.06,
+  "heap_bytes": 748504,
+  "parity_max_abs": 6.644473582451127e-10,
+  "us_per_prediction": 8.706,
+  "checksum": 30196.78526893201
+ },
+ "rf_report": {
+  "kind": "RF",
+  "bytes": 153316,
+  "load_ms": 1.16,
+  "heap_bytes": 234768,
+  "parity_max_abs": 6.836640420448958e-10,
+  "us_per_prediction": 5.779,
+  "checksum": 31715.99171294678
+ },
+ "rf_opt": {
+  "kind": "RF",
+  "bytes": 396332,
+  "load_ms": 2.97,
+  "heap_bytes": 1008360,
+  "parity_max_abs": 6.490481485599275e-10,
+  "us_per_prediction": 3.746,
+  "checksum": 33169.306597714865
+ },
+ "hgb_mono2": {
+  "kind": "HGB",
+  "bytes": 78851,
+  "load_ms": 0.78,
+  "heap_bytes": -534536,
+  "parity_max_abs": 1.1102230246251565e-16,
+  "us_per_prediction": 2.003,
+  "checksum": 33118.11969962185
+ },
+ "hgb_mono6": {
+  "kind": "HGB",
+  "bytes": 145603,
+  "load_ms": 1.15,
+  "heap_bytes": 349888,
+  "parity_max_abs": 1.1102230246251565e-16,
+  "us_per_prediction": 5.783,
+  "checksum": 25563.20242733095
+ },
+ "gam_ramp": {
+  "kind": "ramp",
+  "bytes": 1904,
+  "load_ms": 0.13,
+  "heap_bytes": -287600,
+  "parity_max_abs": 1.7763568394002505e-15,
+  "us_per_prediction": 1.585,
+  "checksum": 29754.806063067423
+ },
+ "gam_spline": {
+  "kind": "spline",
+  "bytes": 2014,
+  "load_ms": 1.16,
+  "heap_bytes": 5136,
+  "parity_max_abs": 4.3298697960381105e-15,
+  "us_per_prediction": 2.682,
+  "checksum": 31306.211108942694
+ }
+}

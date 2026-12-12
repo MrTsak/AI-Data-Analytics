@@ -12,6 +12,8 @@ import numpy as np
 import pytest
 
 from analysis.data import FEATURES
+from analysis.exported import predict_gam
+from analysis.models import ALL_MODELS, MODEL_NAMES
 from scripts.export_web import FILES, rf_predict_from_json
 from tests.conftest import WEB_DATA, assert_parity, lr_predict_from_json
 
@@ -24,7 +26,7 @@ def _load(name):
 def parity():
     cases = _load("parity.json")
     X = np.array([[c["input"][f] for f in FEATURES] for c in cases])
-    return X, np.array([c["rf"] for c in cases]), np.array([c["lr"] for c in cases])
+    return X, np.array([c["rf"] for c in cases]), np.array([c["lr"] for c in cases]), np.array([c["gam"] for c in cases])
 
 
 def test_all_export_files_present():
@@ -32,22 +34,30 @@ def test_all_export_files_present():
 
 
 def test_parity_fixture_has_198_cases(parity):
-    X, _, _ = parity
+    X = parity[0]
+    assert all(set(c) == {"input", "lr", "rf", "gam"} for c in _load("parity.json"))
     assert X.shape == (198, len(FEATURES))
 
 
 def test_published_random_forest_matches_parity_fixture(parity):
-    X, want, _ = parity
+    X, want = parity[0], parity[1]
     model = _load("model_rf.json")
     assert model["features"] == FEATURES
     assert_parity([rf_predict_from_json(model, row) for row in X], want)
 
 
 def test_published_logistic_regression_matches_parity_fixture(parity):
-    X, _, want = parity
+    X, want = parity[0], parity[2]
     model = _load("model_lr.json")
     assert model["features"] == FEATURES
     assert_parity(lr_predict_from_json(model, X), want)
+
+
+def test_published_gam_matches_parity_fixture(parity):
+    X, want = parity[0], parity[3]
+    model = _load("model_gam.json")
+    assert model["features"] == FEATURES
+    assert_parity(predict_gam(model, X), want)
 
 
 def test_summary_counts_are_consistent():
@@ -64,17 +74,20 @@ def test_summary_counts_are_consistent():
 def test_metrics_are_consistent_with_confusion_matrices():
     s, m = _load("summary.json"), _load("models.json")
     test_size = math.ceil(0.2 * s["n_rows"])
+    assert m["models"] == ALL_MODELS and sorted(m["metrics"]) == sorted(ALL_MODELS)
+    assert m["evaluation"]["test_records"] == test_size
     positives = set()
     for name, mm in m["metrics"].items():
         (tn, fp), (fn, tp) = mm["confusion"]
         assert tn + fp + fn + tp == test_size, name
         positives.add(tp + fn)
-        assert mm["recall"] == round(tp / (tp + fn), 4), name
-        assert mm["precision"] == round(tp / (tp + fp), 4), name
-        assert mm["accuracy"] == round((tp + tn) / test_size, 4), name
-        assert mm["f1"] == round(2 * tp / (2 * tp + fp + fn), 4), name
-    assert len(positives) == 1, "both models are evaluated on the same test set"
-    best = max(m["metrics"], key=lambda n: m["metrics"][n]["auc"])
+        assert mm["recall"] == round(tp / (tp + fn), 6), name
+        assert mm["precision"] == round(tp / (tp + fp), 6), name
+        assert mm["accuracy"] == round((tp + tn) / test_size, 6), name
+        assert mm["f1"] == round(2 * tp / (2 * tp + fp + fn), 6), name
+    assert positives == {m["evaluation"]["test_positives"]}, "every model is evaluated on the same test set"
+    # "best" is kept for the current two-model dashboard only, over its two models.
+    best = max(MODEL_NAMES, key=lambda n: m["metrics"][n]["auc"])
     assert m["best"] == s["best"] == best
     assert s["best_auc"] == round(m["metrics"][best]["auc"], 4)
 

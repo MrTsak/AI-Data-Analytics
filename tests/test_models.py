@@ -40,3 +40,36 @@ def test_missing_values_filled_from_training_rows_only(real_dataset):
     res = train_models(ds)
     assert not res.X_test.isna().any().any()
     assert np.isclose(res.fill_values["bmi"], res.X_train_raw["bmi"].mean())
+
+
+@pytest.fixture(scope="module")
+def three(real_dataset):
+    import json
+
+    from tests.conftest import WEB_DATA
+
+    lr = json.loads((WEB_DATA / "model_lr.json").read_text())
+    return train_models(load_dataset(DATA), include_gam=True, lr_export=lr), lr
+
+
+def test_three_models_are_evaluated_on_the_same_test_rows(three):
+    from analysis.models import ALL_MODELS
+
+    res, _ = three
+    assert list(res.metrics) == ALL_MODELS
+    sizes = {sum(map(sum, res.metrics[n]["confusion"])) for n in ALL_MODELS}
+    assert sizes == {len(res.y_test)} == {19226}
+    assert res.gam.converged_
+
+
+def test_frozen_logistic_regression_is_not_refitted(three):
+    import numpy as np
+
+    from analysis.models import LR_NAME
+    from tests.conftest import lr_predict_from_json
+
+    res, lr = three
+    assert res.lr_frozen
+    clf = res.lr.named_steps["clf"]
+    assert clf.coef_[0].tolist() == lr["coef"] and float(clf.intercept_[0]) == lr["intercept"]
+    assert np.max(np.abs(res.probs[LR_NAME] - lr_predict_from_json(lr, res.X_test.to_numpy()))) < 1e-15

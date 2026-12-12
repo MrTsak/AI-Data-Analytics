@@ -1,0 +1,58 @@
+// JavaScript against scikit-learn on 3,277 synthetic inputs and the 198 published parity cases, for all
+// three models. LR and RF use the dashboard's own evaluators (web/js/models.js); the GAM uses the isolated
+// test evaluator in gam-reference.mjs until the three-model interface adds it to models.js.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { predictLR, predictRF, vectorize } from '../../web/js/models.js';
+import { gamLogit, predictGAM } from './gam-reference.mjs';
+
+const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url)));
+const model = { lr: json('../../web/data/model_lr.json'), rf: json('../../web/data/model_rf.json'), gam: json('../../web/data/model_gam.json') };
+const fixture = json('../fixtures/parity_extended.json');
+const parity = json('../../web/data/parity.json');
+const predict = { lr: predictLR, rf: predictRF, gam: predictGAM };
+// The README's parity rule is 0.000001. The forest's leaves carry 8 decimals and the browser walker
+// compares float32 inputs like scikit-learn, so it stays near 1e-9; the others are float rounding.
+const TOLERANCE = { lr: 1e-12, rf: 1e-8, gam: 1e-12 };
+
+for (const key of ['lr', 'rf', 'gam']) {
+  test(`${key}: JavaScript matches scikit-learn on 3,277 synthetic inputs`, () => {
+    assert.equal(fixture.x.length, 3277);
+    assert.deepEqual(model[key].features, fixture.features);
+    let worst = 0;
+    fixture.x.forEach((x, i) => { worst = Math.max(worst, Math.abs(predict[key](model[key], x) - fixture[key][i])); });
+    assert.ok(worst < TOLERANCE[key], `largest difference ${worst}`);
+  });
+
+  test(`${key}: JavaScript matches the 198 published parity cases`, () => {
+    assert.equal(parity.length, 198);
+    for (const c of parity) {
+      const p = predict[key](model[key], vectorize(model[key].features, c.input));
+      assert.ok(Math.abs(p - c[key]) < 1e-6, `${key} ${p} vs ${c[key]}`);
+    }
+  });
+}
+
+test('GAM: the logit never decreases as glucose or HbA1c rises', () => {
+  const m = model.gam;
+  const g = m.features.indexOf('blood_glucose_level');
+  const h = m.features.indexOf('HbA1c_level');
+  for (const x of fixture.x.slice(0, 200)) {
+    for (const [i, lo, hi, step] of [[g, 60, 320, 0.5], [h, 3, 9.5, 0.01]]) {
+      let prev = -Infinity;
+      for (let v = lo; v <= hi; v += step) {
+        const z = gamLogit(m, x.map((u, j) => (j === i ? v : u)));
+        assert.ok(z >= prev - 1e-12, `feature ${i} at ${v}`);
+        prev = z;
+      }
+    }
+  }
+});
+
+test('GAM evaluator source is pure arithmetic', () => {
+  const src = readFileSync(new URL('./gam-reference.mjs', import.meta.url), 'utf8');
+  for (const banned of ['eval(', 'Function(', 'import(', 'fetch(', 'XMLHttpRequest', 'localStorage', 'innerHTML']) {
+    assert.ok(!src.includes(banned), banned);
+  }
+});

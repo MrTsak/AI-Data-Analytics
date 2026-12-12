@@ -4,7 +4,11 @@ Needs the original dataset at data/sample.csv. Prints counts, rates and scores o
 individual records. It reads the data and trains in memory; it writes nothing and does not
 change the published exports in web/data/.
 
-    python -m scripts.audit_model_behaviour
+The README section describes the depth-7 forest published before the three-model phase, so the
+default output audits that historical forest with the published Logistic Regression. --published
+audits the forest published now (config/pipeline.json).
+
+    python -m scripts.audit_model_behaviour [--published]
 """
 import json
 import sys
@@ -19,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from analysis.data import DEFAULT_PATH, load_dataset  # noqa: E402
-from analysis.models import train_models  # noqa: E402
+from analysis.models import fit_forest, make_historical_rf, train_models  # noqa: E402
 
 # The first observed values above the forest's shared thresholds (210 and 6.7).
 RULE_GLUCOSE, RULE_HBA1C = 220, 6.8
@@ -79,8 +83,14 @@ def audit(ds, res, cv=True) -> dict:
 
 
 def main():
+    from dataclasses import replace
+
     ds = load_dataset(DEFAULT_PATH)
-    print(json.dumps(audit(ds, train_models(ds)), indent=1))
+    lr = json.loads((ROOT / "web" / "data" / "model_lr.json").read_text())
+    res = train_models(ds, lr_export=lr)
+    if "--published" not in sys.argv:
+        res = replace(res, rf=fit_forest(make_historical_rf(), res.X_train, res.y_train))
+    print(json.dumps(audit(ds, res), indent=1))
 
 
 if __name__ == "__main__":

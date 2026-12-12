@@ -146,7 +146,8 @@ export function setupPredictor(data) {
       r.value.textContent = formatProb(prob, prior);
       r.band.textContent = pick(`${band} model estimate`, `${t(band)} εκτίμηση του μοντέλου`);
       markers[name].dataset.band = band;
-      markers[name].style.left = `${Math.min(98, Math.max(2, prob * 100))}%`;
+      // Exact position: never moved away from the estimate's value (no clamping at the ends).
+      markers[name].style.left = `${prob * 100}%`;
     }
     drivers.textContent = explain(p);
     const spoken = Object.entries(probs)

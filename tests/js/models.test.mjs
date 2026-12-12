@@ -127,11 +127,13 @@ test('changing glucose or HbA1c changes only that feature', () => {
 
 test('the reported scenarios fall in the expected categories', () => {
   const at = (h, g) => scenarios.find((c) => c.input.HbA1c_level === h && c.input.blood_glucose_level === g);
-  const bands = [[6, 210], [6, 211], [6.7, 210], [6.8, 210]].map(([h, g]) => {
-    const c = at(h, g);
-    return [riskBand(c.rf, prior), riskBand(c.lr, prior)];
-  });
-  assert.deepEqual(bands, [['Low', 'Moderate'], ['High', 'Moderate'], ['Low', 'High'], ['High', 'High']]);
+  const bands = (key) => [[6, 210], [6, 211], [6.7, 210], [6.8, 210]].map(([h, g]) => riskBand(at(h, g)[key], prior));
+  // As originally reported, on the historical depth-7 forest.
+  assert.deepEqual(bands('rf_depth7'), ['Low', 'High', 'Low', 'High']);
+  // The published models.
+  assert.deepEqual(bands('rf'), ['Low', 'High', 'Low', 'High']);
+  assert.deepEqual(bands('lr'), ['Moderate', 'Moderate', 'High', 'High']);
+  assert.deepEqual(bands('gam'), ['High', 'High', 'High', 'High']);
 });
 
 test('category edges come from one definition and the dataset base rate', () => {
