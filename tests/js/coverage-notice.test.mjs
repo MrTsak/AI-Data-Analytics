@@ -110,10 +110,14 @@ const TEXT = {
     dec: (s) => s.replace('.', ','),
   },
 };
-// The placeholder shown while the wording for an unavailable coverage file awaits approval (V9).
-const UNAVAILABLE = '‹V9 coverage unavailable›';
+// The approved summary when the coverage file cannot be loaded (V9).
+const UNAVAILABLE = {
+  en: 'Training data coverage is currently unavailable. Model estimates remain available, but coverage limitations cannot be assessed.',
+  el: 'Η ένδειξη κάλυψης των δεδομένων εκπαίδευσης δεν είναι προσωρινά διαθέσιμη. Οι εκτιμήσεις των μοντέλων παραμένουν διαθέσιμες, αλλά δεν είναι δυνατή η αξιολόγηση των περιορισμών κάλυψης.',
+};
 const NBSP = '\u00a0';
-const label = (L, f, v) => `${L.name[f]}: ${L.dec(v)} ${L.unit[f]}`;
+// "{feature}: {value} {unit}", with no space before the percent sign (approved typography).
+const label = (L, f, v) => `${L.name[f]}: ${L.dec(v)}${L.unit[f] === '%' ? '' : ' '}${L.unit[f]}`;
 
 // The boundary cases: each with the kinds the metadata gives (checked against the evaluator in Node
 // too) and the exact list items expected in each language.
@@ -133,7 +137,7 @@ const BOUNDARIES = [
   [{ bmi: 10.2 }, ['unsupported'], (L) => [`${label(L, 'bmi', '10.2')} ${L.unsupported}`]],
   [{ age: 5, bmi: 40, blood_glucose_level: 280, HbA1c_level: 8.8, hypertension: 1, heart_disease: 1 }, ['combination'],
     (L) => [[L.combination, `${L.name.age}: <${NBSP}10 ${L.unit.age}`, `${L.name.bmi}: ≥${NBSP}${L.dec('40.0')} ${L.unit.bmi}`,
-      `${L.name.blood_glucose_level}: ≥${NBSP}220 ${L.unit.blood_glucose_level}`, `${L.name.HbA1c_level}: ≥${NBSP}${L.dec('6.8')} ${L.unit.HbA1c_level}`,
+      `${L.name.blood_glucose_level}: ≥${NBSP}220 ${L.unit.blood_glucose_level}`, `${L.name.HbA1c_level}: ≥${NBSP}${L.dec('6.8')}${L.unit.HbA1c_level}`,
       `${L.name.hypertension}: ${L.yes}`, `${L.name.heart_disease}: ${L.yes}`].join(' ')]],
   [{ blood_glucose_level: 210, bmi: 55 }, ['transition', 'sparse'],
     (L) => [`${label(L, 'blood_glucose_level', '210')} ${L.transition('200', '220')}`, `${label(L, 'bmi', '55.0')} ${L.sparse}`]],
@@ -436,7 +440,7 @@ test('a coverage file that fails to load: estimates still shown, inputs never pr
         assert.ok(!n.hidden, `${where} ${JSON.stringify(changes)}: notice hidden`);
         assert.equal(n.state, 'unavailable', `${where}: state`);
         assert.equal(n.heading, TEXT[lang].heading, `${where}: heading`);
-        assert.equal(n.summary, UNAVAILABLE, `${where}: summary`);
+        assert.equal(n.summary, UNAVAILABLE[lang], `${where}: summary`);
         assert.ok(n.detailsHidden, `${where}: no details`);
       }
       // The failure is only logged (by the page's handler, and by the browser for an HTTP error); nothing throws.

@@ -190,7 +190,7 @@ are. Two or more limitations show the "multiple" summary (V2). The notice is a n
 disclosure below the scale, updated in place so its open state and the keyboard focus survive edits. It is
 hidden when there is no limitation, shows no counts, never changes inputs or estimates, and stores nothing.
 `coverage.json` loads separately from the model files: if it fails, the estimates still appear and the
-notice states that coverage is unavailable (wording V9 pending; placeholder shown).
+notice states that coverage is unavailable (approved wording V9).
 
 ## Reproducibility
 

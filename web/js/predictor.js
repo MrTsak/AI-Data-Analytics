@@ -51,8 +51,9 @@ const COVERAGE = {
     'Η ένδειξη αυτή αφορά την κάλυψη των δεδομένων εκπαίδευσης και όχι τη βεβαιότητα των εκτιμήσεων ή την ιατρική αξιοπιστία τους. Δεν μεταβάλλει τις τιμές εισόδου ούτε τις εκτιμήσεις των μοντέλων.'),
   show: () => pick('Show details', 'Εμφάνιση λεπτομερειών'),
   hide: () => pick('Hide details', 'Απόκρυψη λεπτομερειών'),
-  // Shown if coverage.json fails to load. Placeholder until approved wording (content inventory V9).
-  unavailable: () => '‹V9 coverage unavailable›',
+  // Shown if coverage.json fails to load (V9).
+  unavailable: () => pick('Training data coverage is currently unavailable. Model estimates remain available, but coverage limitations cannot be assessed.',
+    'Η ένδειξη κάλυψης των δεδομένων εκπαίδευσης δεν είναι προσωρινά διαθέσιμη. Οι εκτιμήσεις των μοντέλων παραμένουν διαθέσιμες, αλλά δεν είναι δυνατή η αξιολόγηση των περιορισμών κάλυψης.'),
 };
 const STEP_DECIMALS = { age: 0, bmi: 1, HbA1c_level: 1, blood_glucose_level: 0 };
 
@@ -241,7 +242,8 @@ export function setupPredictor(data) {
     details.addEventListener('toggle', () => { toggleText.textContent = details.open ? COVERAGE.hide() : COVERAGE.show(); });
     const node = el('div', { class: 'coverage', role: 'group', 'aria-labelledby': 'coverage-heading', hidden: '' },
       infoIcon(), el('div', { class: 'coverage-body' }, heading, summaryText, details));
-    const unit = (f) => (UNITS[f] ? ` ${unitsOf(f)}` : '');
+    // A space before a unit, except the percent sign (6.7%, 6,7%).
+    const unit = (f) => (!UNITS[f] ? '' : UNITS[f] === '%' ? '%' : ` ${unitsOf(f)}`);
     const fmt = (f, v) => v.toLocaleString(locale, { minimumFractionDigits: STEP_DECIMALS[f], maximumFractionDigits: Math.max(2, STEP_DECIMALS[f]) });
     const label = (name, value, u = '') => el('span', { class: 'coverage-label' }, `${name}: ${value}${u}`);
     // A combination band, in the form's own steps: "< 126", "126–219", "≥ 220".
