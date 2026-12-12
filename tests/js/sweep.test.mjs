@@ -76,8 +76,8 @@ const CHART_TEXTS = (selector) => {
 };
 
 // The three-model predictor at the current width: each row's text inside its row (names wrap, never cut
-// off; the estimate stays on one line), the lane markers whole inside the scale, and the scale's labels
-// apart from each other and inside the scale.
+// off; the estimate stays on one line), the lane markers whole inside the scale, the scale's labels
+// apart from each other and inside the scale, and the coverage notice's text inside the notice.
 const PREDICTOR = () => {
   const problems = [];
   const box = (e) => e.getBoundingClientRect();
@@ -97,6 +97,23 @@ const PREDICTOR = () => {
   for (const m of document.querySelectorAll('.marker')) {
     const r = box(m);
     if (r.left < plot.left - 0.5 || r.right > plot.right + 0.5) problems.push(`${m.className} marker outside the scale`);
+  }
+  // The coverage notice, when shown: every line of its text inside the notice, nothing cut off.
+  const notice = document.querySelector('.coverage:not([hidden])');
+  if (notice) {
+    const n = box(notice);
+    const walker = document.createTreeWalker(notice, NodeFilter.SHOW_TEXT);
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      if (!t.textContent.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(t);
+      for (const r of range.getClientRects()) {
+        if (r.left < n.left - 0.5 || r.right > n.right + 0.5 || r.bottom > n.bottom + 0.5) problems.push(`coverage text "${t.textContent.slice(0, 24)}" outside the notice`);
+      }
+    }
+    for (const e of notice.querySelectorAll('*')) {
+      if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible') problems.push(`coverage ${e.className || e.tagName} cut off`);
+    }
   }
   const labels = [...document.querySelectorAll('.scale-labels span, .scale-ends span, .lane-id')].map((e) => ({ name: e.textContent, r: text(e) }));
   for (let i = 0; i < labels.length; i++) {
@@ -153,6 +170,12 @@ function eachPage(fn) {
 test('nothing overflows at any width from 320px to 1440px, and the predictor stays readable',
   { skip: !playwright && 'playwright not installed', timeout: 1200000 }, eachPage(async (page, name, where) => {
     const failures = [];
+    // The longest coverage notice (two gaps and a combination), open, so its text is swept too.
+    for (const [f, v] of [['age', '5'], ['bmi', '40'], ['HbA1c_level', '6.7'], ['blood_glucose_level', '210']]) await page.fill(`#in-${f}`, v);
+    await page.check('#in-hypertension');
+    await page.check('#in-heart_disease');
+    await page.click('.coverage summary');
+    assert.equal(await page.locator('.coverage details[open] .coverage-list > li').count(), 3, `${where}: notice open with three items`);
     for (let width = 320; width <= 1440; width++) {
       await page.setViewportSize({ width, height: 900 });
       if (name === 'chromium' || width % 8 === 0) await page.clock.runFor(250);

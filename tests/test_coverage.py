@@ -149,3 +149,11 @@ def test_build_coverage_matches_its_definitions_on_synthetic_data(synthetic_csv)
         got = assess(cov, np.r_[0, 40, 0, 0, x, 5.0, 100, [0] * 5])["bmi"]
         assert got == want, x
     assert FEATURES.index("bmi") == 4
+
+
+def test_coverage_cases_fixture_is_current():
+    """The JavaScript coverage port is tested against this fixture; it must match the reference evaluator."""
+    import json
+    from pathlib import Path
+    from scripts.build_coverage_cases import OUT, build
+    assert json.loads(Path(OUT).read_text()) == json.loads(json.dumps(build()))

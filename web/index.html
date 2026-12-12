@@ -114,7 +114,7 @@
         <div class="predict-result" id="predict-result">
           <div class="estimate-note">
             <h3>Understanding the model estimates</h3>
-            <p>Random Forest predictions may change sharply when an input crosses a learned decision threshold. This behaviour reflects gaps and labelling patterns in the training dataset rather than sudden changes in medical risk. The displayed percentages and categories are educational model outputs, not clinically validated risk estimates.</p>
+            <p>Random Forest estimates may change abruptly when an input crosses a learned decision threshold. The Generalised Additive Model assumes gradual transitions between recorded values, even where no training observations exist. These differences reflect the models' structure and the limitations of the training dataset, rather than sudden changes in medical risk. The displayed percentages and categories are educational model outputs, not clinically validated risk estimates.</p>
           </div>
         </div>
         <p class="sr-only" id="predict-summary" role="status" aria-live="polite"></p>
