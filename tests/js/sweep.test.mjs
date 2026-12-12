@@ -1,0 +1,155 @@
+// Width sweeps: every viewport width from 320px to 1440px, and every confusion-matrix width the page
+// can draw, in both languages and themes, in Chromium, Firefox and WebKit (Firefox and WebKit are
+// required in CI). Kept apart from layout.test.mjs so the two files run side by side.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+let playwright;
+try {
+  playwright = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+} catch {
+  try { playwright = require('/opt/node-tools/node_modules/playwright'); } catch { playwright = null; }
+}
+if (!playwright && process.env.REQUIRE_BROWSER) throw new Error('REQUIRE_BROWSER is set but Playwright is not installed');
+
+const web = fileURLToPath(new URL('../../web/', import.meta.url));
+const PREFIX = '/projects/diabetes/';
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+function serve() {
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://x');
+    if (!url.pathname.startsWith(PREFIX)) { res.writeHead(404).end(); return; }
+    let rel = normalize(url.pathname.slice(PREFIX.length)).replace(/^(\.\.[/\\])+/, '');
+    if (rel === '' || rel === '.') rel = 'index.html';
+    else if (rel.endsWith('/')) rel = join(rel, 'index.html');
+    try {
+      res.writeHead(200, { 'content-type': TYPES[extname(rel)] || 'application/octet-stream' }).end(await readFile(join(web, rel)));
+    } catch {
+      res.writeHead(404).end();
+    }
+  });
+  return new Promise((resolve) => server.listen(0, () => resolve(server)));
+}
+
+async function launchAll() {
+  const browsers = [];
+  for (const name of ['chromium', 'firefox', 'webkit']) {
+    try {
+      browsers.push([name, await playwright[name].launch()]);
+    } catch (e) {
+      if (name === 'chromium' || process.env.REQUIRE_ALL_BROWSERS) throw e;
+      console.log(`# ${name} not installed here; skipped (CI runs it)`);
+    }
+  }
+  return browsers;
+}
+
+// Every width from 320px to 1440px, 1px apart, growing: the page fits and the header's parts stay on
+// screen. Charts redraw 200ms after a resize; the page clock is moved on to let them, at every width in
+// Chromium and every 8px in Firefox and WebKit, whose redraws are slower (a chart drawn for a narrower
+// width is never wider than its column). The labels of the confusion matrices on the page must not
+// overlap at any of these widths; the test after this one checks every chart width directly.
+const CHART_TEXTS = (selector) => {
+  const problems = [];
+  for (const svg of document.querySelectorAll(selector)) {
+    const box = svg.getBoundingClientRect();
+    const texts = [...svg.querySelectorAll('text')].filter((t) => t.textContent.trim())
+      .map((t) => ({ name: t.textContent.trim(), r: t.getBoundingClientRect() }));
+    for (const { name, r } of texts) {
+      if (r.left < box.left - 0.5 || r.right > box.right + 0.5 || r.top < box.top - 0.5 || r.bottom > box.bottom + 0.5) problems.push(`"${name}" outside the chart`);
+    }
+    for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
+      const a = texts[i].r; const b = texts[j].r;
+      // Overlapping, or closer than 2px side by side on the same line.
+      const across = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      const down = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      if (down > 0.5 && across > -2) problems.push(`"${texts[i].name}" and "${texts[j].name}" touch`);
+    }
+  }
+  return problems;
+};
+
+const SWEEP = () => {
+  const vw = document.documentElement.clientWidth;
+  const header = [...document.querySelectorAll('.topbar > *')]
+    .filter((e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().right > vw + 0.5)
+    .map((e) => e.className || e.tagName);
+  const labels = window.chartTexts('#confusion-charts svg');
+  return { pageWidth: document.documentElement.scrollWidth, viewport: vw, header, labels };
+};
+
+function eachPage(fn) {
+  return async () => {
+    const server = await serve();
+    const base = `http://localhost:${server.address().port}${PREFIX}`;
+    const browsers = await launchAll();
+    try {
+      for (const [name, browser] of browsers) {
+        for (const path of ['', 'el/']) {
+          for (const theme of ['light', 'dark']) {
+            const ctx = await browser.newContext({ viewport: { width: 320, height: 900 }, reducedMotion: 'reduce' });
+            await ctx.addInitScript((t) => { try { localStorage.setItem('theme', t); } catch {} }, theme);
+            const page = await ctx.newPage();
+            await page.clock.install();
+            await page.goto(base + path, { waitUntil: 'networkidle' });
+            await page.waitForSelector('#confusion-charts svg', { timeout: 15000 });
+            await page.evaluate(() => document.fonts.ready);
+            // The page's CSP forbids eval, so the shared checker is handed to the page by Playwright.
+            await page.evaluate(`window.chartTexts = ${CHART_TEXTS}`);
+            await fn(page, name, `${name} /${path} ${theme}`, path);
+            await ctx.close();
+          }
+        }
+      }
+    } finally {
+      for (const [, b] of browsers) await b.close();
+      server.close();
+    }
+  };
+}
+
+test('nothing overflows at any width from 320px to 1440px',
+  { skip: !playwright && 'playwright not installed', timeout: 1200000 }, eachPage(async (page, name, where) => {
+    const failures = [];
+    for (let width = 320; width <= 1440; width++) {
+      await page.setViewportSize({ width, height: 900 });
+      if (name === 'chromium' || width % 8 === 0) await page.clock.runFor(250);
+      const m = await page.evaluate(SWEEP);
+      if (m.pageWidth !== m.viewport) failures.push(`${width}px: page is ${m.pageWidth}px wide`);
+      if (m.header.length) failures.push(`${width}px: header past the edge: ${m.header.join(', ')}`);
+      if (m.labels.length) failures.push(`${width}px: ${m.labels.join('; ')}`);
+    }
+    assert.deepEqual(failures.slice(0, 10), [], `${where} (${failures.length} problems)`);
+  }));
+
+// The page draws confusion matrices from 260px wide up to about 570px; every width from 250px to 700px
+// is drawn here, 1px apart, with the page's own chart code and the real counts.
+test('confusion matrix labels never overlap at any chart width',
+  { skip: !playwright && 'playwright not installed', timeout: 600000 }, eachPage(async (page, name, where, path) => {
+    await page.setViewportSize({ width: 1440, height: 900 }); // room for the widest chart, drawn at its own size
+    const failures = await page.evaluate(async (root) => {
+      const charts = await import(new URL(`${root}js/charts.js`, document.baseURI));
+      const models = await (await fetch(new URL(`${root}data/models.json`, document.baseURI))).json();
+      const host = document.createElement('div');
+      host.id = 'confusion-probe';
+      host.style.width = '720px';
+      document.body.append(host);
+      const out = [];
+      for (let width = 250; width <= 700; width++) {
+        for (const [n, m] of Object.entries(models.metrics)) {
+          host.replaceChildren(charts.confusion(m.confusion, n, width));
+          const problems = window.chartTexts('#confusion-probe svg');
+          if (problems.length) out.push(`${width}px ${n}: ${problems.join('; ')}`);
+        }
+      }
+      host.remove();
+      return out;
+    }, path ? '../' : '');
+    assert.deepEqual(failures.slice(0, 10), [], `${where} (${failures.length} problems)`);
+  }));
