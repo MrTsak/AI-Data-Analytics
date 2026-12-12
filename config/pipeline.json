@@ -1,0 +1,118 @@
+{
+ "about": "Frozen configuration of the three-model pipeline. Hand-maintained; every value here was fixed before the held-out evaluation in experiments/2026-12-optimisation/. analysis/config.py checks this file against the frozen experimental record before any model is trained. Do not edit a model setting without a new, documented experiment.",
+ "config_version": 1,
+ "dataset": {
+  "file": "data/sample.csv",
+  "source": "Diabetes Prediction Dataset by iammustafatz (Kaggle); private, local and gitignored",
+  "sha256": "f233fc470e904201f35310d061cb46ca0a6bc7ca5c3e428b769fb4f87f69929b",
+  "rows_original": 100000,
+  "rows_clean": 96128
+ },
+ "split": {
+  "method": "sklearn.model_selection.train_test_split",
+  "test_size": 0.2,
+  "random_state": 42,
+  "stratify": "diabetes",
+  "rows_train": 76902,
+  "rows_test": 19226,
+  "positives_train": 6786,
+  "positives_test": 1696,
+  "missing_values": "continuous gaps filled with the training-partition column means"
+ },
+ "cross_validation": {
+  "method": "sklearn.model_selection.RepeatedStratifiedKFold",
+  "n_splits": 5,
+  "n_repeats": 3,
+  "random_state": 2026,
+  "applies_to": "training partition only (positions within it, in train_test_split order)",
+  "folds_sha256": "21d623abe478b14b9b26f22656fd29e17fbc4ba0859826cbb71535ed920ff132",
+  "folds_sha256_of": "json.dumps([[train_positions, test_positions], ...]) with default separators, as experiments/2026-12-optimisation/scripts/lib.py folds() wrote it"
+ },
+ "experiment": {
+  "folder": "experiments/2026-12-optimisation",
+  "selection_rules_sha256": "cf3df7005f00bb63d22a0bfeee86287170dfdd84bea19d04515884f9489a7fd8",
+  "frozen_candidates_sha256": "33050d3e5aa65ac455925cc3cda22e0432f5ca83e7cd3374f30bc9494a08cc8c"
+ },
+ "models": {
+  "lr": {
+   "name": "Logistic Regression",
+   "status": "frozen: the published web/data/model_lr.json is preserved byte for byte and never rewritten",
+   "frozen_candidate": "lr_prod",
+   "estimator": "Pipeline(StandardScaler(), LogisticRegression)",
+   "params": {"C": 0.1, "max_iter": 1000, "random_state": 42},
+   "export": "web/data/model_lr.json",
+   "export_sha256": "19ddc7fd33cbaeb3c78f156f06b422296c42899d5829520f11c003eb55767900"
+  },
+  "rf": {
+   "name": "Random Forest",
+   "status": "optimised configuration selected on the 15 cross-validation folds",
+   "frozen_candidate": "rf_opt",
+   "estimator": "sklearn.ensemble.RandomForestClassifier",
+   "params": {"n_estimators": 150, "max_features": 1.0, "min_samples_leaf": 40, "max_depth": 10, "min_samples_split": 8, "random_state": 42, "n_jobs": -1},
+   "frozen_keys": ["max_features", "min_samples_leaf", "max_depth"],
+   "export": "web/data/model_rf.json",
+   "export_sha256": "798231621e168d953002f3ad28cd108d7217d56ee82a4258bef74dff11f31a2f"
+  },
+  "gam": {
+   "name": "Monotone piecewise-linear GAM",
+   "status": "selected on the 15 cross-validation folds",
+   "frozen_candidate": "gam_ramp",
+   "estimator": "analysis.gam.MonoRampGAM",
+   "params": {"lam": 1e-05},
+   "frozen_keys": ["lam"],
+   "structure": {
+    "monotone_non_decreasing": ["blood_glucose_level", "HbA1c_level"],
+    "lab_knots": "every distinct value of the feature in the training partition",
+    "lab_knots_expected": {
+     "blood_glucose_level": [80.0, 85.0, 90.0, 100.0, 126.0, 130.0, 140.0, 145.0, 155.0, 158.0, 159.0, 160.0, 200.0, 220.0, 240.0, 260.0, 280.0, 300.0],
+     "HbA1c_level": [3.5, 4.0, 4.5, 4.8, 5.0, 5.7, 5.8, 6.0, 6.1, 6.2, 6.5, 6.6, 6.8, 7.0, 7.5, 8.2, 8.8, 9.0]
+    },
+    "age_knots": [0, 2, 5, 10, 15, 20, 30, 40, 50, 60, 70, 80],
+    "bmi_knots": [10, 15, 18.5, 22, 25, 27, 30, 35, 40, 50, 60, 96],
+    "optimizer": {"method": "L-BFGS-B", "maxiter": 5000, "ftol": 1e-12, "gtol": 1e-08, "start": "zeros"}
+   },
+   "export": "web/data/model_gam.json",
+   "export_sha256": "68c84082a49020505277b9b29e2c73195825993215eb7892b092060a45eafc0a"
+  }
+ },
+ "historical_baseline": {
+  "rf_depth7": {
+   "name": "Random Forest (published until the three-model phase)",
+   "params": {"n_estimators": 150, "max_depth": 7, "min_samples_split": 8, "random_state": 42, "n_jobs": -1},
+   "export_sha256": "e0d5ff5c2a5120e02a2f965da4f556e56f79c4f17377a66e0d6c2632736bc518",
+   "record": "reproducibility/historical_rf_depth7.json"
+  }
+ },
+ "evaluation": {
+  "partition": "held-out test partition (19,226 rows). It was examined during the earlier investigation and again for the single held-out check of the frozen candidates; it is not an independent external validation set.",
+  "threshold": 0.5,
+  "log_loss_clip": 1e-07,
+  "ece_bins": 10,
+  "ece_strategy": "quantile",
+  "roc_grid_points": 101,
+  "pr_grid_points": 101,
+  "bootstrap": {"resamples": 1000, "seed": 2026}
+ },
+ "coverage": {
+  "min_support": 100,
+  "k_anonymity": 20,
+  "transition_rate_difference": 0.2,
+  "transition_zero_vs": 0.05,
+  "transition_alpha": 0.001,
+  "age_window": 1.0,
+  "bmi_window": 0.5,
+  "age_bands": [0, 10, 20, 30, 40, 50, 60, 70, 80.01],
+  "bmi_bands": [0, 18.5, 25, 30, 35, 40, 100],
+  "glucose_regimes": [126, 220],
+  "hba1c_regimes": [5.7, 6.8]
+ },
+ "export_schemas": {
+  "model_lr.json": "lr-standardised-v1",
+  "model_rf.json": "rf-trees-v1",
+  "model_gam.json": "ramp-gam-v1",
+  "models.json": "metrics-v2",
+  "parity.json": "parity-v2",
+  "coverage.json": "coverage-v1",
+  "summary.json": "summary-v1"
+ }
+}

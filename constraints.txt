@@ -63,7 +63,9 @@ python-dateutil==4.0.0
 scikit-learn==1.10.0
     # via -r requirements.txt
 scipy==1.18.1
-    # via scikit-learn
+    # via
+    #   -r requirements.txt
+    #   scikit-learn
 seaborn==0.13.2
     # via -r requirements-desktop.txt
 threadpoolctl==3.8.0

@@ -5,3 +5,6 @@ numpy>=2.2,<3
 pandas>=2.3,<4
 # scikit-learn 1.14 removes LogisticRegression's `C` parameter, which analysis/models.py uses.
 scikit-learn>=1.7,<1.14
+# SciPy fits the monotone GAM (scipy.optimize L-BFGS-B, analysis/gam.py). 1.15 is the first release with
+# the current C implementation of L-BFGS-B, the one used to fit the published model.
+scipy>=1.15,<2
