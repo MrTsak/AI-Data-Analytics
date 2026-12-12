@@ -15,7 +15,7 @@ import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { predictLR, predictRF, predictGAM, vectorize, riskBand, bandEdges, displayPercent, clampInput } from '../../web/js/models.js';
+import { DEFAULT_PROFILE, predictLR, predictRF, predictGAM, vectorize, riskBand, bandEdges, displayPercent, clampInput } from '../../web/js/models.js';
 
 const require = createRequire(import.meta.url);
 let playwright;
@@ -143,7 +143,8 @@ async function expected(page) {
     HbA1c_level: document.querySelector('#in-HbA1c_level').value,
     blood_glucose_level: document.querySelector('#in-blood_glucose_level').value,
   }));
-  for (const f of ['age', 'bmi', 'HbA1c_level', 'blood_glucose_level']) p[f] = clampInput(p[f], FORM.numeric[f]);
+  // An emptied or invalid box falls back to the approved default profile, like the page.
+  for (const f of ['age', 'bmi', 'HbA1c_level', 'blood_glucose_level']) p[f] = clampInput(p[f], { ...FORM.numeric[f], mean: DEFAULT_PROFILE[f] });
   return Object.fromEntries(KEYS.map((k) => [k, PREDICT[k](MODEL[k], vectorize(MODEL[k].features, p))]));
 }
 

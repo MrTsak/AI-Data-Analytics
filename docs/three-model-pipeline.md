@@ -135,7 +135,7 @@ planning review put this down to sparse data. That was wrong:
 Minimum support therefore cannot remove the flag, and neither can significance. The isolated-value
 condition does: the change is a single recorded value departing from neighbours that agree with each other,
 not a change of regime. The published models barely react there. Between glucose 155 and 159, with the
-default profile, the estimates move by at most 0.07 points (LR), 0.09 (RF) and 0.11 (GAM).
+default profile used at the time (Phase A), the estimates move by at most 0.07 points (LR), 0.09 (RF) and 0.11 (GAM).
 
 `scripts/validate_coverage.py` compares four variants of the rule on several resamples
 (`reproducibility/coverage_validation.json`):
@@ -148,6 +148,49 @@ On the folds and the bootstraps, every rule flags the same gaps in 100% of resam
 identifies glucose 158 as isolated in 100% of them. The subsamples show what minimum support does: once
 values fall below 100 records, it suppresses transition flags that rest on too few records. Those values
 are then reported as sparse instead.
+
+## Default inputs
+
+The predictor starts from, and an emptied number box falls back to, one profile (`DEFAULT_PROFILE` in
+`web/js/models.js`): female, age 42, BMI 26.5, HbA1c 5.7%, glucose 140 mg/dL, smoking history "No info",
+no hypertension, no heart disease. It was chosen for how well the training data represent it, never for the
+estimates it gives:
+
+- HbA1c 5.7 and glucose 140 are recorded values with thousands of training records each (the previous
+  defaults, the means 5.5 and 138, are not recorded values: both fall inside gaps).
+- About a fifth of training records share one BMI value, 27.32. BMI 26.5 is the median of the other values,
+  and its ±0.5 window, which has thousands of records, does not include 27.32.
+- Age 42 is the training mean, aligned to the form's step.
+- The full profile is observed or supported on every input and its combination cell is well represented, so
+  the coverage notice is hidden at the start (`tests/js/coverage.test.mjs`, `tests/js/coverage-notice.test.mjs`).
+
+Historical scenario fixtures (`tests/fixtures/model_scenarios.json`) are unchanged: they record their own
+inputs.
+
+## Coverage notice
+
+`web/js/coverage.js` is a direct port of `analysis/coverage.py`; `tests/fixtures/coverage_cases.json`
+(built by `scripts/build_coverage_cases.py` from the published metadata only, no records) holds 2,242
+synthetic profiles whose Python results the JavaScript evaluator must match exactly. The predictor turns
+the statuses into a list of limitations:
+
+| Metadata status | Shown as |
+|---|---|
+| observed lab value, or supported age/BMI, in a well-represented cell | nothing |
+| transition | gap with sharply different observed rates (approved V1 / V6 transition) |
+| between | between recorded values (V8a / V6 between) |
+| beside isolated value | between recorded values (no separate wording) |
+| observed value marked isolated (glucose 158) | recorded, then isolated (V8b / V6) |
+| sparse (age, BMI) | sparse (V4 / V6) |
+| unsupported (age, BMI); outside (lab values, unreachable from the form) | unsupported (V3 / V6) |
+| poorly represented cell | combination (V5 / V6), with the cell's ranges and conditions; gender and smoking are not part of the cell |
+
+Recorded endpoints of a gap are observed values and are never flagged; only values strictly inside a gap
+are. Two or more limitations show the "multiple" summary (V2). The notice is a native `<details>`
+disclosure below the scale, updated in place so its open state and the keyboard focus survive edits. It is
+hidden when there is no limitation, shows no counts, never changes inputs or estimates, and stores nothing.
+`coverage.json` loads separately from the model files: if it fails, the estimates still appear and the
+notice states that coverage is unavailable (wording V9 pending; placeholder shown).
 
 ## Reproducibility
 

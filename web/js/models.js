@@ -112,6 +112,16 @@ export function displayPercent(p, base) {
   return { prefix: '', hundredths };
 }
 
+/** The predictor's starting profile, also used when a number box is emptied or invalid. Chosen for how
+ *  well the training data represent it (docs/three-model-pipeline.md, "Default inputs"), never for the
+ *  estimates it produces: HbA1c 5.7% and glucose 140 mg/dL are recorded values with many training
+ *  records; BMI 26.5 is the median of the training BMIs other than the concentrated value 27.32, and its
+ *  +-0.5 window does not include that value; age 42 is the step-aligned training mean. */
+export const DEFAULT_PROFILE = Object.freeze({
+  gender: 'Female', age: 42, bmi: 26.5, HbA1c_level: 5.7, blood_glucose_level: 140,
+  smoking_history: 'No Info', hypertension: 0, heart_disease: 0,
+});
+
 /** Parse a typed value; empty or invalid falls back to the mean, out-of-range is clamped. */
 export function clampInput(value, { min, max, mean }) {
   const n = typeof value === 'number' ? value : parseFloat(String(value).trim());

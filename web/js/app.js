@@ -49,12 +49,16 @@ const EL_MODEL = {
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
 async function loadData() {
-  const entries = await Promise.all(FILES.map(async (name) => {
+  const load = async (name) => {
     const res = await fetch(new URL(`../data/${name}.json`, import.meta.url));
     if (!res.ok) throw new Error(`${name}.json: HTTP ${res.status}`);
-    return [name, await res.json()];
-  }));
-  return Object.fromEntries(entries);
+    return res.json();
+  };
+  // Coverage metadata is loaded alongside but may fail on its own: the predictions stay available,
+  // and the predictor then says that coverage is unavailable instead of hiding the notice.
+  const coverage = load('coverage').catch((err) => { console.error(err); return null; });
+  const entries = await Promise.all(FILES.map(async (name) => [name, await load(name)]));
+  return { ...Object.fromEntries(entries), coverage: await coverage };
 }
 
 function widthOf(el) {

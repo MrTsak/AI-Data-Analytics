@@ -49,8 +49,9 @@ const LANG = {
     path: '',
     bands: { Low: 'Low', Moderate: 'Moderate', High: 'High' },
     noInfo: 'No info',
+    names: ['Logistic Regression', 'Random Forest', 'Generalised Additive Model'],
     heading: 'Understanding the model estimates',
-    note: 'Random Forest predictions may change sharply when an input crosses a learned decision threshold. This behaviour reflects gaps and labelling patterns in the training dataset rather than sudden changes in medical risk. The displayed percentages and categories are educational model outputs, not clinically validated risk estimates.',
+    note: 'Random Forest estimates may change abruptly when an input crosses a learned decision threshold. The Generalised Additive Model assumes gradual transitions between recorded values, even where no training observations exist. These differences reflect the models\' structure and the limitations of the training dataset, rather than sudden changes in medical risk. The displayed percentages and categories are educational model outputs, not clinically validated risk estimates.',
     disclaimer: /have not been clinically validated/,
     shown: (s) => s,
   },
@@ -58,8 +59,9 @@ const LANG = {
     path: 'el/',
     bands: { Low: 'Χαμηλή', Moderate: 'Μέτρια', High: 'Υψηλή' },
     noInfo: 'Χωρίς στοιχεία',
+    names: ['Λογιστική παλινδρόμηση', 'Random Forest', 'Γενικευμένο Προσθετικό Μοντέλο'],
     heading: 'Κατανόηση των εκτιμήσεων των μοντέλων',
-    note: 'Οι εκτιμήσεις του Random Forest ενδέχεται να μεταβάλλονται απότομα όταν μια τιμή εισόδου υπερβαίνει ένα όριο που έχει μάθει το μοντέλο κατά την εκπαίδευσή του. Η συμπεριφορά αυτή αντανακλά κενά και μοτίβα στην επισήμανση των δεδομένων εκπαίδευσης και όχι απότομες μεταβολές του πραγματικού κινδύνου εμφάνισης διαβήτη. Τα ποσοστά και οι κατηγορίες παρουσιάζονται για εκπαιδευτικούς σκοπούς και δεν αποτελούν κλινικά επικυρωμένες εκτιμήσεις κινδύνου.',
+    note: 'Οι εκτιμήσεις του Random Forest ενδέχεται να μεταβάλλονται απότομα όταν μια τιμή εισόδου υπερβαίνει ένα όριο που έχει μάθει το μοντέλο κατά την εκπαίδευσή του. Το Γενικευμένο Προσθετικό Μοντέλο υποθέτει ομαλές μεταβάσεις μεταξύ καταγεγραμμένων τιμών, ακόμη και όταν δεν υπάρχουν ενδιάμεσες παρατηρήσεις στα δεδομένα εκπαίδευσης. Οι διαφορές αυτές αντανακλούν τη δομή των μοντέλων και τους περιορισμούς των δεδομένων εκπαίδευσης και όχι απότομες μεταβολές του πραγματικού κινδύνου εμφάνισης διαβήτη. Τα ποσοστά και οι κατηγορίες παρουσιάζονται για εκπαιδευτικούς σκοπούς και δεν αποτελούν κλινικά επικυρωμένες εκτιμήσεις κινδύνου.',
     disclaimer: /Δεν έχουν επικυρωθεί κλινικά/,
     shown: (s) => s.replace('.', ','),
   },
@@ -142,6 +144,8 @@ test('cards, colours, scale segments, labels and markers agree in every language
                 && Boolean(document.querySelector('.drivers').compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING);
             }), `${where0}: note follows the results`);
             assert.match(await page.textContent('#predict .disclaimer'), L.disclaimer);
+            // The approved display names (content inventory P1); the metadata keeps the full technical name.
+            assert.deepEqual(await page.$$eval('.readout-name', (els) => els.map((e) => e.textContent)), L.names, `${where0}: model names`);
 
             for (const width of WIDTHS) {
               await page.setViewportSize({ width, height: 900 });
