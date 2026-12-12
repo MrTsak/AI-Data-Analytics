@@ -137,7 +137,7 @@ On the held-out test set, Random Forest correctly identified 1,153 of the 1,696 
 
 Random Forest performed better across all five reported evaluation metrics on this particular test set.
 
-The application's Low, Moderate and High model estimate bands are relative to the dataset's 8.8% rate, with Moderate beginning at twice that rate and High at five times that rate. They are dataset-relative categories for comparing model outputs, not clinically validated risk categories. A single definition in `web/js/models.js` (`BAND_MULTIPLES`, `bandEdges` and `bandSegments`) sets the category of each card, its colour, and the width and label of each segment of the probability scale, so a marker always sits in the segment named on its card.
+The application's Low, Moderate and High model estimate bands are relative to the dataset's 8.8% rate, with Moderate beginning at twice that rate and High at five times that rate. They are dataset-relative categories for comparing model outputs, not clinically validated risk categories. A single definition in `web/js/models.js` (`BAND_MULTIPLES`, `bandEdges` and `bandSegments`) sets the category of each card, its colour, and the width and label of each segment of the probability scale, so a marker always sits in the segment named on its card. Estimates are shown with two decimals. Where ordinary rounding would show a value on the other side of a category edge (for example 17.64% for an estimate just below the 17.64% edge), the shown value is rounded towards the estimate's own category instead (17.63%), so the number and the category always agree. The category and the marker use the unrounded estimate.
 
 These estimates demonstrate how changes in input variables affect model outputs. They must not be interpreted as an individual's actual probability of developing diabetes.
 
@@ -460,6 +460,8 @@ These tests verify model prediction parity, chart rendering, interactive model p
 
 `tests/js/models.test.mjs` also checks the reported scenarios and their neighbouring threshold values against the same recorded scikit-learn outputs, and the category boundaries just below, at and just above each edge. `tests/js/predictor-scale.test.mjs` runs the reported scenarios on both pages, in both themes, at 1440, 1280, 1024, 768, 390 and 320 pixels wide, and checks that each card's category, value, label and colours, the marker position, and the scale segments and labels agree. Like the CSP tests, it runs in Chromium, and in Firefox and WebKit when they are installed.
 
+`tests/js/layout.test.mjs` checks, at the same widths, in both languages and both themes, that the whole page fits the screen without hiding overflow, that the model metrics table fits its column with no clipped cells, and that the longest estimate the cards can show fits its card. It runs in the same browsers.
+
 `tests/js/csp.test.mjs` checks the [Content Security Policy](#content-security-policy). Static checks confirm that the policy is strict, comes first in `<head>`, and lists exactly the hashes of the inline scripts, and that the pages and scripts contain no inline event handlers, style attributes or HTML-string DOM writes. Browser checks use every section, both languages and both themes with zero CSP violations, confirm that the only runtime `<style>` is Plot's hashed stylesheet, and show that injected inline scripts, event handlers, style attributes, external resources and `innerHTML` writes are blocked. They run in Chromium, and also in Firefox and WebKit when those are installed (`npx playwright install firefox webkit`). Set `REQUIRE_ALL_BROWSERS=1` to make a missing browser fail the run, as continuous integration does.
 
 The committed export files allow the JavaScript and browser tests to run without access to the original dataset.
@@ -468,7 +470,7 @@ The committed export files allow the JavaScript and browser tests to run without
 
 The GitHub Actions workflow runs on every pull request and on every push to `master`:
 
-- **JavaScript and browser tests**, as described above, with the CSP and prediction-scale tests in Chromium, Firefox and WebKit.
+- **JavaScript and browser tests**, as described above, with the CSP, prediction-scale and layout tests in Chromium, Firefox and WebKit.
 - **Python tests** on Python 3.11, 3.12, 3.13 and 3.14: the synthetic tests and the published export tests. Python 3.12 installs the exact versions in `constraints.txt`. The other versions install the newest versions the requirement ranges allow.
 - **Desktop tests** on Python 3.12 under Xvfb, with `REQUIRE_DESKTOP=1`.
 - **Lowest direct dependencies** on Python 3.11 and 3.12: every direct dependency is installed at the lowest version its requirements file allows, and the Python and desktop tests are run against it.

@@ -177,6 +177,15 @@ select:hover, input[type="number"]:hover { border-color: var(--accent); }
 .metrics tbody th { font-weight: 400; hyphens: none; }
 .metrics td.best { font-weight: 700; }
 .metrics td.best::after { content: " ●"; color: var(--accent); font-size: .7em; vertical-align: .15em; }
+/* The table's narrowest width is set by its longest words ("παλινδρόμηση" on the Greek page).
+   In a column narrower than about 345px, its text and padding scale with the column so it fits. */
+.block-text:has(> .metrics) { container: metrics / inline-size; }
+@container metrics (max-width: 345px) {
+  .metrics { font-size: max(.8rem, 4.4cqi); }
+  .metrics th, .metrics td { padding: .55rem .45rem; }
+  .metrics th:first-child { padding-left: .65rem; }
+  .metrics td:last-child, .metrics th:last-child { padding-right: .65rem; }
+}
 
 /* ---------- predictor: the one loud element ---------- */
 .predict {
@@ -202,11 +211,13 @@ input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: va
 .checks input { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
 
 .predict-result { display: grid; gap: 1.75rem; align-content: start; }
-.readouts { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-.readout { padding: 1rem 1.1rem; background: var(--surface-2); border: 1px solid var(--rule); border-top: 4px solid var(--band, var(--rule)); border-radius: 8px; }
+.readouts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
+/* The card is the size container for its figure: two-decimal values shrink only in narrow cards. */
+.readout { container-type: inline-size; padding: 1rem 1.1rem; background: var(--surface-2); border: 1px solid var(--rule); border-top: 4px solid var(--band, var(--rule)); border-radius: 8px; }
 .readout-name { font-size: .95rem; color: var(--ink-soft); margin: 0; }
 .readout-value {
   font: 600 clamp(2.8rem, 7vw, 4.75rem)/1 var(--display); letter-spacing: -0.04em;
+  font-size: max(1.75rem, min(clamp(2.8rem, 7vw, 4.75rem), 24cqi));
   margin: .2rem 0; color: var(--band);
 }
 .readout-band { margin: 0; font-weight: 600; color: var(--band); }

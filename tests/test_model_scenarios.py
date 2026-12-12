@@ -58,7 +58,7 @@ def test_published_exports_reproduce_scikit_learn(case):
 
 
 def test_reported_percentages_match_the_recorded_outputs():
-    def shown(p):  # the page's formatProb: one decimal below 10%, whole percent above
+    def shown(p):  # the page's format when the scenarios were reported: one decimal below 10%, whole percent above
         return f"{p * 100:.1f}%" if p < 0.1 else f"{p * 100:.0f}%"
 
     for c in (c for c in CASES if "reported" in c):

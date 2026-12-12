@@ -71,6 +71,23 @@ export function riskBand(p, base) {
   return 'Low';
 }
 
+/** How an estimate is shown: a percentage with two decimals, as a whole number of hundredths of a
+ *  percent (`hundredths`, 1764 for 17.64%), plus '<' or '>' at the ends of the scale.
+ *  Ordinary rounding is used, except where it would put the shown value in a different category
+ *  from the estimate itself: an estimate just below an edge is then rounded down, never up to the
+ *  edge, so the number shown always belongs to the category shown. Only the text changes; the
+ *  estimate, its category and the marker position use the unrounded value. */
+export function displayPercent(p, base) {
+  if (p < 0.00005) return { prefix: '<', hundredths: 1 };
+  if (p >= 0.99995) return { prefix: '>', hundredths: 9999 };
+  const band = BANDS.indexOf(riskBand(p, base));
+  let hundredths = Math.round(p * 10000);
+  const shown = BANDS.indexOf(riskBand(hundredths / 10000, base));
+  if (shown > band) hundredths = Math.floor(p * 10000);
+  else if (shown < band) hundredths = Math.ceil(p * 10000);
+  return { prefix: '', hundredths };
+}
+
 /** Parse a typed value; empty or invalid falls back to the mean, out-of-range is clamped. */
 export function clampInput(value, { min, max, mean }) {
   const n = typeof value === 'number' ? value : parseFloat(String(value).trim());
