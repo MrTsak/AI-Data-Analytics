@@ -23,7 +23,7 @@ REQUIRE_SYNTHETIC = os.environ.get("REQUIRE_SYNTHETIC") == "1"
 
 DATASET_SKIP_REASON = ("original dataset not found at data/sample.csv; it is not distributed with "
                        "this repository (see the README's Dataset and attribution section)")
-# The README's parity rule: the absolute difference must be smaller than 0.000001.
+# The 198 published parity cases use an absolute predicted-probability difference bound of 1e-6.
 PARITY_TOLERANCE = 1e-6
 
 

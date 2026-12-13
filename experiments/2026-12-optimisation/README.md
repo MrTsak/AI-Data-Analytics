@@ -8,7 +8,7 @@ train if either has changed: `results/selection_rules.json` and `results/frozen_
 
 | Path | Contents |
 |---|---|
-| `scripts/` | The experiment scripts, unchanged except for the output and template paths in `20_report.py`, which pointed at a temporary working directory. They were run in an isolated copy of this repository at commit 7095b72 (`lib.py` expects it in `../upstream`, with the dataset at `../upstream/data/sample.csv`). They are kept as the record; they are not part of the production pipeline. |
+| `scripts/` | The experiment scripts, unchanged except for two kinds of path: the output and template paths in `20_report.py`, which pointed at a temporary working directory, and (in Phase F2) the absolute workspace path in the `lib.py` docstring and in `20_report_template.html`, replaced by the directory name `model-experiments/`. Neither change affects any configuration, seed, result or hash. They were run in an isolated copy of this repository at commit 7095b72 (`lib.py` expects it in `../upstream`, with the dataset at `../upstream/data/sample.csv`). They are kept as the record; they are not part of the production pipeline. |
 | `results/selection_rules.json` | The selection protocol, written and hashed before any search (`selection_rules.sha256`). |
 | `results/frozen_candidates.json` | The candidates chosen by the protocol, frozen and hashed (`frozen_candidates.sha256`) before the held-out test partition was read. |
 | `results/rf_stage*.json`, `hgb_stage*.json`, `gam_stage*.json` | Cross-validation results of every configuration searched. |
@@ -16,7 +16,7 @@ train if either has changed: `results/selection_rules.json` and `results/frozen_
 | `results/holdout.json` | The single held-out evaluation of the frozen candidates, with 1,000-resample bootstrap intervals. |
 | `results/coverage.json` | The first coverage prototype (superseded by `analysis/coverage.py`; see below). |
 | `results/posthoc_smoothing.json`, `rule_positive_underconfidence.json`, `fine_grids.json`, `browser_*.json` | Supporting analyses: post-hoc smoothing (rejected), calibration inside the deterministic region, fine grids, browser speed and memory. |
-| `report/` | The optimisation report and its figures. |
+| `report/` | The optimisation report and its figures, preserved exactly as generated. Unlike the template in `scripts/`, the report still names the absolute workspace path the experiments ran in (`/home/user/model-experiments/`), as a record of that environment. |
 
 Not included, by design: the dataset, the cached training arrays, the fold index lists (`folds.json`,
 regenerated from the seed and checked by SHA-256), the fitted model objects, and the parity input file

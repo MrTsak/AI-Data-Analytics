@@ -71,9 +71,10 @@ The test partition was examined during the earlier investigation of the publishe
 the single held-out check of the frozen candidates. No setting was tuned or chosen on it, but it is not an
 independent external validation set.
 
-`models.json` keeps `best` (and `summary.json` keeps `best` and `best_auc`) for the current two-model
-dashboard. They are computed over Random Forest and Logistic Regression only, and will be removed when the
-three-model interface replaces that dashboard.
+The legacy "best" and "best_auc" fields are retained for compatibility with the historical two-model
+implementation. They are calculated over Logistic Regression and Random Forest only and are not used by the
+current web application. They do not represent a comparison with the Generalised Additive Model. These fields
+remain in the frozen exports to preserve artifact integrity and reproducibility.
 
 ### Exact curves and permutation importance
 

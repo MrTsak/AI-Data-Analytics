@@ -10,8 +10,9 @@ analysis/config.py checks against the frozen experimental record before anything
 * Random Forest: the optimised configuration selected in experiments/2026-12-optimisation.
 * Monotone piecewise-linear GAM (analysis/gam.py): fitted only when `include_gam` is true.
 
-MODEL_NAMES lists the two models the current dashboard and desktop application display; `best` is
-computed over those two only, and is kept for those interfaces until they are updated.
+MODEL_NAMES lists the two models of the historical desktop application (legacy/customtkinter/main.py);
+`best` is computed over those two only, for that application and for the compatibility fields in the
+frozen exports.
 """
 from __future__ import annotations
 
@@ -31,7 +32,7 @@ from analysis.evaluation import evaluate
 from analysis.gam import MonoRampGAM
 
 RF_NAME, LR_NAME, GAM_NAME = "Random Forest", "Logistic Regression", "Monotone piecewise-linear GAM"
-# The models the current two-model dashboard and desktop application display.
+# The two models of the historical desktop application (legacy/customtkinter/main.py).
 MODEL_NAMES = [RF_NAME, LR_NAME]
 # All models, in the order the three-model interface will list them.
 ALL_MODELS = [LR_NAME, RF_NAME, GAM_NAME]
