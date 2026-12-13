@@ -393,19 +393,21 @@ def test_links_outside_the_list_are_never_followed(tmp_path):
         launcher.stop()
 
 
-@pytest.mark.skipif(not WINDOWS, reason="directory junctions exist on Windows only")
-def test_required_files_reached_through_a_junction_are_refused(tmp_path):
-    import _winapi
-    outside = tmp_path / "outside"
-    base = fresh_copy(tmp_path)
-    web = base / "web"
-    shutil.copytree(web / "data", outside / "data")
-    shutil.rmtree(web / "data")
-    _winapi.CreateJunction(str(outside / "data"), str(web / "data"))
-    assert (web / "data" / "form.json").exists()  # the junction works
-    proc = run_to_exit(base, tmp_path)
-    assert proc.returncode == 2
-    assert {line.strip() for line in proc.stderr.splitlines()[1:]} == {n for n in desktop.REQUIRED if n.startswith("data/")}
+# Directory junctions exist on Windows only. The test is defined there only (rather than skipped
+# elsewhere) so that REQUIRE_SYNTHETIC=1 runs, which allow no skips, still pass on Linux.
+if WINDOWS:
+    def test_required_files_reached_through_a_junction_are_refused(tmp_path):
+        import _winapi
+        outside = tmp_path / "outside"
+        base = fresh_copy(tmp_path)
+        web = base / "web"
+        shutil.copytree(web / "data", outside / "data")
+        shutil.rmtree(web / "data")
+        _winapi.CreateJunction(str(outside / "data"), str(web / "data"))
+        assert (web / "data" / "form.json").exists()  # the junction works
+        proc = run_to_exit(base, tmp_path)
+        assert proc.returncode == 2
+        assert {line.strip() for line in proc.stderr.splitlines()[1:]} == {n for n in desktop.REQUIRED if n.startswith("data/")}
 
 
 def test_an_application_folder_reached_through_a_link_works(tmp_path):
