@@ -8,7 +8,7 @@ import { CONTENT } from './content.js';
 import { ABBR, DASH, KEYS, LINE_WIDTH, SYMBOL, glyph, lineSample } from './identity.js';
 import { displayPercent } from './models.js';
 import { computeCurves, estimatesAt, heldKey } from './sensitivity-data.js';
-import { featureLabel, locale, modelName, num, pick, t } from './i18n.js';
+import { featureLabel, isGreek, locale, modelName, num, pick, t } from './i18n.js';
 
 const Plot = globalThis.Plot;
 const FEATURES = ['blood_glucose_level', 'HbA1c_level'];
@@ -44,6 +44,8 @@ const value = (f, x) => x.toLocaleString(locale, { minimumFractionDigits: DECIMA
 // A space before a unit, except the percent sign (6.7%, 6,7%), as in the coverage notice.
 const withUnit = (f, x) => { const u = pick(...UNITS[f]); return `${value(f, x)}${u === '%' ? '%' : ` ${u}`}`; };
 const estimateText = (p, prior) => { const { prefix, hundredths } = displayPercent(p, prior); return `${prefix}${num(hundredths / 100, 2)}%`; };
+// An input's name inside an English sentence starts in lower case ("blood glucose"), abbreviations unchanged.
+const inSentence = (label) => (isGreek || /^[A-Z][A-Za-z0-9]*[A-Z0-9]/.test(label) ? label : label[0].toLowerCase() + label.slice(1));
 const pp = (d) => `${d >= 0 ? '+' : '−'}${num(Math.abs(d) * 100, 1)}`;
 
 export function setupSensitivity(data) {
@@ -89,7 +91,7 @@ export function setupSensitivity(data) {
       `${t(LABELS.heart_disease)}: ${yesNo(p.heart_disease)}`,
       `${t('Smoking history')}: ${t(data.form.smoking.find((s) => s.value === p.smoking_history)?.label ?? p.smoking_history)}`,
     ];
-    return `${CONTENT.S7()} ${parts.join(' · ')}`;
+    return CONTENT.S7(parts.join(' · '));
   }
 
   function legend(lab) {
@@ -111,7 +113,8 @@ export function setupSensitivity(data) {
       const gaps = lab.gaps.filter((g) => g.status === 'transition');
       marks.push(Plot.rect(gaps, { x1: 'lo', x2: 'hi', y1: below, y2: 1, fill: c.soft, fillOpacity: 0.16, className: 'mark-gap' }));
       marks.push(Plot.ruleX(lab.values, { x: (d) => d, y1: below + 0.01, y2: below + 0.065, stroke: c.ink, strokeWidth: 1.5, className: 'mark-recorded' }));
-      marks.push(Plot.dot(lab.isolated_values, { x: (d) => d, y: -0.05, symbol: 'diamond2', r: 4.5, stroke: c.ink, strokeWidth: 1.5, fill: c.surface, className: 'mark-isolated' }));
+      // S8: the isolated value's tooltip (an SVG <title>) explains the marker.
+      marks.push(Plot.dot(lab.isolated_values, { x: (d) => d, y: -0.05, symbol: 'diamond2', r: 4.5, stroke: c.ink, strokeWidth: 1.5, fill: c.surface, className: 'mark-isolated', title: () => CONTENT.S8() }));
     }
     marks.push(Plot.ruleY([0], { stroke: c.soft }));
     marks.push(Plot.ruleX([now.x], { y1: below, y2: 1, stroke: c.ink, strokeWidth: 1.25, strokeDasharray: '1.5 3', className: 'mark-current' }));
@@ -143,14 +146,19 @@ export function setupSensitivity(data) {
     const points = [[CONTENT.S6current(), now.x, 'current']];
     for (const g of (lab?.gaps ?? []).filter((x) => x.status === 'transition')) points.push([CONTENT.S6gapStart(), g.lo, 'gap'], [CONTENT.S6gapEnd(), g.hi, 'gap']);
     const modelCell = (k, i, tag = 'th', scope = 'col') => el(tag, { scope }, glyph(k), el('span', { class: 'model-abbr', 'aria-hidden': 'true' }, ABBR[k]), el('span', { class: 'sr-only' }, modelName(names[i])));
-    const stepText = (k) => { const st = curves.steps[k]; return `${pp(st.change)} (${value(f, st.from)}→${value(f, st.to)})`; };
+    // S10: the visible short form is hidden from screen readers, which read the long form instead.
+    const stepText = (k) => {
+      const st = curves.steps[k];
+      return [el('span', { 'aria-hidden': 'true' }, CONTENT.S10value(value(f, st.from), value(f, st.to), pp(st.change))),
+        el('span', { class: 'sr-only' }, CONTENT.S10long(withUnit(f, st.from), withUnit(f, st.to), pp(st.change)))];
+    };
     if (!narrow) {
       const head = el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, CONTENT.S6value()), ...KEYS.map((k, i) => modelCell(k, i))));
       const body = el('tbody', {}, ...points.map(([label, x, cls]) => {
         const e = estimatesAt(models, p, f, x);
         return el('tr', { class: cls, 'data-x': String(x) }, el('th', { scope: 'row' }, `${label} ${withUnit(f, x)}`), ...KEYS.map((k) => el('td', {}, estimateText(e[k], prior))));
       }));
-      body.append(el('tr', { class: 'steps' }, el('th', { scope: 'row' }, CONTENT.S10label()), ...KEYS.map((k) => el('td', {}, stepText(k)))));
+      body.append(el('tr', { class: 'steps' }, el('th', { scope: 'row' }, CONTENT.S10label()), ...KEYS.map((k) => el('td', {}, ...stepText(k)))));
       return el('table', { class: 'metrics sens-table' }, head, body);
     }
     const groups = points.map(([label, x, cls]) => {
@@ -159,7 +167,7 @@ export function setupSensitivity(data) {
         ...KEYS.map((k, i) => el('tr', {}, modelCell(k, i, 'th', 'row'), el('td', {}, estimateText(e[k], prior)))));
     });
     groups.push(el('tbody', { class: 'steps' }, el('tr', { class: 'group' }, el('th', { scope: 'rowgroup', colspan: '2' }, CONTENT.S10label())),
-      ...KEYS.map((k, i) => el('tr', {}, modelCell(k, i, 'th', 'row'), el('td', {}, stepText(k))))));
+      ...KEYS.map((k, i) => el('tr', {}, modelCell(k, i, 'th', 'row'), el('td', {}, ...stepText(k))))));
     return el('table', { class: 'metrics full sens-table stacked' }, ...groups);
   }
 
@@ -172,7 +180,10 @@ export function setupSensitivity(data) {
     const now = { x: p[feature], ...estimatesAt(models, p, feature, p[feature]) };
     const host = document.getElementById('sens-chart');
     const width = Math.max(260, Math.floor(host.getBoundingClientRect().width));
-    const label = `${CONTENT.S9()} ${t(SHORT[feature])}: ${withUnit(feature, now.x)}; ${KEYS.map((k, i) => `${modelName(names[i])} ${estimateText(now[k], prior)}`).join('; ')}`;
+    const { min, max } = data.form.numeric[feature];
+    const gapCount = lab ? lab.gaps.filter((g) => g.status === 'transition').length : 0;
+    const label = CONTENT.S9(inSentence(t(SHORT[feature])), withUnit(feature, min), withUnit(feature, max), num(gapCount), withUnit(feature, now.x),
+      KEYS.map((k, i) => CONTENT.S9model(modelName(names[i]), estimateText(now[k], prior))).join(CONTENT.summarySeparator()));
     host.replaceChildren(framed(describe(chart(curves, now, width, lab), label), { x: featureLabel(feature, LABELS), y: CONTENT.S4y() }));
     host.dataset.feature = feature;
     host.dataset.current = String(now.x);

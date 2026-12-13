@@ -1,10 +1,8 @@
 // Phase D wording (docs/content-inventory.md: H1, K1–K22, S1–S10, P8). The English and Greek text below
 // is the approved wording, pasted verbatim; numbers are filled in by code from the generated data with
-// the page's number formatting. Entries still showing their inventory ID as a placeholder ‹ID› have no
-// approved text yet. Do not write, translate or edit wording here without approved text.
+// the page's number formatting. All entries now hold approved text; hasPlaceholders() guards against an
+// unapproved ‹ID› placeholder returning. Do not write, translate or edit wording here without approved text.
 import { pick } from './i18n.js';
-
-const placeholder = (id) => () => `‹${id}›`;
 
 /** 1e-12 → "10⁻¹²" (tolerances and constants in the approved text use this form). */
 export function powerOfTen(x) {
@@ -111,21 +109,39 @@ export const CONTENT = {
     `Οι υλοποιήσεις σε Python και JavaScript συγκρίθηκαν με ${published} δημοσιευμένες περιπτώσεις ελέγχου και ${extended} πρόσθετες συνθετικές εισόδους. Οι εκτεταμένοι έλεγχοι αριθμητικής συμφωνίας χρησιμοποιούν όρια ανοχής ${lr} για τη Λογιστική Παλινδρόμηση, ${rf} για το Random Forest και ${gam} για το GAM.`,
   ),
 
-  // Predictor link and sensitivity section: no approved text yet.
-  P8: placeholder('P8'),
-  S2: placeholder('S2'),
-  S3gap: placeholder('S3a'),
-  S3recorded: placeholder('S3b'),
-  S3isolated: placeholder('S3c'),
-  S3current: placeholder('S3d'),
-  S4y: placeholder('S4'),
-  S6value: placeholder('S6 input value'),
-  S6current: placeholder('S6 current'),
-  S6gapStart: placeholder('S6 gap start'),
-  S6gapEnd: placeholder('S6 gap end'),
-  S7: placeholder('S7'),
-  S9: placeholder('S9'),
-  S10label: placeholder('S10 label'),
+  // P8: predictor link to the sensitivity section
+  P8: () => pick('Explore model sensitivity', 'Δείτε την ευαισθησία των μοντέλων'),
+  // Sensitivity section (S1 heading and intro, S5 caption, S6 summary and S10 note are in the HTML)
+  S2: () => pick('Input to vary', 'Μεταβλητή προς διερεύνηση'),
+  S3gap: () => pick('Transition gap', 'Κενό δεδομένων με απότομη μετάβαση'),
+  S3recorded: () => pick('Recorded training value', 'Καταγεγραμμένη τιμή εκπαίδευσης'),
+  S3isolated: () => pick('Isolated recorded value', 'Μεμονωμένη καταγεγραμμένη τιμή'),
+  S3current: () => pick('Current input value', 'Τρέχουσα τιμή εισόδου'),
+  S4y: () => pick('Model estimate (%)', 'Εκτίμηση μοντέλου (%)'),
+  S6value: () => pick('Input value', 'Τιμή εισόδου'),
+  S6current: () => pick('Current value', 'Τρέχουσα τιμή'),
+  S6gapStart: () => pick('Gap start', 'Αρχή κενού'),
+  S6gapEnd: () => pick('Gap end', 'Τέλος κενού'),
+  // S7: {held_inputs} is the list of fixed inputs with their localised labels, values and units.
+  S7: (held) => pick(`Fixed inputs: ${held}`, `Σταθερές τιμές εισόδου: ${held}`),
+  // S8: tooltip and accessible description of the isolated recorded value marker.
+  S8: () => pick(
+    'Recorded value with an unusual observed positive proportion compared with neighbouring values.',
+    'Καταγεγραμμένη τιμή με ασυνήθιστο ποσοστό θετικών περιπτώσεων σε σχέση με τις γειτονικές τιμές.',
+  ),
+  // S9: values are formatted with their units; {model_summaries} joined with summarySeparator.
+  S9: (feature, min, max, gapCount, current, summaries) => pick(
+    `Model sensitivity to ${feature}, ranging from ${min} to ${max}, with ${gapCount} transition gaps in the training data. At the current input value of ${current}, the estimates are ${summaries}.`,
+    `Ευαισθησία των μοντέλων ως προς τη μεταβλητή ${feature}, με εύρος τιμών από ${min} έως ${max} και ${gapCount} κενά απότομης μετάβασης στα δεδομένα εκπαίδευσης. Για την τρέχουσα τιμή εισόδου ${current}, οι εκτιμήσεις είναι ${summaries}.`,
+  ),
+  S9model: (name, estimate) => `${name}: ${estimate}`,
+  // S10: largest one-step change (the predictor's increment: 1 mg/dL, 0.1 percentage points of HbA1c).
+  S10label: () => pick('Largest step change', 'Μέγιστη μεταβολή'),
+  S10value: (from, to, change) => pick(`${from} → ${to}: ${change} pp`, `${from} → ${to}: ${change} π.μ.`),
+  S10long: (from, to, change) => pick(
+    `From ${from} to ${to}, a change of ${change} percentage points.`,
+    `Από ${from} σε ${to}, μεταβολή ${change} ποσοστιαίων μονάδων.`,
+  ),
 };
 
 const SAMPLE_ARGS = ['1', '2', '3', '4', '5'];

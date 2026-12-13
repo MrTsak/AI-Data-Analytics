@@ -190,20 +190,20 @@
 
     <section class="sensitivity" id="sensitivity" aria-labelledby="sensitivity-h">
       <div class="sens-head">
-        <h2 id="sensitivity-h" tabindex="-1">‹S1 heading›</h2>
-        <p>‹S1 intro›</p>
+        <h2 id="sensitivity-h" tabindex="-1">Exploring model sensitivity</h2>
+        <p>Explore how each model responds when a laboratory value changes while all other inputs remain fixed. The curves are calculated using the same models as the interactive predictor, revealing differences in their behaviour across the selected input range.</p>
       </div>
       <div class="sens-controls" id="sens-controls"></div>
       <p class="note sens-held" id="sens-held"></p>
       <figure class="chart sens-figure">
         <div class="sens-legend" id="sens-legend"></div>
         <div class="chart-body" id="sens-chart"></div>
-        <figcaption class="note">‹S5›</figcaption>
+        <figcaption class="note">The curves describe the behaviour of the trained models, not established medical relationships. Within shaded gaps, no training observations exist between the recorded endpoints, and each model's response reflects its own structure and assumptions. Random Forest produces discrete steps, while GAM assumes gradual changes between recorded laboratory values.</figcaption>
       </figure>
       <details class="sens-data" id="sens-data">
-        <summary>‹S6 summary›</summary>
+        <summary>View sensitivity values</summary>
         <div class="sens-table-wrap" id="sens-table"></div>
-        <p class="note">‹S10 note›</p>
+        <p class="note">The largest step change is the greatest absolute difference between estimates at two neighbouring selectable input values, expressed in percentage points.</p>
       </details>
     </section>
 

@@ -97,6 +97,96 @@ function serve() {
   return new Promise((resolve) => server.listen(0, () => resolve(server)));
 }
 
+test('the sensitivity section shows the approved wording with the data in both languages', { skip: !playwright && 'playwright not installed', timeout: 120000 }, async () => {
+  const server = await serve();
+  const browser = await playwright.chromium.launch();
+  const nums = (lang, x, d) => x.toLocaleString(lang === 'el' ? 'el-GR' : 'en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const W = {
+    en: {
+      h: 'Exploring model sensitivity', link: 'Explore model sensitivity', group: 'Input to vary',
+      legend: ['Transition gap', 'Recorded training value', 'Isolated recorded value', 'Current input value'],
+      y: 'Model estimate (%)', x: ['Blood glucose (mg/dL)', 'HbA1c (%)'], summary: 'View sensitivity values',
+      head: 'Input value', rows: ['Current value', 'Gap start', 'Gap end'], step: 'Largest step change',
+      held: /^Fixed inputs: /, iso: 'Recorded value with an unusual observed positive proportion compared with neighbouring values.',
+      label: /^Model sensitivity to blood glucose, ranging from 80 mg\/dL to 300 mg\/dL, with 2 transition gaps in the training data\. At the current input value of 140 mg\/dL, the estimates are Logistic Regression: [\d.]+%; Random Forest: [\d.]+%; Generalised Additive Model: [\d.]+%\.$/,
+      short: /^[\d.]+ → [\d.]+: [+−-][\d.]+ pp$/, long: /^From [\d.]+ (mg\/dL|%) to [\d.]+ (mg\/dL|%), a change of [+−-][\d.]+ percentage points\.$/,
+      caption: /The curves describe the behaviour of the trained models, not established medical relationships\./,
+    },
+    el: {
+      h: 'Διερεύνηση ευαισθησίας των μοντέλων', link: 'Δείτε την ευαισθησία των μοντέλων', group: 'Μεταβλητή προς διερεύνηση',
+      legend: ['Κενό δεδομένων με απότομη μετάβαση', 'Καταγεγραμμένη τιμή εκπαίδευσης', 'Μεμονωμένη καταγεγραμμένη τιμή', 'Τρέχουσα τιμή εισόδου'],
+      y: 'Εκτίμηση μοντέλου (%)', x: ['Γλυκόζη αίματος (mg/dL)', 'HbA1c (%)'], summary: 'Προβολή τιμών ευαισθησίας',
+      head: 'Τιμή εισόδου', rows: ['Τρέχουσα τιμή', 'Αρχή κενού', 'Τέλος κενού'], step: 'Μέγιστη μεταβολή',
+      held: /^Σταθερές τιμές εισόδου: /, iso: 'Καταγεγραμμένη τιμή με ασυνήθιστο ποσοστό θετικών περιπτώσεων σε σχέση με τις γειτονικές τιμές.',
+      label: /^Ευαισθησία των μοντέλων ως προς τη μεταβλητή Γλυκόζη αίματος, με εύρος τιμών από 80 mg\/dL έως 300 mg\/dL και 2 κενά απότομης μετάβασης στα δεδομένα εκπαίδευσης\. Για την τρέχουσα τιμή εισόδου 140 mg\/dL, οι εκτιμήσεις είναι Λογιστική Παλινδρόμηση: [\d,]+% · Random Forest: [\d,]+% · [^:]+: [\d,]+%\.$/,
+      short: /^[\d,]+ → [\d,]+: [+−-][\d,]+ π\.μ\.$/, long: /^Από [\d,]+ (mg\/dL|%) σε [\d,]+ (mg\/dL|%), μεταβολή [+−-][\d,]+ ποσοστιαίων μονάδων\.$/,
+      caption: /Οι καμπύλες περιγράφουν τη συμπεριφορά των εκπαιδευμένων μοντέλων και όχι τεκμηριωμένες ιατρικές σχέσεις\./,
+    },
+  };
+  try {
+    for (const lang of ['en', 'el']) {
+      const w = W[lang];
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(`http://localhost:${server.address().port}${PREFIX}${lang === 'el' ? 'el/' : ''}`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('#sens-chart svg');
+      const read = () => page.evaluate(() => {
+        const sec = document.getElementById('sensitivity');
+        return {
+          h: document.getElementById('sensitivity-h').textContent,
+          link: document.querySelector('.sens-link a').textContent,
+          group: document.querySelector('#sens-controls [role="radiogroup"]')?.getAttribute('aria-label') ?? document.querySelector('#sens-controls legend')?.textContent,
+          legend: [...document.querySelectorAll('#sens-legend .legend-item[data-mark]')].map((e) => e.textContent.trim()),
+          axes: [...document.querySelectorAll('#sens-chart .axis-title')].map((t) => t.textContent),
+          label: document.querySelector('#sens-chart svg').getAttribute('aria-label'),
+          iso: document.querySelector('#sens-chart g.mark-isolated title')?.textContent ?? null,
+          summary: document.querySelector('#sens-data > summary').textContent,
+          head: document.querySelector('#sens-table thead th')?.textContent,
+          rows: [...document.querySelectorAll('#sens-table tbody th[scope="row"]')].map((t) => t.textContent),
+          short: [...document.querySelectorAll('#sens-table .steps td span[aria-hidden="true"]')].map((t) => t.textContent),
+          long: [...document.querySelectorAll('#sens-table .steps td span.sr-only')].map((t) => t.textContent),
+          held: document.getElementById('sens-held').textContent,
+          text: sec.textContent,
+          all: document.body.textContent + [...document.querySelectorAll('[aria-label],[title]')].map((e) => (e.getAttribute('aria-label') ?? '') + (e.getAttribute('title') ?? '')).join(' '),
+        };
+      });
+      let s = await read();
+      assert.equal(s.h, w.h);
+      assert.equal(s.link, w.link);
+      assert.equal(s.group, w.group, `${lang} S2 group label`);
+      assert.deepEqual(s.legend, w.legend, `${lang} S3`);
+      assert.ok(s.axes.includes(w.y) && s.axes.includes(w.x[0]), `${lang} S4 axes`);
+      assert.match(s.label, w.label, `${lang} S9: ${s.label}`);
+      assert.equal(s.iso, w.iso, `${lang} S8`);
+      assert.equal(s.summary, w.summary);
+      assert.equal(s.head, w.head);
+      assert.equal(s.rows.filter((r) => r.startsWith(w.rows[0])).length, 1);
+      assert.equal(s.rows.filter((r) => r.startsWith(w.rows[1])).length, 2, `${lang}: glucose gap starts 100 and 200`);
+      assert.equal(s.rows.filter((r) => r.startsWith(w.rows[2])).length, 2);
+      assert.ok(s.rows.includes(w.step) || s.text.includes(w.step), `${lang} S10 label`);
+      assert.equal(s.short.length, 3); s.short.forEach((t) => assert.match(t, w.short, `${lang} S10 short ${t}`));
+      assert.equal(s.long.length, 3); s.long.forEach((t) => assert.match(t, w.long, `${lang} S10 long ${t}`));
+      assert.match(s.held, w.held);
+      assert.match(s.text, w.caption, `${lang} S5`);
+      assert.ok(!s.all.includes('‹'), `${lang}: no placeholder anywhere on the page`);
+      assert.doesNotMatch(s.text, /158[^0-9]*(missing|sparse|λείπ|αραι)/i, `${lang}: 158 is not described as missing or sparse`);
+      // HbA1c: both transition gaps (5.0–5.7 and 6.6–6.8) are in the table.
+      await page.check('input[name="sens-feature"][value="HbA1c_level"]');
+      s = await read();
+      assert.ok(s.axes.includes(w.x[1]));
+      const ends = s.rows.filter((r) => r.startsWith(w.rows[1]) || r.startsWith(w.rows[2])).map((r) => r.replace(/^\D+/, ''));
+      assert.deepEqual(ends, [5, 5.7, 6.6, 6.8].map((v) => `${nums(lang, v, 1)}%`), `${lang} HbA1c gap rows`);
+      assert.equal(s.iso, null, 'no isolated HbA1c value');
+      assert.deepEqual(errors, [], lang);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
 test('generated sentences use the data and the page language', { skip: !playwright && 'playwright not installed', timeout: 120000 }, async () => {
   const server = await serve();
   const browser = await playwright.chromium.launch();
