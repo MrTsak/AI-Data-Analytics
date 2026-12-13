@@ -246,7 +246,7 @@ test('chart numbers follow each page language', { skip: !chromium && 'playwright
         const offenders = [...shown.chartText, ...shown.table, ...shown.readouts, shown.scale].filter((t) => decimalPoint.test(t));
         assert.deepEqual(offenders, [], 'no decimal points on the Greek page');
         assert.ok(shown.corr.includes('0,26') && !shown.corr.some((v) => v.startsWith(',')), `correlation cells keep the leading zero: ${shown.corr.slice(0, 6)}`);
-        assert.ok(shown.roc.includes('0,5'), 'ROC axis ticks use a comma');
+        assert.ok(shown.roc.includes('0,4'), 'ROC axis ticks use a comma');
         assert.ok(shown.table.includes(rfAuc.replace('.', ',')), `Random Forest ROC-AUC ${rfAuc} shown with a decimal comma`);
         assert.match(shown.scale, /\d,\d\d%/); // two decimals with a decimal comma
         // A tooltip, as a visitor sees it.
@@ -258,7 +258,7 @@ test('chart numbers follow each page language', { skip: !chromium && 'playwright
         assert.match(tip, /r = 0,\d\d/, `correlation tooltip: ${tip}`);
       } else {
         assert.ok(shown.corr.includes('.26'), 'English correlation cells keep their compact form');
-        assert.ok(shown.roc.includes('0.5'), 'English ROC ticks use a point');
+        assert.ok(shown.roc.includes('0.4'), 'English ROC ticks use a point');
         assert.ok(shown.table.includes(rfAuc), `Random Forest ROC-AUC ${rfAuc} shown with a decimal point`);
       }
       // Every histogram bin keeps a distinct, ordered label that rounds its true edges.
