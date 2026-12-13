@@ -44,6 +44,22 @@ const EN_GROUP = {
 // hero and count as a late largest paint, so only changed text is written.
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
+// Terms that must not break at their hyphen (defect 2): each occurrence in running text is wrapped in
+// a no-wrap span. Only the line breaking changes; the text is the same.
+const UNBROKEN = ['ROC-AUC'];
+function keepTermsTogether(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const found = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n.parentElement.closest('.nowrap, svg, script, style')) continue;
+    if (UNBROKEN.some((term) => n.textContent.includes(term))) found.push(n);
+  }
+  for (const n of found) {
+    const parts = n.textContent.split(new RegExp(`(${UNBROKEN.join('|')})`));
+    n.replaceWith(...parts.map((part) => (UNBROKEN.includes(part) ? Object.assign(document.createElement('span'), { className: 'nowrap', textContent: part }) : part)));
+  }
+}
+
 async function loadData() {
   const load = async (name) => {
     const res = await fetch(new URL(`../data/${name}.json`, import.meta.url));
@@ -277,6 +293,7 @@ async function init() {
   setupPicker();
   setupTheme();
   renderText(state.data);
+  keepTermsTogether($('main'));
   renderCharts();
   $('#analysis').addEventListener('toggle', () => renderAnalysisCharts(state.data));
   setupSensitivity(state.data);

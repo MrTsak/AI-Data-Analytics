@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFECTS } from './page-checks.mjs';
 
 const require = createRequire(import.meta.url);
 let playwright;
@@ -132,8 +133,9 @@ const SWEEP = () => {
   const header = [...document.querySelectorAll('.topbar > *')]
     .filter((e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().right > vw + 0.5)
     .map((e) => e.className || e.tagName);
-  const labels = window.chartTexts('#confusion-charts svg');
-  return { pageWidth: document.documentElement.scrollWidth, viewport: vw, header, labels, predictor: window.predictorProblems() };
+  // Tick labels and annotations inside the comparison and sensitivity plots never touch each other.
+  const labels = window.chartTexts('#roc-chart svg, #calibration-chart svg, #pr-chart svg, #sens-chart svg');
+  return { pageWidth: document.documentElement.scrollWidth, viewport: vw, header, labels, defects: window.defectProblems(), predictor: window.predictorProblems() };
 };
 
 function eachPage(fn) {
@@ -150,11 +152,12 @@ function eachPage(fn) {
             const page = await ctx.newPage();
             await page.clock.install();
             await page.goto(base + path, { waitUntil: 'networkidle' });
-            await page.waitForSelector('#confusion-charts svg', { timeout: 15000 });
+            await page.waitForSelector('#sens-chart svg', { timeout: 15000 });
             await page.evaluate(() => document.fonts.ready);
             // The page's CSP forbids eval, so the shared checker is handed to the page by Playwright.
             await page.evaluate(`window.chartTexts = ${CHART_TEXTS}`);
             await page.evaluate(`window.predictorProblems = ${PREDICTOR}`);
+            await page.evaluate(`window.defectProblems = ${DEFECTS}`);
             await fn(page, name, `${name} /${path} ${theme}`, path);
             await ctx.close();
           }
@@ -176,6 +179,10 @@ test('nothing overflows at any width from 320px to 1440px, and the predictor sta
     await page.check('#in-heart_disease');
     await page.click('.coverage summary');
     assert.equal(await page.locator('.coverage details[open] .coverage-list > li').count(), 3, `${where}: notice open with three items`);
+    // The detailed analysis and the sensitivity table open, so their tables and charts are swept too.
+    await page.click('#analysis > summary');
+    await page.click('#sens-data > summary');
+    assert.equal(await page.locator('#confusion-charts table.cm').count(), 3, `${where}: confusion matrices drawn`);
     for (let width = 320; width <= 1440; width++) {
       await page.setViewportSize({ width, height: 900 });
       if (name === 'chromium' || width % 8 === 0) await page.clock.runFor(250);
@@ -183,28 +190,32 @@ test('nothing overflows at any width from 320px to 1440px, and the predictor sta
       if (m.pageWidth !== m.viewport) failures.push(`${width}px: page is ${m.pageWidth}px wide`);
       if (m.header.length) failures.push(`${width}px: header past the edge: ${m.header.join(', ')}`);
       if (m.labels.length) failures.push(`${width}px: ${m.labels.join('; ')}`);
+      if (m.defects.length) failures.push(`${width}px: ${m.defects.join('; ')}`);
       if (m.predictor.length) failures.push(`${width}px: ${m.predictor.join('; ')}`);
     }
     assert.deepEqual(failures.slice(0, 10), [], `${where} (${failures.length} problems)`);
   }));
 
-// The page draws confusion matrices from 260px wide up to about 570px; every width from 250px to 700px
-// is drawn here, 1px apart, with the page's own chart code and the real counts.
-test('confusion matrix labels never overlap at any chart width',
+// Confusion matrices in every column width from 200px to 700px, 1px apart, with the page's own table
+// code and the real counts: a class name or axis title wraps only when it does not fit on one line.
+test('confusion matrix labels wrap only when they must, at any width',
   { skip: !playwright && 'playwright not installed', timeout: 600000 }, eachPage(async (page, name, where, path) => {
-    await page.setViewportSize({ width: 1440, height: 900 }); // room for the widest chart, drawn at its own size
+    await page.setViewportSize({ width: 1440, height: 900 });
     const failures = await page.evaluate(async (root) => {
-      const charts = await import(new URL(`${root}js/charts.js`, document.baseURI));
+      const charts = await import(new URL(`${root}js/compare-charts.js`, document.baseURI));
+      const { t } = await import(new URL(`${root}js/i18n.js`, document.baseURI));
       const models = await (await fetch(new URL(`${root}data/models.json`, document.baseURI))).json();
       const host = document.createElement('div');
-      host.id = 'confusion-probe';
-      host.style.width = '720px';
-      document.body.append(host);
+      host.className = 'confusions';
+      document.querySelector('main').append(host);
       const out = [];
-      for (let width = 250; width <= 700; width++) {
+      const keys = { 'Logistic Regression': 'lr', 'Random Forest': 'rf', 'Monotone piecewise-linear GAM': 'gam' };
+      for (let width = 200; width <= 700; width++) {
+        host.style.width = `${width}px`;
+        host.style.gridTemplateColumns = '1fr';
         for (const [n, m] of Object.entries(models.metrics)) {
-          host.replaceChildren(charts.confusion(m.confusion, n, width));
-          const problems = window.chartTexts('#confusion-probe svg');
+          host.replaceChildren(charts.confusionTable(m.confusion, keys[n], n, { prediction: t('Model prediction'), actual: t('Actual class') }));
+          const problems = window.defectProblems().filter((p) => p.startsWith('confusion'));
           if (problems.length) out.push(`${width}px ${n}: ${problems.join('; ')}`);
         }
       }

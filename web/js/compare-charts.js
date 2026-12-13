@@ -67,7 +67,7 @@ export function rocChart(curves, names, width) {
   return Plot.plot({
     ...base(c, width), ...frameMargins, height: Math.round(Math.min(360, width * 0.78)),
     x: { domain: [0, 1], label: null, ticks: [0, 0.25, 0.5, 0.75, 1] },
-    y: { domain: [0, 1], label: null, grid: true, ticks: [0, 0.25, 0.5, 0.75, 1] },
+    y: { domain: [0, 1], label: null, grid: true, insetBottom: 8, ticks: [0, 0.25, 0.5, 0.75, 1] },
     marks,
   });
 }
@@ -87,9 +87,9 @@ export function calibrationChart(metrics, names, width) {
   });
   const fmt = (d) => `${num(d * 100)}%`;
   return Plot.plot({
-    ...base(c, width), ...frameMargins, marginLeft: 46, height: Math.round(Math.min(360, width * 0.78)),
+    ...base(c, width), ...frameMargins, marginLeft: 46, marginRight: 24, height: Math.round(Math.min(360, width * 0.78)),
     x: { domain: [0, 1], label: null, ticks: 5, tickFormat: fmt },
-    y: { domain: [0, 1], label: null, grid: true, ticks: 5, tickFormat: fmt },
+    y: { domain: [0, 1], label: null, grid: true, insetBottom: 8, ticks: 5, tickFormat: fmt },
     marks,
   });
 }
@@ -116,7 +116,7 @@ export function prChart(curves, names, width, baselineLabel) {
   return Plot.plot({
     ...base(c, width), ...frameMargins, height: Math.round(Math.min(340, width * 0.75)),
     x: { domain: [0, 1], label: null, ticks: [0, 0.25, 0.5, 0.75, 1] },
-    y: { domain: [0, 1], label: null, grid: true, ticks: [0, 0.25, 0.5, 0.75, 1] },
+    y: { domain: [0, 1], label: null, grid: true, insetBottom: 8, ticks: [0, 0.25, 0.5, 0.75, 1] },
     marks,
   });
 }
@@ -146,7 +146,7 @@ export function importanceChart(importance, names, order, labelOf, width) {
       tip: true, title: (d) => `${ABBR[k]} · ${num(d.mean, 4)} (${num(d.lo, 4)}–${num(d.hi, 4)})` }));
   }
   return Plot.plot({
-    ...base(c, width), ...frameMargins, marginLeft: 14, marginRight: 18, height: 16 + order.length * 62 + 28,
+    ...base(c, width), ...frameMargins, marginLeft: 24, marginRight: 24, height: 16 + order.length * 62 + 28,
     x: { domain: [lo, hi * 1.04], label: null, grid: true, ticks: Math.max(3, Math.floor(width / 90)), nice: true },
     y: { domain: [0, order.length], label: null, axis: null, reverse: true },
     marks,
@@ -168,12 +168,19 @@ const luminance = (rgb) => {
 export const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const css = (rgb) => `rgb(${rgb.join(', ')})`;
 
-/** Cell shading: the share of the cell's actual class, on one scale (0–100%) for every matrix. The
- *  text takes whichever of the two theme inks contrasts more with the shade. */
-export function shade(share, c) {
-  const fill = mix(hex(c.accent), hex(c.surface), 0.08 + 0.8 * share);
-  const inks = [hex(c.ink), hex(c.surface)];
-  const ink = contrast(fill, inks[0]) >= contrast(fill, inks[1]) ? inks[0] : inks[1];
+/** Cell shading: the share of the cell's actual class, on one scale (0–100%) for every matrix. The scale
+ *  runs from a faint tint of the accent to the strongest tint on which the theme's text still has a
+ *  contrast ratio of at least 4.5:1, so every cell keeps the same ink and stays readable. */
+const MIN_CONTRAST = 4.5;
+export function shadeScale(c) {
+  const [accent, surface, ink] = [hex(c.accent), hex(c.surface), hex(c.ink)];
+  let top = 0.06;
+  while (top < 0.9 && contrast(mix(accent, surface, top + 0.01), ink) >= MIN_CONTRAST + 0.1) top += 0.01;
+  return { lo: 0.06, hi: top };
+}
+export function shade(share, c, scale = shadeScale(c)) {
+  const fill = mix(hex(c.accent), hex(c.surface), scale.lo + (scale.hi - scale.lo) * share);
+  const ink = hex(c.ink);
   return { fill: css(fill), ink: css(ink), ratio: contrast(fill, ink) };
 }
 
@@ -184,13 +191,14 @@ export function confusionTable(cm, key, name, labels) {
   const head1 = el('tr', {}, el('td', { class: 'cm-corner' }), el('th', { scope: 'colgroup', colspan: '2', class: 'cm-axis' }, labels.prediction));
   const head2 = el('tr', {}, el('th', { scope: 'col', class: 'cm-axis cm-actual' }, labels.actual),
     ...classes.map((x) => el('th', { scope: 'col', class: 'cm-class' }, x)));
+  const scale = shadeScale(c);
   const body = el('tbody');
   cm.forEach((row, i) => {
     const total = row[0] + row[1];
     const tr = el('tr', {}, el('th', { scope: 'row', class: 'cm-class' }, classes[i]));
     row.forEach((count) => {
       const share = count / total;
-      const s = shade(share, c);
+      const s = shade(share, c, scale);
       const td = el('td', { 'data-count': String(count), 'data-share': String(share) },
         el('span', { class: 'cm-count' }, num(count)), el('span', { class: 'cm-share' }, pct(share, 1)));
       td.style.background = s.fill;

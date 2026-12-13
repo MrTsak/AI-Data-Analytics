@@ -216,7 +216,15 @@ export function setupPredictor(data) {
   const notice = coverageNotice();
   // Link to the sensitivity section (P8); focus moves to its heading.
   const sensLink = el('a', { href: '#sensitivity', class: 'link' }, CONTENT.P8());
-  sensLink.addEventListener('click', () => setTimeout(() => document.getElementById('sensitivity-h')?.focus({ preventScroll: true }), 0));
+  // Handled here rather than by the browser's fragment navigation, which in Firefox completes after any
+  // focus change and leaves focus on the body.
+  sensLink.addEventListener('click', (e) => {
+    const heading = document.getElementById('sensitivity-h');
+    if (!heading || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (location.hash !== '#sensitivity') history.pushState(null, '', '#sensitivity');
+    heading.focus();
+  });
   // The page's explanatory note stays after the results.
   result.prepend(readoutWrap, scale, notice.node, drivers, el('p', { class: 'sens-link' }, sensLink));
 

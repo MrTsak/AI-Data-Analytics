@@ -207,8 +207,9 @@ test('pages work in every browser with zero CSP violations and only the hashed P
               els.every((e) => getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)')), `${where}: legend swatches coloured`);
             assert.ok(await page.$$eval('.legend svg.key', (els) => els.length > 0), `${where}: legend line and dot keys drawn`);
             assert.equal(await page.locator('#metrics-table tr').count(), 6, `${where}: metrics table rows`);
-            assert.equal(await page.locator('#metrics-table thead th[scope="col"]').count(), 3, `${where}: metrics header`);
-            assert.ok(await page.locator('#metrics-table td.best').count() >= 5, `${where}: best values marked`);
+            assert.equal(await page.locator('#metrics-table thead th[scope="col"]').count(), 4, `${where}: metrics header (metric + three models)`);
+            // No model is marked as the winner (Phase D: no universal superiority).
+            assert.equal(await page.locator('#metrics-table .best, #full-metrics .best').count(), 0, `${where}: no best-value highlighting`);
             assert.ok(await page.$$eval('.scale span[style*="width"]', (els) => els.length === 3 &&
               els.every((e) => e.getBoundingClientRect().width > 0)), `${where}: prediction scale bands`);
             await ctx.close();
