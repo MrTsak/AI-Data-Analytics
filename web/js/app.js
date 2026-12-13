@@ -2,8 +2,9 @@ import * as charts from './charts.js';
 import { LABELS } from './charts.js';
 import { setupPredictor } from './predictor.js';
 import { setupSensitivity } from './sensitivity.js';
-import { renderAnalysisCharts, renderCompareCharts, renderCompareText } from './compare.js';
-import { CONTENT } from './content.js';
+import { findingInputs, inputLabel, renderAnalysisCharts, renderCompareCharts, renderCompareText } from './compare.js';
+import { CONTENT, powerOfTen } from './content.js';
+import { PARITY_CHECKS } from './checks.js';
 import { t, pick, pct, num, featureLabel, isGreek } from './i18n.js';
 
 const FILES = ['summary', 'explore', 'clusters', 'models', 'model_lr', 'model_rf', 'model_gam', 'form', 'curves', 'importance'];
@@ -34,7 +35,6 @@ const DEFAULT_NOTE = pick(
 const state = { data: null };
 const $ = (sel) => document.querySelector(sel);
 // English model names inside sentences, and the English group labels for the cluster tags in clusters.json.
-const EN_MODEL = { 'Random Forest': 'the Random Forest', 'Logistic Regression': 'logistic regression' };
 const EN_GROUP = {
   'Lowest risk': 'lowest proportion of records with diabetes',
   'Middle risk': 'middle proportion of records with diabetes',
@@ -139,19 +139,10 @@ function clusterRest(rest) {
 // ---------- static text ----------
 function renderText(d) {
   const s = d.summary;
-  const best = d.models.metrics[s.best];
   document.querySelectorAll('[data-bind="n_rows"]').forEach((el) => setText(el, num(s.n_rows)));
   document.querySelectorAll('[data-bind="positive_pct"]').forEach((el) => setText(el, pct(s.positive_rate, 1)));
-  setText($('[data-bind="hero-lede"]'), pick(
-    `This educational project starts from an initial set of ${num(s.n_original)} records. After removing ${num(s.n_duplicates)} duplicate records ` +
-      `and ${num(s.n_other_gender)} records with “Other” in the gender field, ${num(s.n_rows)} records were used. Two machine-learning models were ` +
-      `trained and compared. On the test set, ${EN_MODEL[s.best]} reached an ROC-AUC of ${num(best.auc, 3)} and identified ${pct(best.recall, 0)} of the ` +
-      `records with diabetes.`,
-    `Σε αυτό το εκπαιδευτικό έργο ανέλυσα ένα αρχικό σύνολο ${num(s.n_original)} εγγραφών. Μετά την αφαίρεση ${num(s.n_duplicates)} διπλότυπων ` +
-      `εγγραφών και ${num(s.n_other_gender)} εγγραφών με τιμή «Άλλο» στο πεδίο φύλου, χρησιμοποιήθηκαν ${num(s.n_rows)} εγγραφές. Εκπαιδεύτηκαν και ` +
-      `συγκρίθηκαν δύο μοντέλα μηχανικής μάθησης. Στο σύνολο δοκιμής, το ${s.best === 'Random Forest' ? 'Random Forest (τυχαίο δάσος)' : 'μοντέλο λογιστικής παλινδρόμησης'} πέτυχε ROC-AUC ${num(best.auc, 3)} ` +
-      `και εντόπισε το ${pct(best.recall, 0)} των εγγραφών με διαβήτη.`,
-  ));
+  // H1 (approved wording); the legacy `best` field is not used.
+  setText($('[data-bind="hero-lede"]'), CONTENT.H1(num(s.n_duplicates), num(s.n_rows)));
 
   $('#hypotheses').replaceChildren(...HYPOTHESES.map(([text, url]) => {
     const li = document.createElement('li');
@@ -177,6 +168,11 @@ function renderText(d) {
     return li;
   }));
 
+  // K16: the counts and tolerances the parity tests use.
+  const tol = PARITY_CHECKS.tolerance;
+  setText($('#method-checks'), CONTENT.methodChecks(num(PARITY_CHECKS.published_cases), num(PARITY_CHECKS.extended_cases),
+    powerOfTen(tol.lr), powerOfTen(tol.rf), powerOfTen(tol.gam)));
+
   renderCompareText(d);
   renderFindings(d);
 }
@@ -186,9 +182,9 @@ function renderFindings(d) {
   const rates = d.clusters.diabetes_rate;
   const hi = rates.indexOf(Math.max(...rates));
   const items = [
-    // Three-model findings (content inventory K13): approved wording pending.
-    CONTENT.findingImportance(),
-    CONTENT.findingModels(),
+    // Three-model findings (K13). The two inputs named are the top two of every model (findingInputs).
+    CONTENT.findingImportance(...findingInputs(d.importance).map(inputLabel)),
+    CONTENT.findingModels(...d.models.models.map((n) => num(d.models.metrics[n].auc, 3))),
     pick(
       `Group ${hi + 1} has the highest proportion of records with diabetes: ${pct(rates[hi])}, against ${pct(s.positive_rate)} across the whole dataset.`,
       `Η ομάδα ${hi + 1} συγκεντρώνει μεγαλύτερο ποσοστό εγγραφών με διαβήτη: ${pct(rates[hi])}, έναντι ${pct(s.positive_rate)} στο σύνολο των δεδομένων.`,

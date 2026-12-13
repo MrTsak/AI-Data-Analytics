@@ -6,7 +6,7 @@ import { LABELS, describe } from './charts.js';
 import { calibrationChart, confusionTable, framed, importanceChart, prChart, rocChart } from './compare-charts.js';
 import { CONTENT } from './content.js';
 import { ABBR, KEYS, glyph, lineSample } from './identity.js';
-import { featureLabel, modelName, num, pct, pick, t } from './i18n.js';
+import { featureLabel, modelName, num, pct, t } from './i18n.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -95,9 +95,34 @@ function renderFull(data) {
   $('#full-metrics').replaceChildren(el('table', { class: 'metrics full' }, head, ...groups));
 }
 
+// Terms in the definitions (K19): the table labels, except the full forms for AP, log loss and ECE (K3).
+const TERM = () => ({ average_precision: CONTENT.averagePrecisionFull(), log_loss: CONTENT.logLossFull(), ece: CONTENT.eceFull() });
+
 function renderDefinitions() {
-  const rows = FULL().flatMap(([key, label]) => [el('dt', {}, metricName(label)), el('dd', {}, CONTENT.definitions[key]())]);
+  const term = TERM();
+  const rows = FULL().flatMap(([key, label]) => {
+    const dd = el('dd', {}, CONTENT.definitions[key]());
+    if (key === 'log_loss') dd.append(' ', el('span', { class: 'note' }, CONTENT.logLossNote()));
+    return [el('dt', {}, metricName(term[key] ?? label)), dd];
+  });
   $('#definitions').replaceChildren(...rows);
+}
+
+/** K6 caption: the actual number of calibration bins of each model. */
+function renderCalibrationCaption(data) {
+  const bins = names(data).map((n) => data.models.metrics[n].calibration.length);
+  $('#calibration-caption').textContent = CONTENT.calCaption(...bins);
+}
+
+/** The two inputs named in finding K13a: the two largest mean decreases, which must be the top two of
+ *  every model (throws otherwise, so an export that breaks the statement fails loudly in the tests). */
+export function findingInputs(importance) {
+  const top = importanceOrder(importance).slice(0, 2);
+  for (const [name, m] of Object.entries(importance.models)) {
+    const own = Object.keys(m.inputs).sort((a, b) => m.inputs[b].mean - m.inputs[a].mean).slice(0, 2);
+    if (own.length !== 2 || !own.every((g) => top.includes(g))) throw new Error(`K13a does not hold for ${name}: ${own}`);
+  }
+  return top;
 }
 
 /** Text parts of the comparison (no charts). */
@@ -106,6 +131,7 @@ export function renderCompareText(data) {
   renderPrimary(data);
   renderFull(data);
   renderDefinitions();
+  renderCalibrationCaption(data);
 }
 
 // Input order of the importance chart: by the mean decrease over the three models, largest first.
@@ -122,25 +148,26 @@ const INPUT_LABELS = {
 export const inputLabel = (g) => featureLabel(g, INPUT_LABELS);
 
 const widthOf = (node) => Math.max(260, Math.floor(node.getBoundingClientRect().width));
-const sep = () => pick('; ', '· ');
 
 /** Charts of the main comparison. */
 export function renderCompareCharts(data) {
   const ns = names(data);
   const roc = $('#roc-chart');
+  const join = (parts) => parts.join(CONTENT.summarySeparator());
   roc.replaceChildren(framed(describe(rocChart(data.curves, ns, widthOf(roc)),
-    `${CONTENT.descRoc()} ${ns.map((n) => `${modelName(n)}: ROC-AUC ${num(data.models.metrics[n].auc, 3)}`).join(sep())}`),
+    CONTENT.descRoc(join(ns.map((n) => CONTENT.descRocModel(modelName(n), num(data.models.metrics[n].auc, 3)))))),
   { x: t('False positive rate'), y: t('True positive rate (recall)') }));
 
   const cal = $('#calibration-chart');
   cal.replaceChildren(framed(describe(calibrationChart(data.models.metrics, ns, widthOf(cal)),
-    `${CONTENT.descCal()} ${ns.map((n) => `${modelName(n)}: ${data.models.metrics[n].calibration.length}`).join(sep())}`),
+    CONTENT.descCal(join(ns.map((n) => CONTENT.descCalModel(modelName(n), num(data.models.metrics[n].calibration.length)))))),
   { x: CONTENT.calX(), y: CONTENT.calY() }));
 
   const imp = $('#importance-chart');
   const order = importanceOrder(data.importance);
+  const topOf = (n) => { const m = data.importance.models[n].inputs; return Object.keys(m).sort((a, b) => m[b].mean - m[a].mean)[0]; };
   imp.replaceChildren(framed(describe(importanceChart(data.importance, ns, order, inputLabel, widthOf(imp)),
-    `${CONTENT.descImp()} ${ns.map((n) => `${modelName(n)}: ${order.slice(0, 2).map((g) => `${inputLabel(g)} ${num(data.importance.models[n].inputs[g].mean, 3)}`).join(', ')}`).join(sep())}`),
+    CONTENT.descImp(join(ns.map((n) => CONTENT.descImpModel(modelName(n), inputLabel(topOf(n)), num(data.importance.models[n].inputs[topOf(n)].mean, 3)))))),
   { x: CONTENT.impX() }));
 }
 
@@ -150,8 +177,8 @@ export function renderAnalysisCharts(data) {
   const ns = names(data);
   const pr = $('#pr-chart');
   const prevalence = data.curves.positives / (data.curves.positives + data.curves.negatives);
-  pr.replaceChildren(framed(describe(prChart(data.curves, ns, widthOf(pr), `${CONTENT.prBaseline()} ${pct(prevalence, 1)}`),
-    `${CONTENT.descPr()} ${ns.map((n) => `${modelName(n)}: ${num(data.curves.models[n].average_precision, 3)}`).join(sep())}`),
+  pr.replaceChildren(framed(describe(prChart(data.curves, ns, widthOf(pr), CONTENT.prBaseline(pct(prevalence, 1))),
+    `${CONTENT.descPr()} ${ns.map((n) => `${modelName(n)}: ${num(data.curves.models[n].average_precision, 3)}`).join(CONTENT.summarySeparator())}`),
   { x: t('Recall'), y: t('Precision') }));
   $('#confusion-charts').replaceChildren(...ns.map((n, i) => confusionTable(data.models.metrics[n].confusion, KEYS[i], modelName(n),
     { prediction: t('Model prediction'), actual: t('Actual class') })));

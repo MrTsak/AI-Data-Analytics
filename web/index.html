@@ -51,7 +51,7 @@
   <main id="main">
     <section class="hero" id="top">
       <h1>What does the data show about diabetes?</h1>
-      <p class="lede" data-bind="hero-lede">This educational project starts from an initial set of 100,000 records. After removing 3,854 duplicate records and 18 records with “Other” in the gender field, 96,128 records were used. Two machine-learning models were trained and compared. On the test set, the Random Forest reached an ROC-AUC of 0.963 and identified 68% of the records with diabetes.</p>
+      <p class="lede" data-bind="hero-lede">After removing 3,854 duplicate records and completing data preparation, 96,128 records were used to develop and evaluate three predictive models: Logistic Regression, Random Forest and a Generalised Additive Model. Their performance, limitations and responses to different inputs are explored through interactive visualisations.</p>
       <p class="hero-actions">
         <a class="button" href="#predict">Explore model predictions</a>
         <a class="link" href="https://github.com/MrTsak/AI-Data-Analytics">Read the code on GitHub</a>
@@ -95,35 +95,37 @@
       <div class="compare-grid">
         <div class="compare-text">
           <h2 id="models-h">Comparing the models</h2>
-          <p>‹K1›</p>
+          <p>The three models are evaluated on the same test dataset, in which <span data-bind="positive_pct">8.8%</span> of records belong to the diabetes class. Accuracy alone is therefore insufficient for assessing performance. The comparison considers discrimination, classification performance at a threshold of 0.5, the accuracy of probability estimates and their calibration.</p>
           <ul class="model-key" id="model-key"></ul>
           <table class="metrics" id="metrics-table"></table>
-          <p class="note" id="metrics-note">‹K4›</p>
+          <p class="note" id="metrics-note">↑ Higher is better · ↓ Lower is better</p>
         </div>
         <div class="compare-charts">
           <figure class="chart" id="roc-figure">
-            <h3 class="chart-heading">‹K5 title›</h3>
+            <h3 class="chart-heading">ROC curves</h3>
             <div class="chart-body" id="roc-chart"></div>
+            <p class="ref-key">No discrimination</p>
           </figure>
           <figure class="chart" id="calibration-figure">
-            <h3 class="chart-heading">‹K6 title›</h3>
+            <h3 class="chart-heading">Model calibration</h3>
             <div class="chart-body" id="calibration-chart"></div>
-            <figcaption class="note">‹K6 caption›</figcaption>
+            <p class="ref-key">Perfect calibration</p>
+            <figcaption class="note" id="calibration-caption">The chart compares mean model estimates with observed positive proportions across groups of test records. Ten quantile bins were requested per model, but repeated estimates can merge bin boundaries, resulting in 10 bins for LR, 6 for RF and 10 for GAM, with potentially unequal sizes. Calibration on this dataset does not establish clinical validity.</figcaption>
           </figure>
           <figure class="chart" id="importance-figure">
-            <h3 class="chart-heading">‹K10 title›</h3>
+            <h3 class="chart-heading">Permutation importance</h3>
             <div class="chart-body" id="importance-chart"></div>
-            <figcaption class="note">‹K10 caption›</figcaption>
+            <figcaption class="note">Each point shows the mean decrease in ROC-AUC after shuffling an input across 30 repetitions; the bars show the 2.5th–97.5th percentile range of permutation results, not confidence intervals. Shuffling can create unrealistic input combinations, and correlations between inputs can influence their measured importance. These results describe global model behaviour, not causal relationships or individual predictions, and were not used to select inputs or modify the models.</figcaption>
           </figure>
         </div>
       </div>
       <details class="analysis" id="analysis">
-        <summary>‹K9›</summary>
+        <summary>Detailed performance analysis</summary>
         <div class="analysis-body">
           <figure class="chart" id="pr-figure">
-            <h3 class="chart-heading">‹K7 title›</h3>
+            <h3 class="chart-heading">Precision–recall curves</h3>
             <div class="chart-body" id="pr-chart"></div>
-            <figcaption class="note">‹K7 caption›</figcaption>
+            <figcaption class="note">The curves show the trade-off between precision and recall at different classification thresholds. The horizontal reference represents the proportion of positive records in the test dataset, while average precision summarises the step-wise curves.</figcaption>
           </figure>
           <div class="analysis-metrics">
             <h3 class="chart-heading" id="full-metrics-h">‹K22 caption›</h3>
@@ -131,25 +133,37 @@
             <p class="note">‹K21›</p>
           </div>
           <div class="analysis-wide">
-            <h3 class="chart-heading">‹K8 heading›</h3>
-            <p class="note">‹K8 legend›</p>
+            <h3 class="chart-heading">Confusion matrices</h3>
+            <p class="note">Shading: proportion within the actual class</p>
+            <p class="note">Classification threshold: 0.5</p>
             <div class="confusions" id="confusion-charts"></div>
           </div>
           <div class="analysis-wide analysis-notes">
             <div>
-              <h3 class="chart-heading">‹K19 heading›</h3>
+              <h3 class="chart-heading">Understanding the metrics</h3>
               <dl class="definitions" id="definitions"></dl>
             </div>
             <div>
               <h3 class="chart-heading">‹K11 heading›</h3>
-              <p>‹K11 LR›</p>
-              <p>‹K11 RF›</p>
-              <p>‹K11 GAM›</p>
-              <p>‹K12 LR›</p>
-              <p>‹K12 RF›</p>
-              <p>‹K12 GAM›</p>
-              <p>‹K17›</p>
-              <p>‹K18›</p>
+              <div class="model-note" data-key="lr">
+                <h4>Logistic Regression</h4>
+                <p>Logistic Regression estimates the log-odds of the positive class as a linear combination of the encoded inputs. The original published model has been preserved unchanged as a reference baseline.</p>
+                <p>Its linear structure limits its ability to represent the sharp transitions present in this dataset. It may consequently overestimate or underestimate the positive-class probability near these transitions.</p>
+              </div>
+              <div class="model-note" data-key="rf">
+                <h4>Random Forest</h4>
+                <p>The optimised Random Forest combines 150 decision trees, each with a maximum depth of 10 and at least 40 training records per leaf. All 12 encoded features are considered at each split, and the final estimate is obtained by averaging the trees’ probability estimates.</p>
+                <p>Estimates can change abruptly when an input crosses a learned decision threshold. The model is not constrained to produce monotonic responses.</p>
+              </div>
+              <div class="model-note" data-key="gam">
+                <h4>Generalised Additive Model</h4>
+                <p>The Generalised Additive Model represents the log-odds as a sum of individual input effects, without interaction terms. The effects of glucose and HbA1c are constrained to be non-decreasing and piecewise-linear between recorded training values, with L2 regularisation (λ = 10⁻⁵).</p>
+                <p>Gradual changes between recorded laboratory values reflect modelling assumptions rather than direct observations. Smoother estimates are not necessarily more accurate, and the additive structure cannot represent interactions between inputs.</p>
+              </div>
+              <h3 class="chart-heading">Model selection</h3>
+              <p>Model configurations were selected using 15 fixed cross-validation folds of the training partition and predefined selection criteria. The selected configurations were frozen before their final held-out evaluation.</p>
+              <h3 class="chart-heading">Evaluation limitations</h3>
+              <p>The held-out test partition had already been examined during earlier investigations and does not constitute independent external validation. Missing and unusual patterns in the dataset limit the interpretation of model estimates, particularly between recorded laboratory values. None of the models has been clinically validated.</p>
             </div>
           </div>
         </div>
@@ -200,9 +214,9 @@
       <div class="block-chart">
         <ul class="findings-list">
           <li>The data: an initial set of 100,000 records. After removing 3,854 duplicate records and 18 records with “Other” in the gender field, 96,128 records remained. They were split into a training set (80%) and a test set (20%), keeping the same share of records with diabetes in each.</li>
-          <li>‹K14›</li>
-          <li>‹K15›</li>
-          <li>‹K16›</li>
+          <li>Three predictive models are evaluated: the original Logistic Regression, an optimised Random Forest and a monotone piecewise-linear Generalised Additive Model. The Random Forest uses 150 trees with a maximum depth of 10 and a minimum of 40 training records per leaf. The GAM uses additive effects with monotonic constraints on glucose and HbA1c.</li>
+          <li>Evaluation includes ROC-AUC, average precision, recall, precision, F1 score, accuracy, Brier score, log loss and expected calibration error, using a classification threshold of 0.5 where applicable. Exact ROC and precision–recall curves are generated, while calibration is evaluated using quantile bins with merged boundaries where necessary. Sampling variability is assessed through 1,000 bootstrap resamples, and global feature importance through repeated permutations.</li>
+          <li id="method-checks">The Python and browser implementations were compared using 198 published test cases and 3,277 additional synthetic inputs. The extended numerical parity checks use tolerances of 10⁻¹² for Logistic Regression, 10⁻⁸ for Random Forest and 10⁻¹² for GAM.</li>
           <li>Limitations: the dataset has no information on lifestyle, diet, family history or genetic factors, and the origin of the original records is not documented. The results have not been validated clinically or on an independent population. Neither model is suitable for medical screening.</li>
         </ul>
       </div>

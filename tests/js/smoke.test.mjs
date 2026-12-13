@@ -126,13 +126,13 @@ test('Greek page renders the same charts in Greek', { skip: !chromium && 'playwr
     assert.match(await page.textContent('[data-bind="hero-lede"]'), /96\.128 εγγραφές/, 'record count uses Greek separators');
     assert.match(await page.textContent('#cluster-list li strong'), /^Ομάδα 1 — /);
     assert.match(await page.textContent('#cluster-list li span'), /εγγραφές · Μέση ηλικία: 49 έτη · Μέσο BMI: 28,9/);
-    assert.match(await page.textContent('#metrics-table'), /Δείκτης αξιολόγησης/);
+    assert.match(await page.textContent('#metrics-table'), /Μετρική/);
     assert.doesNotMatch(await page.textContent('#findings'), /πέτυχε ελαφρώς υψηλότερο/);
     assert.equal(await page.textContent('.theme-toggle'), 'Σκούρο θέμα');
 
     // The predictor responds in Greek too.
     assert.match(await page.textContent('.readout[data-model="Random Forest"] .readout-band'), /εκτίμηση του μοντέλου/);
-    assert.match(await page.textContent('.drivers'), /^Λογιστική παλινδρόμηση:/);
+    assert.match(await page.textContent('.drivers'), /^Λογιστική Παλινδρόμηση:/);
     const rf = page.locator('.readout[data-model="Random Forest"] .readout-value');
     const before = await rf.textContent();
     await page.fill('#in-HbA1c_level', '9');
