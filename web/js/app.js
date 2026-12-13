@@ -1,10 +1,13 @@
 import * as charts from './charts.js';
 import { LABELS } from './charts.js';
 import { setupPredictor } from './predictor.js';
-import { t, pick, pct, num, modelName, featureLabel, isGreek } from './i18n.js';
+import { setupSensitivity } from './sensitivity.js';
+import { findingInputs, inputInSentence, renderAnalysisCharts, renderCompareCharts, renderCompareText } from './compare.js';
+import { CONTENT, powerOfTen } from './content.js';
+import { PARITY_CHECKS } from './checks.js';
+import { t, pick, pct, num, featureLabel, isGreek } from './i18n.js';
 
-const MODEL_NAMES = ['Random Forest', 'Logistic Regression'];
-const FILES = ['summary', 'explore', 'clusters', 'models', 'model_lr', 'model_rf', 'model_gam', 'form'];
+const FILES = ['summary', 'explore', 'clusters', 'models', 'model_lr', 'model_rf', 'model_gam', 'form', 'curves', 'importance'];
 // Background from published sources, shown apart from this dataset's own results.
 const HYPOTHESES = [
   ['An HbA1c of 5.7–6.4% indicates prediabetes, which raises the chance of developing type 2 diabetes; 6.5% or above indicates diabetes', 'https://www.niddk.nih.gov/health-information/diabetes/overview/tests-diagnosis'],
@@ -31,22 +34,31 @@ const DEFAULT_NOTE = pick(
 
 const state = { data: null };
 const $ = (sel) => document.querySelector(sel);
-const cap = (s) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 // English model names inside sentences, and the English group labels for the cluster tags in clusters.json.
-const EN_MODEL = { 'Random Forest': 'the Random Forest', 'Logistic Regression': 'logistic regression' };
 const EN_GROUP = {
   'Lowest risk': 'lowest proportion of records with diabetes',
   'Middle risk': 'middle proportion of records with diabetes',
   'Highest risk': 'highest proportion of records with diabetes',
 };
-// Greek forms of the model names (subject / after a preposition).
-const EL_MODEL = {
-  'Random Forest': { nom: 'Το Random Forest', acc: 'το Random Forest' },
-  'Logistic Regression': { nom: 'Η λογιστική παλινδρόμηση', acc: 'τη λογιστική παλινδρόμηση' },
-};
 // The page ships with these texts already filled in; rewriting identical text would repaint the
 // hero and count as a late largest paint, so only changed text is written.
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+
+// Terms that must not break at their hyphen (defect 2): each occurrence in running text is wrapped in
+// a no-wrap span. Only the line breaking changes; the text is the same.
+const UNBROKEN = ['ROC-AUC'];
+function keepTermsTogether(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const found = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n.parentElement.closest('.nowrap, svg, script, style')) continue;
+    if (UNBROKEN.some((term) => n.textContent.includes(term))) found.push(n);
+  }
+  for (const n of found) {
+    const parts = n.textContent.split(new RegExp(`(${UNBROKEN.join('|')})`));
+    n.replaceWith(...parts.map((part) => (UNBROKEN.includes(part) ? Object.assign(document.createElement('span'), { className: 'nowrap', textContent: part }) : part)));
+  }
+}
 
 async function loadData() {
   const load = async (name) => {
@@ -127,19 +139,10 @@ function clusterRest(rest) {
 // ---------- static text ----------
 function renderText(d) {
   const s = d.summary;
-  const best = d.models.metrics[s.best];
   document.querySelectorAll('[data-bind="n_rows"]').forEach((el) => setText(el, num(s.n_rows)));
   document.querySelectorAll('[data-bind="positive_pct"]').forEach((el) => setText(el, pct(s.positive_rate, 1)));
-  setText($('[data-bind="hero-lede"]'), pick(
-    `This educational project starts from an initial set of ${num(s.n_original)} records. After removing ${num(s.n_duplicates)} duplicate records ` +
-      `and ${num(s.n_other_gender)} records with “Other” in the gender field, ${num(s.n_rows)} records were used. Two machine-learning models were ` +
-      `trained and compared. On the test set, ${EN_MODEL[s.best]} reached an ROC-AUC of ${num(best.auc, 3)} and identified ${pct(best.recall, 0)} of the ` +
-      `records with diabetes.`,
-    `Σε αυτό το εκπαιδευτικό έργο ανέλυσα ένα αρχικό σύνολο ${num(s.n_original)} εγγραφών. Μετά την αφαίρεση ${num(s.n_duplicates)} διπλότυπων ` +
-      `εγγραφών και ${num(s.n_other_gender)} εγγραφών με τιμή «Άλλο» στο πεδίο φύλου, χρησιμοποιήθηκαν ${num(s.n_rows)} εγγραφές. Εκπαιδεύτηκαν και ` +
-      `συγκρίθηκαν δύο μοντέλα μηχανικής μάθησης. Στο σύνολο δοκιμής, το ${s.best === 'Random Forest' ? 'Random Forest (τυχαίο δάσος)' : 'μοντέλο λογιστικής παλινδρόμησης'} πέτυχε ROC-AUC ${num(best.auc, 3)} ` +
-      `και εντόπισε το ${pct(best.recall, 0)} των εγγραφών με διαβήτη.`,
-  ));
+  // H1 (approved wording); the legacy `best` field is not used.
+  setText($('[data-bind="hero-lede"]'), CONTENT.H1(num(s.n_duplicates), num(s.n_rows)));
 
   $('#hypotheses').replaceChildren(...HYPOTHESES.map(([text, url]) => {
     const li = document.createElement('li');
@@ -165,81 +168,30 @@ function renderText(d) {
     return li;
   }));
 
-  renderMetricsTable(d.models);
-  renderFindings(d);
-}
+  // K16: the counts and tolerances the parity tests use.
+  const tol = PARITY_CHECKS.tolerance;
+  setText($('#method-checks'), CONTENT.methodChecks(num(PARITY_CHECKS.published_cases), num(PARITY_CHECKS.extended_cases),
+    powerOfTen(tol.lr), powerOfTen(tol.rf), powerOfTen(tol.gam)));
 
-function renderMetricsTable(models) {
-  const rows = [['auc', 'ROC-AUC'], ['recall', 'Recall'], ['precision', 'Precision'], ['f1', 'F1 score'], ['accuracy', 'Accuracy']];
-  // Built as DOM nodes with textContent rather than an HTML string (see legend()).
-  const cell = (tag, text, scope) => {
-    const c = document.createElement(tag);
-    if (scope) c.scope = scope;
-    c.textContent = text;
-    return c;
-  };
-  const headRow = document.createElement('tr');
-  headRow.append(cell('th', t('Metric'), 'col'), ...MODEL_NAMES.map((n) => cell('th', modelName(n), 'col')));
-  const head = document.createElement('thead');
-  head.append(headRow);
-  const body = document.createElement('tbody');
-  for (const [key, label] of rows) {
-    const vals = MODEL_NAMES.map((n) => models.metrics[n][key]);
-    const max = Math.max(...vals);
-    const tr = document.createElement('tr');
-    tr.append(cell('th', t(label), 'row'), ...vals.map((v) => {
-      const td = cell('td', num(v, 3));
-      td.className = v === max ? 'best' : '';
-      return td;
-    }));
-    body.append(tr);
-  }
-  $('#metrics-table').replaceChildren(head, body);
+  renderCompareText(d);
+  renderFindings(d);
 }
 
 function renderFindings(d) {
   const s = d.summary;
-  const m = d.models.metrics;
-  const plain = isGreek
-    ? { HbA1c_level: 'HbA1c', blood_glucose_level: 'γλυκόζη αίματος', age: 'ηλικία', bmi: 'BMI' }
-    : { HbA1c_level: 'HbA1c', blood_glucose_level: 'blood glucose', age: 'age', bmi: 'BMI' };
-  const topName = (f) => plain[f] ?? (isGreek ? featureLabel(f, LABELS) : LABELS[f].toLowerCase());
-  const top = Object.entries(d.models.importances).sort((a, b) => b[1] - a[1]).slice(0, 2)
-    .map(([f]) => topName(f));
   const rates = d.clusters.diabetes_rate;
   const hi = rates.indexOf(Math.max(...rates));
-  const other = MODEL_NAMES.find((n) => n !== s.best);
-  const weakRecall = Math.max(m[s.best].recall, m[other].recall) < 0.9;
   const items = [
-    pick(
-      `The two most important variables are ${top[0]} and ${top[1]}. Together they account for most of the Random Forest’s feature importance.`,
-      `Οι δύο σημαντικότερες μεταβλητές είναι: ${top[0]} και ${top[1]}. Μαζί εξηγούν το μεγαλύτερο μέρος της σημαντικότητας των μεταβλητών στο Random Forest.`,
-    ),
-    pick(
-      `${cap(EN_MODEL[s.best])} reached a slightly higher ROC-AUC than ${EN_MODEL[other]}: ${num(m[s.best].auc, 3)} vs ${num(m[other].auc, 3)}. ` +
-        `On the test set it identified ${pct(m[s.best].recall, 0)} of the records with diabetes, against about ${pct(m[other].recall, 0)} for ${EN_MODEL[other]}. ` +
-        (weakRecall
-          ? 'Both models missed a substantial number of positive cases, so neither is suitable for medical screening.'
-          : 'Both models identify most positive cases.') +
-        (m[s.best].precision === 1
-          ? ` On this test set, every record that ${EN_MODEL[s.best]} classified as positive belonged to the diabetes class. That does not guarantee the same performance on new data.`
-          : ` Of the records that ${EN_MODEL[s.best]} classified as positive, ${pct(m[s.best].precision, 0)} belonged to the diabetes class.`),
-      `${EL_MODEL[s.best].nom} πέτυχε ελαφρώς υψηλότερο ROC-AUC από ${EL_MODEL[other].acc}: ${num(m[s.best].auc, 3)} έναντι ${num(m[other].auc, 3)}. ` +
-        `Στο σύνολο δοκιμής εντόπισε το ${pct(m[s.best].recall, 0)} των εγγραφών με διαβήτη, έναντι περίπου ${pct(m[other].recall, 0)} για ${EL_MODEL[other].acc}. ` +
-        (weakRecall
-          ? 'Και τα δύο μοντέλα άφησαν αρκετές θετικές περιπτώσεις χωρίς εντοπισμό, οπότε κανένα δεν είναι κατάλληλο για ιατρικό προσυμπτωματικό έλεγχο.'
-          : 'Και τα δύο μοντέλα εντοπίζουν τις περισσότερες θετικές περιπτώσεις.') +
-        (m[s.best].precision === 1
-          ? ` Στο συγκεκριμένο σύνολο δοκιμής, όλες οι εγγραφές που ταξινομήθηκαν ως θετικές από ${EL_MODEL[s.best].acc} ανήκαν στην κατηγορία με διαβήτη. Αυτό δεν εγγυάται αντίστοιχη επίδοση σε νέα δεδομένα.`
-          : ` Από τις εγγραφές που ταξινομήθηκαν ως θετικές από ${EL_MODEL[s.best].acc}, το ${pct(m[s.best].precision, 0)} ανήκε στην κατηγορία με διαβήτη.`),
-    ),
+    // Three-model findings (K13). The two inputs named are the top two of every model (findingInputs).
+    CONTENT.findingImportance(...findingInputs(d.importance).map(inputInSentence)),
+    CONTENT.findingModels(...d.models.models.map((n) => num(d.models.metrics[n].auc, 3))),
     pick(
       `Group ${hi + 1} has the highest proportion of records with diabetes: ${pct(rates[hi])}, against ${pct(s.positive_rate)} across the whole dataset.`,
       `Η ομάδα ${hi + 1} συγκεντρώνει μεγαλύτερο ποσοστό εγγραφών με διαβήτη: ${pct(rates[hi])}, έναντι ${pct(s.positive_rate)} στο σύνολο των δεδομένων.`,
     ),
     pick(
       `Before training, ${num(s.n_duplicates)} duplicate records were removed so that repeated rows could not inflate the test scores. A further ${s.n_other_gender} records with “Other” in the gender field were removed, as there were too few to model. This limits what the models cover and should be kept in mind when interpreting the results.`,
-      `Πριν από την εκπαίδευση αφαιρέθηκαν οι διπλότυπες εγγραφές (${num(s.n_duplicates)}). Αφαιρέθηκαν επίσης ${s.n_other_gender} εγγραφές με τιμή «Άλλο» στο πεδίο φύλου· αυτή η επιλογή περιορίζει την κάλυψη του μοντέλου και πρέπει να λαμβάνεται υπόψη στην ερμηνεία των αποτελεσμάτων.`,
+      `Πριν από την εκπαίδευση αφαιρέθηκαν οι διπλότυπες εγγραφές (${num(s.n_duplicates)}). Αφαιρέθηκαν επίσης ${s.n_other_gender} εγγραφές με τιμή «Άλλο» στο πεδίο φύλου· αυτή η επιλογή περιορίζει την κάλυψη των μοντέλων και πρέπει να λαμβάνεται υπόψη στην ερμηνεία των αποτελεσμάτων.`,
     ),
     pick(
       'The dataset has no information on lifestyle, diet, family history or genetic factors, and the results have not been clinically validated.',
@@ -281,18 +233,9 @@ function renderCharts() {
     legend(charts.CLUSTER_SYMBOLS.map((shape, i) => [{ text: `${pick('Group', 'Ομάδα')} ${i + 1}` }, c.clusters[i], shape])),
     charts.describe(charts.clusterScatter(d.clusters.grid, widthOf($('#cluster-chart'))),
       pick('Record groups by HbA1c and BMI', 'Ομάδες εγγραφών κατά HbA1c και BMI')));
-  const stack = $('#roc-chart');
-  mount(stack,
-    legend(MODEL_NAMES.map((n, i) => [{ text: modelName(n) }, [c.ink, c.mid][i], i ? 'dash' : 'line'])),
-    charts.describe(charts.rocChart(d.models.metrics, MODEL_NAMES, widthOf(stack)),
-      pick('ROC curves of the two models', 'Καμπύλες ROC των δύο μοντέλων')));
-  const conf = $('#confusion-charts');
-  const cw = conf.getBoundingClientRect().width;
-  const each = cw < 480 ? cw : (cw - 24) / 2;
-  conf.replaceChildren(...MODEL_NAMES.map((n) => charts.describe(charts.confusion(d.models.metrics[n].confusion, n, Math.max(260, each)),
-    pick(`Confusion matrix: ${modelName(n)}`, `Πίνακας σύγχυσης: ${modelName(n)}`))));
-  mount($('#importance-chart'), charts.describe(charts.importanceBars(d.models.importances, widthOf($('#importance-chart'))),
-    pick('Feature importance in the Random Forest', 'Σημαντικότητα μεταβλητών στο Random Forest')));
+  renderCompareCharts(d);
+  renderAnalysisCharts(d);
+  document.dispatchEvent(new CustomEvent('dashboard:redraw'));
   // cluster list colours follow the theme
   document.querySelectorAll('#cluster-list li').forEach((li, i) => li.style.setProperty('--c', c.clusters[i]));
 }
@@ -346,7 +289,10 @@ async function init() {
   setupPicker();
   setupTheme();
   renderText(state.data);
+  keepTermsTogether($('main'));
   renderCharts();
+  $('#analysis').addEventListener('toggle', () => renderAnalysisCharts(state.data));
+  setupSensitivity(state.data);
   setupPredictor(state.data);
   let lastWidth = innerWidth;
   addEventListener('resize', debounce(() => {

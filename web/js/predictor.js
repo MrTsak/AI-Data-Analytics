@@ -3,6 +3,7 @@ import { DEFAULT_PROFILE, predictLR, predictRF, predictGAM, vectorize, riskBand,
 import { LABELS } from './charts.js';
 import { limitations, GLUCOSE, HBA1C } from './coverage.js';
 import { t, pick, num, modelName, locale } from './i18n.js';
+import { CONTENT } from './content.js';
 
 const SLIDERS = ['age', 'bmi', 'HbA1c_level', 'blood_glucose_level'];
 const UNITS = { age: 'years', bmi: 'kg/m²', HbA1c_level: '%', blood_glucose_level: 'mg/dL' };
@@ -51,8 +52,9 @@ const COVERAGE = {
     'Η ένδειξη αυτή αφορά την κάλυψη των δεδομένων εκπαίδευσης και όχι τη βεβαιότητα των εκτιμήσεων ή την ιατρική αξιοπιστία τους. Δεν μεταβάλλει τις τιμές εισόδου ούτε τις εκτιμήσεις των μοντέλων.'),
   show: () => pick('Show details', 'Εμφάνιση λεπτομερειών'),
   hide: () => pick('Hide details', 'Απόκρυψη λεπτομερειών'),
-  // Shown if coverage.json fails to load. Placeholder until approved wording (content inventory V9).
-  unavailable: () => '‹V9 coverage unavailable›',
+  // Shown if coverage.json fails to load (V9).
+  unavailable: () => pick('Training data coverage is currently unavailable. Model estimates remain available, but coverage limitations cannot be assessed.',
+    'Η ένδειξη κάλυψης των δεδομένων εκπαίδευσης δεν είναι προσωρινά διαθέσιμη. Οι εκτιμήσεις των μοντέλων παραμένουν διαθέσιμες, αλλά δεν είναι δυνατή η αξιολόγηση των περιορισμών κάλυψης.'),
 };
 const STEP_DECIMALS = { age: 0, bmi: 1, HbA1c_level: 1, blood_glucose_level: 0 };
 
@@ -212,8 +214,19 @@ export function setupPredictor(data) {
   const scale = el('div', { class: 'scale', role: 'img', 'aria-label': t('Model estimate scale') }, laneIds, plot);
   const drivers = el('p', { class: 'drivers' });
   const notice = coverageNotice();
+  // Link to the sensitivity section (P8); focus moves to its heading.
+  const sensLink = el('a', { href: '#sensitivity', class: 'link' }, CONTENT.P8());
+  // Handled here rather than by the browser's fragment navigation, which in Firefox completes after any
+  // focus change and leaves focus on the body.
+  sensLink.addEventListener('click', (e) => {
+    const heading = document.getElementById('sensitivity-h');
+    if (!heading || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (location.hash !== '#sensitivity') history.pushState(null, '', '#sensitivity');
+    heading.focus();
+  });
   // The page's explanatory note stays after the results.
-  result.prepend(readoutWrap, scale, notice.node, drivers);
+  result.prepend(readoutWrap, scale, notice.node, drivers, el('p', { class: 'sens-link' }, sensLink));
 
   // Category labels that would touch (narrow screens, longer Greek words) move to a second row.
   // Only the labels move; segments and markers keep their exact positions.
@@ -241,7 +254,8 @@ export function setupPredictor(data) {
     details.addEventListener('toggle', () => { toggleText.textContent = details.open ? COVERAGE.hide() : COVERAGE.show(); });
     const node = el('div', { class: 'coverage', role: 'group', 'aria-labelledby': 'coverage-heading', hidden: '' },
       infoIcon(), el('div', { class: 'coverage-body' }, heading, summaryText, details));
-    const unit = (f) => (UNITS[f] ? ` ${unitsOf(f)}` : '');
+    // A space before a unit, except the percent sign (6.7%, 6,7%).
+    const unit = (f) => (!UNITS[f] ? '' : UNITS[f] === '%' ? '%' : ` ${unitsOf(f)}`);
     const fmt = (f, v) => v.toLocaleString(locale, { minimumFractionDigits: STEP_DECIMALS[f], maximumFractionDigits: Math.max(2, STEP_DECIMALS[f]) });
     const label = (name, value, u = '') => el('span', { class: 'coverage-label' }, `${name}: ${value}${u}`);
     // A combination band, in the form's own steps: "< 126", "126–219", "≥ 220".
@@ -334,6 +348,8 @@ export function setupPredictor(data) {
       .join('; ');
     scale.setAttribute('aria-label', `${t('Model estimate scale')}: ${spoken}`);
     announce(coverageSummary ? `${spoken}. ${coverageSummary}` : spoken);
+    // The sensitivity section follows the same inputs (sensitivity.js).
+    document.dispatchEvent(new CustomEvent('predictor:change', { detail: p }));
   }
 
   // Screen readers hear one short summary once the inputs settle, not every slider step.

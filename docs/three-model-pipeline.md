@@ -15,6 +15,7 @@ user-facing sections and all Greek text are written and approved separately.
 | `analysis/coverage.py` | Coverage metadata for the future coverage indicator, and a reference evaluator (`assess`). |
 | `analysis/exported.py` | Python evaluators for the three JSON exports, mirroring the browser. |
 | `scripts/export_web.py` | Runs the pipeline and writes `web/data/` and `reproducibility/manifest.json`. |
+| `scripts/export_evaluation.py` | Writes `web/data/curves.json` and `web/data/importance.json` from the frozen model exports (no refitting), and `reproducibility/evaluation_manifest.json`. |
 | `scripts/verify_frozen.py` | Refits from the raw dataset and checks everything against the frozen record (needs the dataset). |
 | `scripts/build_fixtures.py` | Regenerates `tests/fixtures/model_scenarios.json` and `parity_extended.json` (needs the dataset). |
 | `scripts/validate_coverage.py` | Validates the coverage transition rule on resamples of the training partition (needs the dataset). |
@@ -73,6 +74,31 @@ independent external validation set.
 `models.json` keeps `best` (and `summary.json` keeps `best` and `best_auc`) for the current two-model
 dashboard. They are computed over Random Forest and Logistic Regression only, and will be removed when the
 three-model interface replaces that dashboard.
+
+### Exact curves and permutation importance
+
+`scripts/export_evaluation.py` computes two further aggregate files from the published model exports
+(`web/data/model_*.json`, read through `analysis/exported.py`). It never refits a model and leaves the
+model exports and `models.json` unchanged.
+
+- `web/data/curves.json` (curves-v1): the exact ROC and precision-recall curves on the test partition, as
+  cumulative false- and true-positive counts at each retained vertex; no estimates, thresholds or row
+  identifiers. Straight lines between the ROC vertices reproduce ROC-AUC (the vertical segment at a
+  false-positive rate of 0 is kept). Precision-recall is a step curve whose area is the average precision
+  (scikit-learn's step-wise definition, not the trapezoidal area). Both come from the same estimates, and
+  agree with `models.json` to six decimals. The dashboard draws ROC, precision-recall and average precision
+  from this file; the 101-point grids in `models.json` are no longer drawn.
+- `web/data/importance.json` (permutation-importance-v1): the decrease in ROC-AUC when one of the eight
+  original inputs is shuffled across the test partition (the five smoking columns together), 30 repeats,
+  seed 2026, with the same row permutations for every model. It reports the mean and the 2.5th-97.5th
+  percentile over the repeats: permutation variability, not a confidence interval. Negative values are kept.
+  Shuffling can create unrealistic combinations, correlated inputs share their effect, and the result
+  describes each model globally; it is not causal, explains no individual estimate, and was not used to
+  select inputs or change any model.
+- `reproducibility/evaluation_manifest.json` records the dataset, configuration and model hashes, the
+  partition, the importance settings, the library versions, the consistency checks against `models.json`
+  and each output's SHA-256 and size. Two consecutive runs produce byte-identical files
+  (`tests/test_evaluation_exports.py`).
 
 ### Sensitivity results
 
@@ -190,7 +216,7 @@ are. Two or more limitations show the "multiple" summary (V2). The notice is a n
 disclosure below the scale, updated in place so its open state and the keyboard focus survive edits. It is
 hidden when there is no limitation, shows no counts, never changes inputs or estimates, and stores nothing.
 `coverage.json` loads separately from the model files: if it fails, the estimates still appear and the
-notice states that coverage is unavailable (wording V9 pending; placeholder shown).
+notice states that coverage is unavailable (approved wording V9).
 
 ## Reproducibility
 
@@ -212,6 +238,7 @@ To reproduce, with the dataset saved at `data/sample.csv` (gitignored):
 ```bash
 python -m scripts.verify_frozen        # refit and compare; writes reproducibility/verification.json
 python scripts/export_web.py           # rewrite web/data/ (stops if RF or GAM differ from the frozen exports)
+python -m scripts.export_evaluation    # rewrite curves.json and importance.json (about 2 minutes)
 python -m scripts.build_fixtures       # regenerate the model-specific test fixtures
 python -m scripts.validate_coverage    # rerun the coverage-rule validation
 ```

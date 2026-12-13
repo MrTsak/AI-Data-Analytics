@@ -43,7 +43,7 @@ const GREEK = {
   'Model prediction': 'Πρόβλεψη μοντέλου',
   'Actual class': 'Πραγματική κατηγορία',
   'Random Forest': 'Random Forest',
-  'Logistic Regression': 'Λογιστική παλινδρόμηση',
+  'Logistic Regression': 'Λογιστική Παλινδρόμηση', // K2 (approved Phase D wording)
   // Theme button
   Dark: 'Σκούρο θέμα',
   Light: 'Φωτεινό θέμα',
@@ -56,7 +56,8 @@ const GREEK = {
   'Lowest risk': 'Χαμηλότερο ποσοστό διαβήτη',
   'Middle risk': 'Ενδιάμεσο ποσοστό διαβήτη',
   'Highest risk': 'Υψηλότερο ποσοστό διαβήτη',
-  'Metric': 'Δείκτης αξιολόγησης',
+  // K2 (approved Phase D wording)
+  'Metric': 'Μετρική',
   'ROC-AUC': 'ROC-AUC',
   Recall: 'Ανάκληση (recall)',
   Precision: 'Ορθότητα θετικών προβλέψεων (precision)',

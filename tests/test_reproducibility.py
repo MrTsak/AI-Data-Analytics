@@ -12,6 +12,7 @@ import subprocess
 import pytest
 
 from analysis.config import ROOT, load_config, sha256_file
+from scripts.export_evaluation import FILES as EVALUATION_FILES
 from scripts.export_web import FILES
 from tests.conftest import WEB_DATA
 
@@ -87,7 +88,7 @@ def _keys(o):
 
 
 def test_no_published_file_contains_record_level_data():
-    for name in FILES:
+    for name in FILES + EVALUATION_FILES:
         keys = set(_keys(json.loads((WEB_DATA / name).read_text())))
         assert not keys & FORBIDDEN_KEYS, (name, keys & FORBIDDEN_KEYS)
     clusters = json.loads((WEB_DATA / "clusters.json").read_text())

@@ -27,6 +27,8 @@ export function palette() {
   return {
     ink: v('--ink'), soft: v('--ink-soft'), rule: v('--rule'), surface: v('--surface'),
     neg: v('--neg'), pos: v('--pos'), mid: v('--mid'), clusters: [v('--c0'), v('--c1'), v('--c2')],
+    accent: v('--accent'), surface2: v('--surface-2'),
+    models: { lr: v('--m-lr'), rf: v('--m-rf'), gam: v('--m-gam') },
   };
 }
 
@@ -44,7 +46,7 @@ export function describe(node, label) {
   return node;
 }
 
-const base = (c, width) => ({
+export const base = (c, width) => ({
   width,
   // Plot paints its tooltips with --plot-background; set it so tooltips follow the light/dark theme.
   style: `background: transparent; color: ${c.ink}; font-family: inherit; font-size: 13px; --plot-background: ${c.surface};`,
@@ -150,9 +152,15 @@ export function correlationHeatmap(corr, width) {
   // (digits are about 0.6em wide); never larger than before, never below 8px.
   const longest = Math.max(...rows.map((d) => short(d.r).length));
   const fontSize = Math.max(8, Math.min(cell < 44 ? 10 : 11, Math.floor((cell - 6) / (longest * 0.62))));
+  // Rotated column names: neighbouring names are one cell apart, so the gap between them, measured across
+  // the text, is cell x sin(angle). The angle is the smallest one (35° or more, in 5° steps) that leaves a
+  // full line of text (13px font, about 16px with descenders) plus 3px between them.
+  const angle = Math.min(90, Math.max(35, Math.ceil((Math.asin(Math.min(1, 19 / cell)) * 180) / Math.PI / 5) * 5));
+  const sin = Math.sin((angle * Math.PI) / 180);
+  const longestName = Math.max(...names.map((n) => n.length)) * 7.2;
   return Plot.plot({
-    ...base(c, size), height: size * 0.9, marginLeft, marginBottom: 110,
-    x: { domain: names, label: null, tickRotate: -35 },
+    ...base(c, size), height: size * 0.9, marginLeft, marginBottom: Math.max(110, Math.ceil(longestName * sin + 24)),
+    x: { domain: names, label: null, tickRotate: -angle },
     y: { domain: names, label: null },
     color: { type: 'diverging', scheme: 'RdBu', domain: [-1, 1], reverse: true },
     marks: [
@@ -181,83 +189,6 @@ export function clusterScatter(grid, width) {
     symbol: { domain: [0, 1, 2], range: CLUSTER_SYMBOLS },
     marks: [
       Plot.dot(grid, { x: 'HbA1c_level', y: 'bmi', fill: 'cluster', symbol: 'cluster', r: 'n', fillOpacity: 0.55 }),
-    ],
-  });
-}
-
-export function rocChart(metrics, names, width) {
-  const c = palette();
-  const colors = [c.ink, c.mid];
-  const shown = names.map(modelName);
-  const rows = names.flatMap((name) =>
-    metrics[name].roc.fpr.map((fpr, i) => ({ name: modelName(name), fpr, tpr: metrics[name].roc.tpr[i] })));
-  return Plot.plot({
-    ...base(c, width), height: Math.min(380, width * 0.7),
-    x: xAxis(t('False positive rate'), { domain: [0, 1] }),
-    y: { label: t('True positive rate (recall)'), domain: [0, 1], grid: true },
-    color: { domain: shown, range: colors },
-    marks: [
-      Plot.line([[0, 0], [1, 1]], { stroke: c.rule, strokeDasharray: '2 4' }),
-      // Random Forest is a solid line, Logistic Regression a dashed one.
-      ...shown.map((name, i) => Plot.line(rows.filter((d) => d.name === name),
-        { x: 'fpr', y: 'tpr', stroke: colors[i], strokeWidth: 2.25, strokeDasharray: i ? '7 4' : null })),
-    ],
-  });
-}
-
-// Rough width of a tick label at the 13px chart font: 0.62em per character overestimates both
-// DM Sans and Manrope (Latin and Greek), so labels wrap a little early rather than a little late.
-// It needs no font metrics, so it gives the same answer before and after the web fonts load.
-const labelWidth = (s) => s.length * 13 * 0.62;
-const longest = (list) => Math.max(...list.map(labelWidth));
-const words = (s) => s.split(' ');
-
-export function confusion(cm, title, width) {
-  const c = palette();
-  const labels = ['No diabetes', 'Diabetes'].map(t);
-  const rows = [];
-  cm.forEach((row, i) => row.forEach((v, j) =>
-    rows.push({ actual: labels[i], predicted: labels[j], v, correct: i === j })));
-  // Each column gets half of what the margins leave. When a class name is wider than its column the
-  // names go on two lines (one word per line), and on the narrowest charts the row names do too, so
-  // the left margin can give the columns more room. The text itself never changes.
-  const gap = 12;
-  const column = (left) => (width - left - 20) / 2;
-  const wrapX = longest(labels) + gap > column(132);
-  const wrapY = wrapX && longest(labels.flatMap(words)) + gap > column(132);
-  const marginLeft = wrapY ? Math.ceil(longest(labels.flatMap(words)) + 34) : 132;
-  const extra = wrapX ? 13 : 0; // one more line of column names above the grid
-  const lines = (on) => (on ? (d) => words(d).join('\n') : undefined);
-  return Plot.plot({
-    ...base(c, width), height: 260 + extra, marginLeft, marginTop: 64 + extra, marginBottom: 8,
-    title: modelName(title),
-    x: { domain: labels, label: t('Model prediction'), axis: 'top', labelAnchor: 'center', labelOffset: 46 + extra,
-      tickFormat: lines(wrapX) },
-    y: { domain: labels, label: t('Actual class'), labelAnchor: 'center', labelOffset: marginLeft - 10,
-      tickFormat: lines(wrapY) },
-    marks: [
-      Plot.cell(rows, { x: 'predicted', y: 'actual', fill: (d) => (d.correct ? c.neg : c.pos),
-        fillOpacity: (d) => (d.correct ? 0.22 : 0.18), inset: 2 }),
-      Plot.text(rows, { x: 'predicted', y: 'actual', text: (d) => num(d.v), fontSize: 18,
-        fontWeight: 700, fill: c.ink }),
-    ],
-  });
-}
-
-export function importanceBars(importances, width) {
-  const c = palette();
-  const rows = Object.entries(importances)
-    .map(([f, v]) => ({ f: featureLabel(f, LABELS), v }))
-    .sort((a, b) => b.v - a.v)
-    .slice(0, 8);
-  return Plot.plot({
-    ...base(c, width), height: 60 + rows.length * 30, marginLeft: 170,
-    title: t('Which variables the Random Forest uses most'),
-    x: xAxis(t('Feature importance'), { grid: true }),
-    y: { label: null, domain: rows.map((r) => r.f) },
-    marks: [
-      Plot.barX(rows, { y: 'f', x: 'v', fill: c.ink, fillOpacity: 0.75 }),
-      Plot.ruleX([0], { stroke: c.soft }),
     ],
   });
 }
