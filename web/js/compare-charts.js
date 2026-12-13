@@ -66,8 +66,8 @@ export function rocChart(curves, names, width) {
   for (const [k, p] of at) marks.push(markerMark([p], k, c));
   return Plot.plot({
     ...base(c, width), ...frameMargins, height: Math.round(Math.min(360, width * 0.78)),
-    x: { domain: [0, 1], label: null, ticks: [0, 0.25, 0.5, 0.75, 1] },
-    y: { domain: [0, 1], label: null, grid: true, insetBottom: 8, ticks: [0, 0.25, 0.5, 0.75, 1] },
+    x: { domain: [0, 1], label: null, ticks: [0, 0.2, 0.4, 0.6, 0.8, 1] },
+    y: { domain: [0, 1], label: null, grid: true, insetBottom: 8, ticks: [0, 0.2, 0.4, 0.6, 0.8, 1] },
     marks,
   });
 }
@@ -115,8 +115,8 @@ export function prChart(curves, names, width, baselineLabel) {
   for (const [k, p] of at) marks.push(markerMark([p], k, c));
   return Plot.plot({
     ...base(c, width), ...frameMargins, height: Math.round(Math.min(340, width * 0.75)),
-    x: { domain: [0, 1], label: null, ticks: [0, 0.25, 0.5, 0.75, 1] },
-    y: { domain: [0, 1], label: null, grid: true, insetBottom: 8, ticks: [0, 0.25, 0.5, 0.75, 1] },
+    x: { domain: [0, 1], label: null, ticks: [0, 0.2, 0.4, 0.6, 0.8, 1] },
+    y: { domain: [0, 1], label: null, grid: true, insetBottom: 8, ticks: [0, 0.2, 0.4, 0.6, 0.8, 1] },
     marks,
   });
 }

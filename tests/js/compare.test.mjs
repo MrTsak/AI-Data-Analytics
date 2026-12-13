@@ -94,6 +94,9 @@ const READ = () => {
     open: document.getElementById('analysis').open,
     prSvg: !!document.querySelector('#pr-chart svg'),
     defs: document.querySelectorAll('#definitions dt').length,
+    // Plain numeric texts in the ROC and PR charts are the tick labels (y axis, then x axis).
+    ticks: ['roc-chart', 'pr-chart'].map((id) => [...document.querySelectorAll(`#${id} svg text`)]
+      .map((t) => t.textContent.trim()).filter((x) => /^[\d.,]+$/.test(x)).map(n)),
   };
 };
 
@@ -174,6 +177,8 @@ test('comparison values, confusion matrices and the detailed disclosure',
             for (const [id, counts] of Object.entries(s.marks)) counts.forEach((v, i) => assert.ok(v > 0, `${where}: ${id} has ${KEYS[i]} marks`));
             assert.equal(new Set(s.markerShapes).size, 3, `${where}: three distinct marker shapes`);
             assert.equal(s.defs, 9, `${where}: definitions`);
+            // Axis labels show their exact values (no 0.25 printed as "0.3").
+            for (const ticks of s.ticks) assert.deepEqual(ticks, [0, 0.2, 0.4, 0.6, 0.8, 1, 0, 0.2, 0.4, 0.6, 0.8, 1], `${where}: tick labels`);
           }
           // The disclosure closes from the keyboard too.
           await page.focus('#analysis > summary');
