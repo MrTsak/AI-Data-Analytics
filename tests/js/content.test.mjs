@@ -46,6 +46,22 @@ test('numbers in the static model and methods text match the frozen configuratio
   assert.ok(read('web/js/content.js').includes('[10⁻⁷, 1 − 10⁻⁷]'));
 });
 
+test('page-description metadata carries the approved M1 text; the preview image and its alt text are deferred', () => {
+  const M1 = {
+    en: 'An educational machine learning project: explore diabetes data, compare three predictive models and interactively examine how their estimates change.',
+    el: 'Εκπαιδευτικό έργο μηχανικής μάθησης: εξερευνήστε δεδομένα διαβήτη, συγκρίνετε τρία μοντέλα πρόβλεψης και δείτε πώς μεταβάλλονται οι εκτιμήσεις τους.',
+  };
+  for (const [lang, html] of Object.entries(pages)) {
+    const descriptions = [...html.matchAll(/<meta (?:name|property)="([^"]*description)" content="([^"]*)"/g)];
+    assert.deepEqual(descriptions.map((m) => m[1]).sort(), ['description', 'og:description'], `${lang}: description metadata`);
+    for (const [, name, content] of descriptions) assert.equal(content, M1[lang], `${lang} ${name}`);
+    // Everything outside the preview image's alt text (M2, deferred with the image) is free of two-model wording.
+    const rest = html.replace(/<meta property="og:image:alt" content="[^"]*">/, '');
+    assert.doesNotMatch(rest, /two models|both models|neither model|δύο μοντέλα|και τα δύο μοντέλα/i, `${lang}: two-model wording`);
+    assert.ok(!html.includes('‹'), `${lang}: no placeholder in the static page`);
+  }
+});
+
 test('the implementation checks state the counts and tolerances the parity tests use', () => {
   const fixture = json('tests/fixtures/parity_extended.json');
   assert.equal(PARITY_CHECKS.published_cases, json('web/data/parity.json').length);
