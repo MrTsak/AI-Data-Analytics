@@ -257,7 +257,11 @@ test('the sensitivity section follows the predictor, caches curves and is access
             assert.equal(await page.evaluate(() => document.getElementById('sens-data').open), true, `${where}: disclosure opens`);
             assert.ok(await page.locator('#sens-table table th[scope]').count() >= 4);
 
-            // The predictor link moves focus to the section heading.
+            // The predictor link moves focus to the section heading. The page scrolls smoothly; on a loaded
+            // machine WebKit can still be animating a scroll when the test presses the mouse, so the link
+            // moves away before the button is released and no click reaches it. Instant scrolling removes
+            // that race without changing what the link does.
+            await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; });
             await page.click('.sens-link a');
             await page.waitForFunction(() => document.activeElement?.id === 'sensitivity-h');
 
