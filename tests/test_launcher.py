@@ -12,6 +12,7 @@ import hashlib
 import http.client
 import importlib.util
 import json
+import locale
 import os
 import queue
 import re
@@ -519,11 +520,14 @@ def test_missing_application_files(tmp_path, capsys):
     (base / "web" / "data" / "model_gam.json").unlink()
     (base / "web" / "js" / "sensitivity.js").unlink()
     proc = subprocess.run([sys.executable, "-I", "-S", str(base / "desktop.py"), "--no-browser"], cwd=tmp_path,
-                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+                          capture_output=True, timeout=30)
     assert proc.returncode == 2
-    web = base / "web"
-    assert proc.stderr.splitlines() == [MISSING.format(dir=web), "  js/sensitivity.js", "  data/model_gam.json"]
-    assert proc.stdout == ""
+    # The launcher writes in the console's encoding, with escapes for characters it cannot show (for
+    # example Greek letters in a path on a Windows console using code page 1252).
+    enc = locale.getpreferredencoding(False)
+    shown = MISSING.format(dir=base / "web").encode(enc, "backslashreplace").decode(enc)
+    assert proc.stderr.decode(enc).splitlines() == [shown, "  js/sensitivity.js", "  data/model_gam.json"]
+    assert proc.stdout == b""
     # The whole web directory missing.
     assert desktop.main(["--no-browser"], web_dir=tmp_path / "nowhere") == 2
     err = capsys.readouterr().err.splitlines()
