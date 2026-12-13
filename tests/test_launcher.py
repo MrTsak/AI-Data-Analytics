@@ -349,7 +349,7 @@ def test_missing_application_files(tmp_path, capsys):
     (base / "web" / "data" / "model_gam.json").unlink()
     (base / "web" / "js" / "sensitivity.js").unlink()
     proc = subprocess.run([sys.executable, "-I", "-S", str(base / "desktop.py"), "--no-browser"], cwd=tmp_path,
-                          capture_output=True, text=True, encoding="utf-8", timeout=30)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
     assert proc.returncode == 2
     assert "data/model_gam.json" in proc.stderr and "js/sensitivity.js" in proc.stderr
     assert "running at" not in proc.stdout
@@ -377,7 +377,10 @@ def test_browser_failure_prints_the_address(monkeypatch, capsys, behaviour):
     assert "Open this address in your browser: http://127.0.0.1:1234/" in capsys.readouterr().out
 
 
-@pytest.mark.skipif(WINDOWS, reason="the BROWSER variable test uses a POSIX command")
+# Linux only: there the BROWSER command is the only browser webbrowser tries. On macOS it falls back to the
+# system's `open` command, and on Windows to the registered default browser. The failure path itself is
+# tested on every system by test_browser_failure_prints_the_address.
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="webbrowser falls back to the system browser here")
 def test_browser_command_failure_keeps_the_server_running(tmp_path, app_copy):
     env = {"BROWSER": "false", "PATH": os.environ.get("PATH", "")}
     launcher = Launcher(app_copy / "desktop.py", cwd=tmp_path, env=env, args=())
