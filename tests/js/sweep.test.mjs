@@ -215,8 +215,9 @@ async function sweep(page, name, where) {
 }
 
 
-// Measured per test: about 1.5 minutes in CI and 2.5 minutes in the slowest local run (WebKit, Greek);
-// the whole sweep used to be one test of about 16 minutes in CI against a 20-minute limit.
+// Each test took 61-136 s in a local run (WebKit in Greek is the slowest), so the 8-minute limit leaves
+// more than three times the time needed. Before the split, the whole sweep was one test that took 16
+// minutes in CI and 20 minutes locally, against a 20-minute limit.
 for (const name of BROWSERS) {
   for (const [path, theme] of PAGES) {
     test(`nothing overflows at any width from 320px to 1440px, and the predictor stays readable (${name}, ${path ? 'Greek' : 'English'}, ${theme})`,
