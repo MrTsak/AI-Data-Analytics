@@ -609,6 +609,122 @@ def test_repeated_ctrl_c_and_sigterm(app_copy, tmp_path):
     _port_released(launcher.port)
 
 
+
+# Runs desktop.py as `python desktop.py` would, but pauses at one point of its lifecycle until the test has
+# sent its signals, so the timing does not depend on chance:
+#   "ready":   just after the first line announcing the address has been printed;
+#   "cleanup": at the start of the clean-up, i.e. the first signal-handler change after the announcement
+#              or the server shutdown, whichever comes first.
+# The pause writes `paused` in LAUNCHER_SYNC_DIR and waits for the test to create `resume`.
+PAUSE_HOOK = r"""
+import builtins, os, runpy, signal, socketserver, sys, time
+from pathlib import Path
+
+sync, where = Path(os.environ["LAUNCHER_SYNC_DIR"]), os.environ["LAUNCHER_PAUSE_AT"]
+state = {"announced": False, "paused": False}
+
+def pause():
+    if state["paused"]:
+        return
+    state["paused"] = True
+    (sync / "paused").write_text(where)
+    while not (sync / "resume").exists():
+        time.sleep(0.01)
+
+real_print, real_shutdown, real_signal = builtins.print, socketserver.BaseServer.shutdown, signal.signal
+
+def hooked_print(*args, **kwargs):
+    real_print(*args, **kwargs)
+    if args and str(args[0]).startswith("Diabetes Data Analysis is running locally at"):
+        state["announced"] = True
+        if where == "ready":
+            pause()
+
+def hooked_shutdown(self):
+    if where == "cleanup":
+        pause()
+    real_shutdown(self)
+
+def hooked_signal(signum, handler):
+    if where == "cleanup" and state["announced"]:
+        pause()
+    return real_signal(signum, handler)
+
+builtins.print, socketserver.BaseServer.shutdown, signal.signal = hooked_print, hooked_shutdown, hooked_signal
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+
+def _paused_launcher(app_copy, tmp_path, where):
+    hook, sync = tmp_path / "pause_hook.py", tmp_path / "sync"
+    hook.write_text(PAUSE_HOOK, encoding="utf-8")
+    sync.mkdir()
+    env = {**os.environ, "LAUNCHER_SYNC_DIR": str(sync), "LAUNCHER_PAUSE_AT": where}
+    launcher = Launcher(hook, cwd=tmp_path, env=env, args=(str(app_copy / "desktop.py"), "--no-browser"))
+    return launcher, sync
+
+
+def _wait_until_paused(launcher, sync, timeout=15):
+    end = time.monotonic() + timeout
+    while not (sync / "paused").exists():
+        assert launcher.proc.poll() is None, f"launcher exited early: {launcher.proc.returncode}"
+        assert time.monotonic() < end, "the launcher never reached the pause point"
+        time.sleep(0.01)
+
+
+def _finish(launcher, sync, timeout=15):
+    (sync / "resume").write_text("")
+    try:
+        launcher.proc.wait(timeout=timeout)
+    finally:
+        if launcher.proc.poll() is None:
+            launcher.proc.kill()
+    return launcher.proc.returncode, "".join(launcher.out), launcher.proc.stderr.read()
+
+
+@pytest.mark.skipif(WINDOWS, reason="POSIX signals")
+@pytest.mark.parametrize("signum", [signal.SIGINT, signal.SIGTERM], ids=["ctrl-c", "sigterm"])
+def test_stop_request_right_after_the_address_is_announced(app_copy, tmp_path, signum):
+    # The request arrives after the first line and before the second: it must stop the server cleanly,
+    # not end the process with a traceback or be lost.
+    launcher, sync = _paused_launcher(app_copy, tmp_path, "ready")
+    _wait_until_paused(launcher, sync)
+    launcher.proc.send_signal(signum)
+    time.sleep(0.2)  # let the signal be handled while the launcher is still paused
+    code, out, err = _finish(launcher, sync)
+    assert code == 0, err
+    assert err == ""
+    assert out.splitlines() == [STARTED.format(url=launcher.url), HOW_TO_STOP, STOPPED]
+    _port_released(launcher.port)
+
+
+@pytest.mark.skipif(WINDOWS, reason="POSIX signals")
+def test_repeated_stop_requests_during_cleanup(app_copy, tmp_path):
+    # The first Ctrl+C starts the clean-up; further Ctrl+C and SIGTERM arriving during it are ignored
+    # and the clean-up still completes.
+    launcher, sync = _paused_launcher(app_copy, tmp_path, "cleanup")
+    assert request(launcher.port, "/")[0] == 200
+    launcher.proc.send_signal(signal.SIGINT)
+    _wait_until_paused(launcher, sync)
+    for signum in (signal.SIGINT, signal.SIGINT, signal.SIGTERM, signal.SIGINT):
+        launcher.proc.send_signal(signum)
+        time.sleep(0.05)
+    code, out, err = _finish(launcher, sync)
+    assert code == 0, err
+    assert err == ""
+    assert out.splitlines() == [STARTED.format(url=launcher.url), HOW_TO_STOP, STOPPED]
+    _port_released(launcher.port)
+
+
+def test_signal_handlers_are_restored_when_start_up_fails(tmp_path):
+    # Called as a function (not as a script), main() gives back the caller's handlers on every exit path,
+    # including the early ones; here the application files are missing.
+    names = [n for n in desktop.STOP_SIGNALS if hasattr(signal, n)]
+    before = {n: signal.getsignal(getattr(signal, n)) for n in names}
+    assert desktop.main(["--no-browser"], web_dir=tmp_path / "nowhere") == 2
+    assert {n: signal.getsignal(getattr(signal, n)) for n in names} == before
+
 def test_help_uses_the_approved_wording(tmp_path):
     proc = subprocess.run([sys.executable, "-I", "-S", str(ROOT / "desktop.py"), "--help"], cwd=tmp_path,
                           capture_output=True, text=True, encoding="utf-8", timeout=30,
