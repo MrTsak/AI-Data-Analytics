@@ -59,6 +59,8 @@ test('dashboard renders under a sub-path and the predictor responds', { skip: !c
     }
     // The detailed analysis is drawn when opened: the precision-recall chart and three confusion matrices.
     await page.click('#analysis > summary');
+    // The details element's toggle event draws them after the click returns: wait for the third matrix.
+    await page.locator('#confusion-charts table.cm').nth(2).waitFor({ state: 'attached', timeout: 10000 });
     assert.ok(await page.$('#pr-chart svg'), '#pr-chart has a chart');
     assert.equal(await page.locator('#confusion-charts table.cm').count(), 3, 'three confusion matrices');
     assert.ok(await page.$('#metrics-table tbody tr'), 'metrics table filled');
@@ -121,6 +123,8 @@ test('Greek page renders the same charts in Greek', { skip: !chromium && 'playwr
       assert.ok(await page.$(`#${id} svg`), `#${id} has a chart`);
     }
     await page.click('#analysis > summary');
+    // The details element's toggle event draws them after the click returns: wait for the third matrix.
+    await page.locator('#confusion-charts table.cm').nth(2).waitFor({ state: 'attached', timeout: 10000 });
     assert.equal(await page.locator('#confusion-charts table.cm').count(), 3, 'three confusion matrices');
     assert.match(await page.textContent('#confusion-charts'), /Χωρίς διαβήτη/);
     assert.match(await page.textContent('[data-bind="hero-lede"]'), /96\.128 εγγραφές/, 'record count uses Greek separators');
