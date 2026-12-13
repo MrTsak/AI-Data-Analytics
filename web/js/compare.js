@@ -1,0 +1,158 @@
+// The three-model comparison section: model key, primary metrics table, ROC, calibration and permutation
+// importance; and the detailed analysis disclosure (precision-recall curves, complete metrics with
+// bootstrap intervals, confusion matrices, definitions). No model is marked as best: the legacy `best`
+// key in models.json is not read here.
+import { LABELS, describe } from './charts.js';
+import { calibrationChart, confusionTable, framed, importanceChart, prChart, rocChart } from './compare-charts.js';
+import { CONTENT } from './content.js';
+import { ABBR, KEYS, glyph, lineSample } from './identity.js';
+import { featureLabel, modelName, num, pct, pick, t } from './i18n.js';
+
+const $ = (sel) => document.querySelector(sel);
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') node.className = v;
+    else node.setAttribute(k, v);
+  }
+  node.append(...children);
+  return node;
+}
+
+// "ROC-AUC" never breaks at its hyphen (defect 2): the name is kept on one line.
+const metricName = (text) => (text === 'ROC-AUC' ? el('span', { class: 'nowrap' }, text) : text);
+
+const higher = () => CONTENT.K4a();
+const lower = () => CONTENT.K4b();
+// Primary metrics: [key, label, higher is better].
+const PRIMARY = () => [
+  ['auc', 'ROC-AUC', true], ['recall', t('Recall'), true], ['precision', t('Precision'), true],
+  ['brier', CONTENT.brier(), false], ['log_loss', CONTENT.logLoss(), false],
+];
+const FULL = () => [
+  ['auc', 'ROC-AUC', true], ['average_precision', CONTENT.averagePrecision(), true], ['recall', t('Recall'), true],
+  ['precision', t('Precision'), true], ['f1', t('F1 score'), true], ['accuracy', t('Accuracy'), true],
+  ['brier', CONTENT.brier(), false], ['log_loss', CONTENT.logLoss(), false], ['ece', CONTENT.ece(), false],
+];
+// Bootstrap intervals in models.json use the key "pr_auc" for average precision.
+const CI_KEY = { average_precision: 'pr_auc' };
+
+/** A metric's value: average precision from curves.json (computed from the same estimates as the
+ *  drawn curves; equal to models.json to six decimals), every other metric from models.json. */
+export function metricValue(data, name, key) {
+  return key === 'average_precision' ? data.curves.models[name].average_precision : data.models.metrics[name][key];
+}
+
+function names(data) {
+  return data.models.models;
+}
+
+function modelHead(key, name) {
+  return el('span', { class: 'model-head' }, glyph(key), el('span', { class: 'model-abbr' }, ABBR[key]),
+    el('span', { class: 'sr-only' }, modelName(name)));
+}
+
+function renderKey(data) {
+  $('#model-key').replaceChildren(...names(data).map((name, i) => el('li', { 'data-key': KEYS[i] },
+    glyph(KEYS[i]), lineSample(KEYS[i]), el('span', { class: 'model-abbr', 'aria-hidden': 'true' }, ABBR[KEYS[i]]), el('span', {}, modelName(name)))));
+}
+
+function directionLabel(up) {
+  return [el('span', { class: 'direction', 'aria-hidden': 'true' }, up ? ' ↑' : ' ↓'), el('span', { class: 'sr-only' }, ` (${up ? higher() : lower()})`)];
+}
+
+function renderPrimary(data) {
+  const ns = names(data);
+  const head = el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, t('Metric')),
+    ...ns.map((n, i) => el('th', { scope: 'col', 'data-key': KEYS[i] }, modelHead(KEYS[i], n)))));
+  const body = el('tbody');
+  for (const [key, label, up] of PRIMARY()) {
+    body.append(el('tr', { 'data-metric': key }, el('th', { scope: 'row' }, metricName(label), ...directionLabel(up)),
+      ...ns.map((n) => el('td', {}, num(metricValue(data, n, key), 3)))));
+  }
+  $('#metrics-table').replaceChildren(head, body);
+}
+
+// The complete metrics, stacked by metric at every width (one row group per metric, rows LR / RF / GAM),
+// so the table keeps its semantics and fits 320px without smaller text.
+function renderFull(data) {
+  const ns = names(data);
+  const ci = data.models.bootstrap.ci95;
+  // The first column holds the models (row headers); each metric heads its own row group.
+  const head = el('thead', {}, el('tr', {}, el('td', {}), el('th', { scope: 'col' }, CONTENT.fullValue()),
+    el('th', { scope: 'col' }, CONTENT.fullInterval())));
+  const groups = FULL().map(([key, label, up]) => {
+    const tbody = el('tbody', { 'data-metric': key });
+    tbody.append(el('tr', { class: 'group' }, el('th', { scope: 'rowgroup', colspan: '3' }, metricName(label), ...directionLabel(up))));
+    ns.forEach((n, i) => {
+      const [lo, hi] = ci[n][CI_KEY[key] ?? key];
+      tbody.append(el('tr', { 'data-key': KEYS[i] }, el('th', { scope: 'row' }, modelHead(KEYS[i], n)),
+        el('td', {}, num(metricValue(data, n, key), 3)), el('td', {}, `${num(lo, 3)}–${num(hi, 3)}`)));
+    });
+    return tbody;
+  });
+  $('#full-metrics').replaceChildren(el('table', { class: 'metrics full' }, head, ...groups));
+}
+
+function renderDefinitions() {
+  const rows = FULL().flatMap(([key, label]) => [el('dt', {}, metricName(label)), el('dd', {}, CONTENT.definitions[key]())]);
+  $('#definitions').replaceChildren(...rows);
+}
+
+/** Text parts of the comparison (no charts). */
+export function renderCompareText(data) {
+  renderKey(data);
+  renderPrimary(data);
+  renderFull(data);
+  renderDefinitions();
+}
+
+// Input order of the importance chart: by the mean decrease over the three models, largest first.
+export function importanceOrder(importance) {
+  const inputs = Object.keys(Object.values(importance.models)[0].inputs);
+  const mean = (g) => Object.values(importance.models).reduce((s, m) => s + m.inputs[g].mean, 0);
+  return inputs.sort((a, b) => mean(b) - mean(a));
+}
+
+const INPUT_LABELS = {
+  gender: 'Gender', age: 'Age', hypertension: 'Hypertension', heart_disease: 'Heart disease', bmi: 'BMI',
+  HbA1c_level: 'HbA1c', blood_glucose_level: 'Blood glucose', smoking_history: 'Smoking history',
+};
+export const inputLabel = (g) => featureLabel(g, INPUT_LABELS);
+
+const widthOf = (node) => Math.max(260, Math.floor(node.getBoundingClientRect().width));
+const sep = () => pick('; ', '· ');
+
+/** Charts of the main comparison. */
+export function renderCompareCharts(data) {
+  const ns = names(data);
+  const roc = $('#roc-chart');
+  roc.replaceChildren(framed(describe(rocChart(data.curves, ns, widthOf(roc)),
+    `${CONTENT.descRoc()} ${ns.map((n) => `${modelName(n)}: ROC-AUC ${num(data.models.metrics[n].auc, 3)}`).join(sep())}`),
+  { x: t('False positive rate'), y: t('True positive rate (recall)') }));
+
+  const cal = $('#calibration-chart');
+  cal.replaceChildren(framed(describe(calibrationChart(data.models.metrics, ns, widthOf(cal)),
+    `${CONTENT.descCal()} ${ns.map((n) => `${modelName(n)}: ${data.models.metrics[n].calibration.length}`).join(sep())}`),
+  { x: CONTENT.calX(), y: CONTENT.calY() }));
+
+  const imp = $('#importance-chart');
+  const order = importanceOrder(data.importance);
+  imp.replaceChildren(framed(describe(importanceChart(data.importance, ns, order, inputLabel, widthOf(imp)),
+    `${CONTENT.descImp()} ${ns.map((n) => `${modelName(n)}: ${order.slice(0, 2).map((g) => `${inputLabel(g)} ${num(data.importance.models[n].inputs[g].mean, 3)}`).join(', ')}`).join(sep())}`),
+  { x: CONTENT.impX() }));
+}
+
+/** Charts inside the detailed-analysis disclosure: drawn when it is open (a closed disclosure has no width). */
+export function renderAnalysisCharts(data) {
+  if (!$('#analysis').open) return;
+  const ns = names(data);
+  const pr = $('#pr-chart');
+  const prevalence = data.curves.positives / (data.curves.positives + data.curves.negatives);
+  pr.replaceChildren(framed(describe(prChart(data.curves, ns, widthOf(pr), `${CONTENT.prBaseline()} ${pct(prevalence, 1)}`),
+    `${CONTENT.descPr()} ${ns.map((n) => `${modelName(n)}: ${num(data.curves.models[n].average_precision, 3)}`).join(sep())}`),
+  { x: t('Recall'), y: t('Precision') }));
+  $('#confusion-charts').replaceChildren(...ns.map((n, i) => confusionTable(data.models.metrics[n].confusion, KEYS[i], modelName(n),
+    { prediction: t('Model prediction'), actual: t('Actual class') })));
+}

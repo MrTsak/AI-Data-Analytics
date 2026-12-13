@@ -92,17 +92,69 @@
       <figure class="block-chart" id="cluster-chart"></figure>
     </section>
 
-    <section class="block" id="models" aria-labelledby="models-h">
-      <div class="block-text">
-        <h2 id="models-h">Σύγκριση των μοντέλων</h2>
-        <p>Μόνο το <span data-bind="positive_pct">8,8%</span> των εγγραφών αφορά περιπτώσεις με διαβήτη. Επομένως, ένα υψηλό ποσοστό σωστών προβλέψεων δεν αρκεί για να αξιολογηθεί ένα μοντέλο. Εδώ συγκρίνονται το ROC-AUC και άλλοι δείκτες, όπως η ανάκληση: το ποσοστό των περιπτώσεων με διαβήτη που εντοπίζει το μοντέλο.</p>
-        <table class="metrics" id="metrics-table"></table>
+    <section class="compare" id="models" aria-labelledby="models-h">
+      <div class="compare-grid">
+        <div class="compare-text">
+          <h2 id="models-h">Σύγκριση των μοντέλων</h2>
+          <p>‹K1›</p>
+          <ul class="model-key" id="model-key"></ul>
+          <table class="metrics" id="metrics-table"></table>
+          <p class="note" id="metrics-note">‹K4›</p>
+        </div>
+        <div class="compare-charts">
+          <figure class="chart" id="roc-figure">
+            <h3 class="chart-heading">‹K5 title›</h3>
+            <div class="chart-body" id="roc-chart"></div>
+          </figure>
+          <figure class="chart" id="calibration-figure">
+            <h3 class="chart-heading">‹K6 title›</h3>
+            <div class="chart-body" id="calibration-chart"></div>
+            <figcaption class="note">‹K6 caption›</figcaption>
+          </figure>
+          <figure class="chart" id="importance-figure">
+            <h3 class="chart-heading">‹K10 title›</h3>
+            <div class="chart-body" id="importance-chart"></div>
+            <figcaption class="note">‹K10 caption›</figcaption>
+          </figure>
+        </div>
       </div>
-      <div class="block-chart chart-stack">
-        <figure id="roc-chart"></figure>
-        <div class="confusions" id="confusion-charts"></div>
-        <figure id="importance-chart"></figure>
-      </div>
+      <details class="analysis" id="analysis">
+        <summary>‹K9›</summary>
+        <div class="analysis-body">
+          <figure class="chart" id="pr-figure">
+            <h3 class="chart-heading">‹K7 title›</h3>
+            <div class="chart-body" id="pr-chart"></div>
+            <figcaption class="note">‹K7 caption›</figcaption>
+          </figure>
+          <div class="analysis-metrics">
+            <h3 class="chart-heading" id="full-metrics-h">‹K22 caption›</h3>
+            <div class="full-metrics" id="full-metrics" role="region" aria-labelledby="full-metrics-h"></div>
+            <p class="note">‹K21›</p>
+          </div>
+          <div class="analysis-wide">
+            <h3 class="chart-heading">‹K8 heading›</h3>
+            <p class="note">‹K8 legend›</p>
+            <div class="confusions" id="confusion-charts"></div>
+          </div>
+          <div class="analysis-wide analysis-notes">
+            <div>
+              <h3 class="chart-heading">‹K19 heading›</h3>
+              <dl class="definitions" id="definitions"></dl>
+            </div>
+            <div>
+              <h3 class="chart-heading">‹K11 heading›</h3>
+              <p>‹K11 LR›</p>
+              <p>‹K11 RF›</p>
+              <p>‹K11 GAM›</p>
+              <p>‹K12 LR›</p>
+              <p>‹K12 RF›</p>
+              <p>‹K12 GAM›</p>
+              <p>‹K17›</p>
+              <p>‹K18›</p>
+            </div>
+          </div>
+        </div>
+      </details>
     </section>
 
     <section class="predict" id="predict" aria-labelledby="predict-h">
@@ -123,6 +175,25 @@
       <p class="disclaimer">Οι εκτιμήσεις προέρχονται από μοντέλα που εκπαιδεύτηκαν στο συγκεκριμένο σύνολο δεδομένων. Δεν έχουν επικυρωθεί κλινικά και δεν εκφράζουν τον πραγματικό προσωπικό κίνδυνο εμφάνισης διαβήτη. Το έργο προορίζεται αποκλειστικά για εκπαιδευτική χρήση.</p>
     </section>
 
+    <section class="sensitivity" id="sensitivity" aria-labelledby="sensitivity-h">
+      <div class="sens-head">
+        <h2 id="sensitivity-h" tabindex="-1">‹S1 heading›</h2>
+        <p>‹S1 intro›</p>
+      </div>
+      <div class="sens-controls" id="sens-controls"></div>
+      <p class="note sens-held" id="sens-held"></p>
+      <figure class="chart sens-figure">
+        <div class="sens-legend" id="sens-legend"></div>
+        <div class="chart-body" id="sens-chart"></div>
+        <figcaption class="note">‹S5›</figcaption>
+      </figure>
+      <details class="sens-data" id="sens-data">
+        <summary>‹S6 summary›</summary>
+        <div class="sens-table-wrap" id="sens-table"></div>
+        <p class="note">‹S10 note›</p>
+      </details>
+    </section>
+
     <section class="block" aria-labelledby="method-h">
       <div class="block-text">
         <h2 id="method-h">Μεθοδολογία και έλεγχοι</h2>
@@ -130,9 +201,9 @@
       <div class="block-chart">
         <ul class="findings-list">
           <li>Οι εγγραφές χωρίστηκαν σε σύνολο εκπαίδευσης (80%) και σύνολο δοκιμής (20%), με διατήρηση της αναλογίας των δύο κατηγοριών σε κάθε σύνολο.</li>
-          <li>Εκπαιδεύτηκαν ένα Random Forest (150 δέντρα, βάθος 7) και μια λογιστική παλινδρόμηση, μόνο στο σύνολο εκπαίδευσης. Για τη συμπλήρωση ελλειπουσών τιμών χρησιμοποιήθηκαν μέσοι όροι υπολογισμένοι μόνο από το σύνολο εκπαίδευσης.</li>
-          <li>Η αξιολόγηση περιλαμβάνει ROC-AUC, ανάκληση, precision, F1 και ποσοστό σωστών προβλέψεων. Οι δείκτες που απαιτούν απόφαση κατηγορίας υπολογίζονται με κατώφλι 0,5.</li>
-          <li>Η υλοποίηση περιλαμβάνει αυτοματοποιημένους ελέγχους. Σε 198 δοκιμαστικές εισόδους, οι εκτιμήσεις στον browser συμφώνησαν με εκείνες των μοντέλων Python, με απόκλιση μικρότερη από 0,000001.</li>
+          <li>‹K14›</li>
+          <li>‹K15›</li>
+          <li>‹K16›</li>
           <li>Το σύνολο δεδομένων δεν περιλαμβάνει πληροφορίες για τον τρόπο ζωής, τη διατροφή, το οικογενειακό ιστορικό ή γενετικούς παράγοντες. Η προέλευση των αρχικών εγγραφών δεν είναι τεκμηριωμένη και τα αποτελέσματα δεν έχουν επικυρωθεί κλινικά ή σε ανεξάρτητο πληθυσμό. Κανένα από τα δύο μοντέλα δεν είναι κατάλληλο για ιατρικό προσυμπτωματικό έλεγχο.</li>
         </ul>
       </div>

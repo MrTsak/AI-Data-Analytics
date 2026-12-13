@@ -3,6 +3,7 @@ import { DEFAULT_PROFILE, predictLR, predictRF, predictGAM, vectorize, riskBand,
 import { LABELS } from './charts.js';
 import { limitations, GLUCOSE, HBA1C } from './coverage.js';
 import { t, pick, num, modelName, locale } from './i18n.js';
+import { CONTENT } from './content.js';
 
 const SLIDERS = ['age', 'bmi', 'HbA1c_level', 'blood_glucose_level'];
 const UNITS = { age: 'years', bmi: 'kg/m²', HbA1c_level: '%', blood_glucose_level: 'mg/dL' };
@@ -213,8 +214,11 @@ export function setupPredictor(data) {
   const scale = el('div', { class: 'scale', role: 'img', 'aria-label': t('Model estimate scale') }, laneIds, plot);
   const drivers = el('p', { class: 'drivers' });
   const notice = coverageNotice();
+  // Link to the sensitivity section (P8); focus moves to its heading.
+  const sensLink = el('a', { href: '#sensitivity', class: 'link' }, CONTENT.P8());
+  sensLink.addEventListener('click', () => setTimeout(() => document.getElementById('sensitivity-h')?.focus({ preventScroll: true }), 0));
   // The page's explanatory note stays after the results.
-  result.prepend(readoutWrap, scale, notice.node, drivers);
+  result.prepend(readoutWrap, scale, notice.node, drivers, el('p', { class: 'sens-link' }, sensLink));
 
   // Category labels that would touch (narrow screens, longer Greek words) move to a second row.
   // Only the labels move; segments and markers keep their exact positions.
@@ -336,6 +340,8 @@ export function setupPredictor(data) {
       .join('; ');
     scale.setAttribute('aria-label', `${t('Model estimate scale')}: ${spoken}`);
     announce(coverageSummary ? `${spoken}. ${coverageSummary}` : spoken);
+    // The sensitivity section follows the same inputs (sensitivity.js).
+    document.dispatchEvent(new CustomEvent('predictor:change', { detail: p }));
   }
 
   // Screen readers hear one short summary once the inputs settle, not every slider step.

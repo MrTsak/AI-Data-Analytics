@@ -1,10 +1,12 @@
 import * as charts from './charts.js';
 import { LABELS } from './charts.js';
 import { setupPredictor } from './predictor.js';
-import { t, pick, pct, num, modelName, featureLabel, isGreek } from './i18n.js';
+import { setupSensitivity } from './sensitivity.js';
+import { renderAnalysisCharts, renderCompareCharts, renderCompareText } from './compare.js';
+import { CONTENT } from './content.js';
+import { t, pick, pct, num, featureLabel, isGreek } from './i18n.js';
 
-const MODEL_NAMES = ['Random Forest', 'Logistic Regression'];
-const FILES = ['summary', 'explore', 'clusters', 'models', 'model_lr', 'model_rf', 'model_gam', 'form'];
+const FILES = ['summary', 'explore', 'clusters', 'models', 'model_lr', 'model_rf', 'model_gam', 'form', 'curves', 'importance'];
 // Background from published sources, shown apart from this dataset's own results.
 const HYPOTHESES = [
   ['An HbA1c of 5.7–6.4% indicates prediabetes, which raises the chance of developing type 2 diabetes; 6.5% or above indicates diabetes', 'https://www.niddk.nih.gov/health-information/diabetes/overview/tests-diagnosis'],
@@ -31,18 +33,12 @@ const DEFAULT_NOTE = pick(
 
 const state = { data: null };
 const $ = (sel) => document.querySelector(sel);
-const cap = (s) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 // English model names inside sentences, and the English group labels for the cluster tags in clusters.json.
 const EN_MODEL = { 'Random Forest': 'the Random Forest', 'Logistic Regression': 'logistic regression' };
 const EN_GROUP = {
   'Lowest risk': 'lowest proportion of records with diabetes',
   'Middle risk': 'middle proportion of records with diabetes',
   'Highest risk': 'highest proportion of records with diabetes',
-};
-// Greek forms of the model names (subject / after a preposition).
-const EL_MODEL = {
-  'Random Forest': { nom: 'Το Random Forest', acc: 'το Random Forest' },
-  'Logistic Regression': { nom: 'Η λογιστική παλινδρόμηση', acc: 'τη λογιστική παλινδρόμηση' },
 };
 // The page ships with these texts already filled in; rewriting identical text would repaint the
 // hero and count as a late largest paint, so only changed text is written.
@@ -165,74 +161,18 @@ function renderText(d) {
     return li;
   }));
 
-  renderMetricsTable(d.models);
+  renderCompareText(d);
   renderFindings(d);
-}
-
-function renderMetricsTable(models) {
-  const rows = [['auc', 'ROC-AUC'], ['recall', 'Recall'], ['precision', 'Precision'], ['f1', 'F1 score'], ['accuracy', 'Accuracy']];
-  // Built as DOM nodes with textContent rather than an HTML string (see legend()).
-  const cell = (tag, text, scope) => {
-    const c = document.createElement(tag);
-    if (scope) c.scope = scope;
-    c.textContent = text;
-    return c;
-  };
-  const headRow = document.createElement('tr');
-  headRow.append(cell('th', t('Metric'), 'col'), ...MODEL_NAMES.map((n) => cell('th', modelName(n), 'col')));
-  const head = document.createElement('thead');
-  head.append(headRow);
-  const body = document.createElement('tbody');
-  for (const [key, label] of rows) {
-    const vals = MODEL_NAMES.map((n) => models.metrics[n][key]);
-    const max = Math.max(...vals);
-    const tr = document.createElement('tr');
-    tr.append(cell('th', t(label), 'row'), ...vals.map((v) => {
-      const td = cell('td', num(v, 3));
-      td.className = v === max ? 'best' : '';
-      return td;
-    }));
-    body.append(tr);
-  }
-  $('#metrics-table').replaceChildren(head, body);
 }
 
 function renderFindings(d) {
   const s = d.summary;
-  const m = d.models.metrics;
-  const plain = isGreek
-    ? { HbA1c_level: 'HbA1c', blood_glucose_level: 'γλυκόζη αίματος', age: 'ηλικία', bmi: 'BMI' }
-    : { HbA1c_level: 'HbA1c', blood_glucose_level: 'blood glucose', age: 'age', bmi: 'BMI' };
-  const topName = (f) => plain[f] ?? (isGreek ? featureLabel(f, LABELS) : LABELS[f].toLowerCase());
-  const top = Object.entries(d.models.importances).sort((a, b) => b[1] - a[1]).slice(0, 2)
-    .map(([f]) => topName(f));
   const rates = d.clusters.diabetes_rate;
   const hi = rates.indexOf(Math.max(...rates));
-  const other = MODEL_NAMES.find((n) => n !== s.best);
-  const weakRecall = Math.max(m[s.best].recall, m[other].recall) < 0.9;
   const items = [
-    pick(
-      `The two most important variables are ${top[0]} and ${top[1]}. Together they account for most of the Random Forest’s feature importance.`,
-      `Οι δύο σημαντικότερες μεταβλητές είναι: ${top[0]} και ${top[1]}. Μαζί εξηγούν το μεγαλύτερο μέρος της σημαντικότητας των μεταβλητών στο Random Forest.`,
-    ),
-    pick(
-      `${cap(EN_MODEL[s.best])} reached a slightly higher ROC-AUC than ${EN_MODEL[other]}: ${num(m[s.best].auc, 3)} vs ${num(m[other].auc, 3)}. ` +
-        `On the test set it identified ${pct(m[s.best].recall, 0)} of the records with diabetes, against about ${pct(m[other].recall, 0)} for ${EN_MODEL[other]}. ` +
-        (weakRecall
-          ? 'Both models missed a substantial number of positive cases, so neither is suitable for medical screening.'
-          : 'Both models identify most positive cases.') +
-        (m[s.best].precision === 1
-          ? ` On this test set, every record that ${EN_MODEL[s.best]} classified as positive belonged to the diabetes class. That does not guarantee the same performance on new data.`
-          : ` Of the records that ${EN_MODEL[s.best]} classified as positive, ${pct(m[s.best].precision, 0)} belonged to the diabetes class.`),
-      `${EL_MODEL[s.best].nom} πέτυχε ελαφρώς υψηλότερο ROC-AUC από ${EL_MODEL[other].acc}: ${num(m[s.best].auc, 3)} έναντι ${num(m[other].auc, 3)}. ` +
-        `Στο σύνολο δοκιμής εντόπισε το ${pct(m[s.best].recall, 0)} των εγγραφών με διαβήτη, έναντι περίπου ${pct(m[other].recall, 0)} για ${EL_MODEL[other].acc}. ` +
-        (weakRecall
-          ? 'Και τα δύο μοντέλα άφησαν αρκετές θετικές περιπτώσεις χωρίς εντοπισμό, οπότε κανένα δεν είναι κατάλληλο για ιατρικό προσυμπτωματικό έλεγχο.'
-          : 'Και τα δύο μοντέλα εντοπίζουν τις περισσότερες θετικές περιπτώσεις.') +
-        (m[s.best].precision === 1
-          ? ` Στο συγκεκριμένο σύνολο δοκιμής, όλες οι εγγραφές που ταξινομήθηκαν ως θετικές από ${EL_MODEL[s.best].acc} ανήκαν στην κατηγορία με διαβήτη. Αυτό δεν εγγυάται αντίστοιχη επίδοση σε νέα δεδομένα.`
-          : ` Από τις εγγραφές που ταξινομήθηκαν ως θετικές από ${EL_MODEL[s.best].acc}, το ${pct(m[s.best].precision, 0)} ανήκε στην κατηγορία με διαβήτη.`),
-    ),
+    // Three-model findings (content inventory K13): approved wording pending.
+    CONTENT.findingImportance(),
+    CONTENT.findingModels(),
     pick(
       `Group ${hi + 1} has the highest proportion of records with diabetes: ${pct(rates[hi])}, against ${pct(s.positive_rate)} across the whole dataset.`,
       `Η ομάδα ${hi + 1} συγκεντρώνει μεγαλύτερο ποσοστό εγγραφών με διαβήτη: ${pct(rates[hi])}, έναντι ${pct(s.positive_rate)} στο σύνολο των δεδομένων.`,
@@ -281,18 +221,9 @@ function renderCharts() {
     legend(charts.CLUSTER_SYMBOLS.map((shape, i) => [{ text: `${pick('Group', 'Ομάδα')} ${i + 1}` }, c.clusters[i], shape])),
     charts.describe(charts.clusterScatter(d.clusters.grid, widthOf($('#cluster-chart'))),
       pick('Record groups by HbA1c and BMI', 'Ομάδες εγγραφών κατά HbA1c και BMI')));
-  const stack = $('#roc-chart');
-  mount(stack,
-    legend(MODEL_NAMES.map((n, i) => [{ text: modelName(n) }, [c.ink, c.mid][i], i ? 'dash' : 'line'])),
-    charts.describe(charts.rocChart(d.models.metrics, MODEL_NAMES, widthOf(stack)),
-      pick('ROC curves of the two models', 'Καμπύλες ROC των δύο μοντέλων')));
-  const conf = $('#confusion-charts');
-  const cw = conf.getBoundingClientRect().width;
-  const each = cw < 480 ? cw : (cw - 24) / 2;
-  conf.replaceChildren(...MODEL_NAMES.map((n) => charts.describe(charts.confusion(d.models.metrics[n].confusion, n, Math.max(260, each)),
-    pick(`Confusion matrix: ${modelName(n)}`, `Πίνακας σύγχυσης: ${modelName(n)}`))));
-  mount($('#importance-chart'), charts.describe(charts.importanceBars(d.models.importances, widthOf($('#importance-chart'))),
-    pick('Feature importance in the Random Forest', 'Σημαντικότητα μεταβλητών στο Random Forest')));
+  renderCompareCharts(d);
+  renderAnalysisCharts(d);
+  document.dispatchEvent(new CustomEvent('dashboard:redraw'));
   // cluster list colours follow the theme
   document.querySelectorAll('#cluster-list li').forEach((li, i) => li.style.setProperty('--c', c.clusters[i]));
 }
@@ -347,6 +278,8 @@ async function init() {
   setupTheme();
   renderText(state.data);
   renderCharts();
+  $('#analysis').addEventListener('toggle', () => renderAnalysisCharts(state.data));
+  setupSensitivity(state.data);
   setupPredictor(state.data);
   let lastWidth = innerWidth;
   addEventListener('resize', debounce(() => {
