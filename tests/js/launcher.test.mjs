@@ -57,7 +57,7 @@ function startLauncher() {
   const url = new Promise((resolve, reject) => {
     proc.stdout.on('data', (d) => {
       out += d;
-      const m = /running at (http:\/\/127\.0\.0\.1:\d+\/)/.exec(out);
+      const m = /running locally at (http:\/\/127\.0\.0\.1:\d+\/)/.exec(out);
       if (m) resolve(m[1]);
     });
     exited.then(({ code }) => reject(new Error(`launcher exited (${code}): ${err}`)));
@@ -175,7 +175,7 @@ test('the application works completely when served by the offline launcher', { s
     if (process.platform !== 'win32') {
       assert.equal(signal, null, `launcher stopped by itself, not killed: ${err}`);
       assert.equal(code, 0, err);
-      assert.match(out, /Stopped\.\s*$/);
+      assert.match(out, /\nLocal server stopped\.\r?\n$/);
       assert.doesNotMatch(err, /Traceback/);
     }
   }

@@ -10,19 +10,27 @@ the estimates are the same as on the website. The launcher uses the Python stand
 Security
 --------
 * The server listens on the IPv4 loopback address only, on a port the operating system allocates.
-* Only regular files inside ``web/`` with an expected file type are served, from a list made at start-up.
-  Symbolic links, hidden files and anything outside ``web/`` (the repository, the dataset, Git metadata,
-  Python sources, environment files) are never served; each file is checked again when it is requested.
-* Directory listings are disabled, and requests whose Host header is not this server's address are
-  refused (this blocks DNS-rebinding attacks from other websites).
+* Only the files listed in REQUIRED are served. They are checked and read into memory once, at
+  start-up, and requests are answered from that copy without touching the file system. A listed file
+  must be a regular file reached without any symbolic link or Windows junction. Nothing else is ever
+  served, whatever its name or type, so other files placed in ``web/`` (or anything outside it: the
+  repository, the dataset, Git metadata, Python sources, environment files) cannot be reached.
+* There are no directory listings. A request must carry exactly one Host header naming this server's
+  address, which blocks DNS-rebinding attacks from other websites.
 * Only GET and HEAD are answered. The pages keep their own Content Security Policy and Trusted Types.
 * No request is logged and nothing is stored.
+
+Threat model: the launcher protects the files on this computer from websites open in the browser and
+from other computers on the network. It does not protect against programs already running on this
+computer: any local program can connect to 127.0.0.1, and a program that can write to ``web/`` can
+change the application itself.
 
 Press Ctrl+C to stop the launcher. Closing the browser tab leaves it running.
 """
 from __future__ import annotations
 
 import argparse
+import errno
 import http.server
 import os
 import signal
@@ -50,8 +58,8 @@ CONTENT_TYPES = {
     ".txt": "text/plain; charset=utf-8",
 }
 
-# Files the application cannot work without (tests/test_launcher.py checks this list against the
-# pages, the JavaScript imports and the data files the application loads).
+# The files the application loads, and the only files the launcher serves. tests/test_launcher.py
+# checks this list against the pages, the stylesheet, the JavaScript imports and the data files.
 REQUIRED = (
     "index.html",
     "el/index.html",
@@ -60,7 +68,9 @@ REQUIRED = (
     "vendor/d3.min.js",
     "vendor/plot.umd.min.js",
     "vendor/fonts/dmsans-latin.woff2",
+    "vendor/fonts/dmsans-latin-ext.woff2",
     "vendor/fonts/manrope-latin.woff2",
+    "vendor/fonts/manrope-latin-ext.woff2",
     "vendor/fonts/manrope-greek.woff2",
     "js/app.js",
     "js/charts.js",
@@ -102,52 +112,71 @@ SECURITY_HEADERS = {
 
 
 class MissingFilesError(Exception):
-    """The application files are incomplete."""
+    """Required application files are missing, or are not regular files inside the web directory."""
 
 
-def check_files(web_dir: Path) -> None:
-    """Raise MissingFilesError naming every required file that is missing (or not a regular file)."""
-    missing = [name for name in REQUIRED if not _regular_file(web_dir / name)]
+def _read_regular_file(path: Path) -> bytes | None:
+    """The contents of path if it is a regular file, or None if it is missing or is not a regular file
+    (a symbolic link, a directory, a device). The file that is opened must be the one that was checked
+    (same device and inode), so a file replaced by a link between the check and the opening is refused.
+    Other errors, such as a file that cannot be read, raise OSError."""
+    try:
+        before = os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    if not stat.S_ISREG(before.st_mode):
+        return None
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags)
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except OSError as err:
+        if err.errno in (errno.ELOOP, getattr(errno, "EMLINK", None)):  # replaced by a link (O_NOFOLLOW)
+            return None
+        raise
+    with os.fdopen(fd, "rb") as handle:
+        after = os.fstat(handle.fileno())
+        if not stat.S_ISREG(after.st_mode) or (after.st_dev, after.st_ino) != (before.st_dev, before.st_ino):
+            return None
+        return handle.read()
+
+
+def load_files(web_dir: Path) -> dict[str, tuple[bytes, str]]:
+    """URL path -> (contents, content type) for every file in REQUIRED, read once at start-up.
+
+    Only the files listed in REQUIRED are ever served: any other file in web_dir is ignored, whatever
+    its name or type. A listed file must be a regular file whose real path is exactly its place inside
+    web_dir, so a symbolic link or Windows junction anywhere in its path (even one pointing inside
+    web_dir) makes it unavailable. Raises MissingFilesError naming every file that is unavailable, and
+    OSError if a file exists but cannot be read."""
+    try:
+        root = web_dir.resolve(strict=True)
+    except OSError:
+        raise MissingFilesError(list(REQUIRED)) from None
+    files: dict[str, tuple[bytes, str]] = {}
+    missing = []
+    for name in REQUIRED:
+        path = root.joinpath(*name.split("/"))
+        try:
+            real = path.resolve(strict=True)
+        except OSError:
+            real = None
+        body = _read_regular_file(path) if real == path else None
+        if body is None:
+            missing.append(name)
+        else:
+            files["/" + name] = (body, CONTENT_TYPES[path.suffix.lower()])
     if missing:
         raise MissingFilesError(missing)
-
-
-def _regular_file(path: Path) -> bool:
-    try:
-        return stat.S_ISREG(os.lstat(path).st_mode)
-    except OSError:
-        return False
-
-
-def _inside(path: Path, root: Path) -> bool:
-    try:
-        path.resolve(strict=True).relative_to(root)
-        return True
-    except (OSError, ValueError):
-        return False
-
-
-def build_routes(web_dir: Path) -> dict[str, Path]:
-    """URL path -> file, for every servable file in web_dir. Symbolic links (to files or directories),
-    hidden names and unexpected file types are left out, and every file must resolve inside web_dir."""
-    root = web_dir.resolve(strict=True)
-    routes: dict[str, Path] = {}
-    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
-        here = Path(dirpath)
-        dirnames[:] = sorted(n for n in dirnames if not n.startswith(".") and not (here / n).is_symlink())
-        for name in filenames:
-            path = here / name
-            if name.startswith(".") or path.suffix.lower() not in CONTENT_TYPES:
-                continue
-            if _regular_file(path) and _inside(path, root):
-                routes["/" + path.relative_to(root).as_posix()] = path
-    return routes
+    return files
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
     server: "LocalServer"
     server_version = "local"
     sys_version = ""
+    timeout = 30  # seconds; an idle connection is closed instead of holding a thread
 
     def do_GET(self) -> None:  # noqa: N802 (the standard library's method name)
         self._respond(send_body=True)
@@ -156,7 +185,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self._respond(send_body=False)
 
     def _respond(self, send_body: bool) -> None:
-        if self.headers.get("Host", "").strip().lower() != self.server.host_header:
+        hosts = self.headers.get_all("Host") or []
+        if len(hosts) != 1 or hosts[0].strip().lower() != self.server.host_header:
             self.send_error(400, "Unexpected Host header")
             return
         target = self._lookup()
@@ -169,20 +199,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if target is None:
             self.send_error(404)
             return
-        try:
-            body = target.read_bytes()
-        except OSError:
-            self.send_error(404)
-            return
+        body, content_type = target
         self.send_response(200)
-        self.send_header("Content-Type", CONTENT_TYPES[target.suffix.lower()])
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         if send_body:
             self.wfile.write(body)
 
-    def _lookup(self) -> Path | str | None:
-        """The file for this request, a redirect location, or None (404)."""
+    def _lookup(self) -> tuple[bytes, str] | str | None:
+        """The file for this request, a redirect location, or None (404). Requests are answered from
+        the files read at start-up; the file system is never consulted here."""
         if not self.path.startswith("/") or self.path.startswith("//"):
             return None
         raw = urllib.parse.urlsplit(self.path).path
@@ -193,15 +220,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if "\x00" in path or "\\" in path or any(part in (".", "..") for part in path.split("/")):
             return None
         key = path + "index.html" if path.endswith("/") else path
-        routes = self.server.routes
-        if key not in routes:
-            # A directory without its trailing slash: redirect so that the page's relative links work.
-            return raw + "/" if not path.endswith("/") and path + "/index.html" in routes else None
-        target = routes[key]
-        # Checked again at request time: the file must still be a regular file inside web/.
-        if not (_regular_file(target) and _inside(target, self.server.root)):
-            return None
-        return target
+        files = self.server.files
+        if key in files:
+            return files[key]
+        # A directory without its trailing slash: redirect so that the page's relative links work.
+        return raw + "/" if not path.endswith("/") and path + "/index.html" in files else None
 
     def end_headers(self) -> None:
         for name, value in SECURITY_HEADERS.items():
@@ -213,16 +236,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 class LocalServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
-    """A threaded HTTP server on 127.0.0.1 that serves the routes of one web directory."""
+    """A threaded HTTP server on 127.0.0.1 that serves the required files of one web directory."""
 
     daemon_threads = True
     # SO_REUSEADDR lets a restarted server bind a port that is still in TIME_WAIT on Linux and macOS. On
     # Windows it would let another program take over the port, so there the port is made exclusive.
     allow_reuse_address = os.name != "nt"
 
-    def __init__(self, web_dir: Path, port: int = 0):
-        self.root = web_dir.resolve(strict=True)
-        self.routes = build_routes(self.root)
+    def __init__(self, files: dict[str, tuple[bytes, str]], port: int = 0):
+        self.files = files
         super().__init__((HOST, port), Handler)
         self.host_header = f"{HOST}:{self.server_port}"
 
@@ -244,7 +266,7 @@ def open_browser(url: str) -> bool:
     except Exception:  # webbrowser.Error, OSError or a failing browser command
         opened = False
     if not opened:
-        print(f"Could not open a browser automatically. Open this address in your browser: {url}", flush=True)
+        print(f"Could not open your browser automatically. Open this address manually: {url}", flush=True)
     return opened
 
 
@@ -259,15 +281,18 @@ def _console_safe() -> None:
 
 
 def main(argv: list[str] | None = None, web_dir: Path = WEB_DIR) -> int:
-    parser = argparse.ArgumentParser(description="Open the Diabetes Data Analysis application offline.")
-    parser.add_argument("--no-browser", action="store_true", help="start the server without opening a browser")
+    parser = argparse.ArgumentParser(
+        description="Launch Diabetes Data Analysis locally, without an internet connection or the original dataset.",
+        epilog="Press Ctrl+C to stop the local server.",
+    )
+    parser.add_argument("--no-browser", action="store_true", help="Start the local server without opening a browser automatically.")
     args = parser.parse_args(argv)
     _console_safe()
 
     try:
-        check_files(web_dir)
+        files = load_files(web_dir)
     except MissingFilesError as err:
-        print(f"The application files in {web_dir} are incomplete. Missing:", file=sys.stderr)
+        print(f"Required application files are missing from {web_dir}:", file=sys.stderr)
         for name in err.args[0]:
             print(f"  {name}", file=sys.stderr)
         return 2
@@ -275,7 +300,7 @@ def main(argv: list[str] | None = None, web_dir: Path = WEB_DIR) -> int:
         print(f"Could not read the application files in {web_dir}: {err}", file=sys.stderr)
         return 2
     try:
-        server = LocalServer(web_dir)
+        server = LocalServer(files)
     except OSError as err:
         print(f"Could not start the local server on {HOST}: {err}", file=sys.stderr)
         return 3
@@ -283,8 +308,8 @@ def main(argv: list[str] | None = None, web_dir: Path = WEB_DIR) -> int:
     stop = threading.Event()
     thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.2}, daemon=True)
     thread.start()
-    print(f"Diabetes Data Analysis is running at {server.url}", flush=True)
-    print("Press Ctrl+C to stop.", flush=True)
+    print(f"Diabetes Data Analysis is running locally at {server.url}", flush=True)
+    print("Press Ctrl+C to stop the local server.", flush=True)
 
     previous = {}
     for name in ("SIGTERM", "SIGBREAK"):  # SIGBREAK: Ctrl+Break on Windows
@@ -314,7 +339,7 @@ def main(argv: list[str] | None = None, web_dir: Path = WEB_DIR) -> int:
                 signal.signal(getattr(signal, name), handler)
             except (ValueError, OSError, TypeError):
                 pass
-    print("Stopped.", flush=True)
+    print("Local server stopped.", flush=True)
     return 0
 
 

@@ -34,7 +34,19 @@ spec = importlib.util.spec_from_file_location("desktop", ROOT / "desktop.py")
 desktop = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(desktop)
 
-URL_LINE = re.compile(r"running at (http://127\.0\.0\.1:(\d+)/)")
+URL_LINE = re.compile(r"running locally at (http://127\.0\.0\.1:(\d+)/)")
+
+# The approved console wording (Phase E2).
+STARTED = "Diabetes Data Analysis is running locally at {url}"
+HOW_TO_STOP = "Press Ctrl+C to stop the local server."
+STOPPED = "Local server stopped."
+NO_BROWSER = "Could not open your browser automatically. Open this address manually: {url}"
+MISSING = "Required application files are missing from {dir}:"
+UNREADABLE = "Could not read the application files in {dir}: {error}"
+NO_SERVER = "Could not start the local server on 127.0.0.1: {error}"
+HELP_DESCRIPTION = "Launch Diabetes Data Analysis locally, without an internet connection or the original dataset."
+HELP_NO_BROWSER = "Start the local server without opening a browser automatically."
+HELP_EPILOG = "Press Ctrl+C to stop the local server."
 
 
 # ---------- helpers ----------
@@ -188,6 +200,9 @@ def test_serves_every_model_and_evaluation_file(running):
     files = sorted(p.name for p in (WEB / "data").glob("*.json"))
     assert {"model_lr.json", "model_rf.json", "model_gam.json", "models.json", "curves.json",
             "importance.json", "coverage.json"} <= set(files)
+    # parity.json holds the published test cases; the application does not load it, so it is not served.
+    assert set(files) - {n.split("/")[1] for n in desktop.REQUIRED if n.startswith("data/")} == {"parity.json"}
+    files.remove("parity.json")
     for name in files:
         status, _, body = request(running.port, f"/data/{name}")
         assert status == 200 and body == (WEB / "data" / name).read_bytes(), name
@@ -207,7 +222,7 @@ def test_security_headers_and_methods(running):
 # ---------- network exposure ----------
 
 def test_listens_on_ipv4_loopback_only(running):
-    server = desktop.LocalServer(WEB)
+    server = desktop.LocalServer(desktop.load_files(WEB))
     try:
         assert server.socket.family == socket.AF_INET
         assert server.server_address[0] == "127.0.0.1"
@@ -235,7 +250,8 @@ def test_listens_on_ipv4_loopback_only(running):
 
 
 def test_ports_are_allocated_automatically():
-    a, b = desktop.LocalServer(WEB), desktop.LocalServer(WEB)
+    files = desktop.load_files(WEB)
+    a, b = desktop.LocalServer(files), desktop.LocalServer(files)
     try:
         assert a.server_port != b.server_port and 0 not in (a.server_port, b.server_port)
     finally:
@@ -251,6 +267,45 @@ def test_rejects_unexpected_host_headers(running, host):
         assert reply.startswith(b"HTTP/1.0 400")
         return
     assert request(running.port, "/", host=host.format(port=running.port))[0] == 400
+
+
+@pytest.mark.parametrize("headers", [
+    b"Host: 127.0.0.1:{port}\r\nHost: 127.0.0.1:{port}\r\n",  # duplicate, even when both are right
+    b"Host: 127.0.0.1:{port}\r\nHost: evil.example\r\n",
+    b"Host: evil.example\r\nHost: 127.0.0.1:{port}\r\n",
+    b"Host:\r\n",
+    b"Host: 127.0.0.1:{port}:80\r\n",
+    b"Host: 127.0.0.1:{port}/x\r\n",
+    b"Host: 127.0.0.1:0{port}\r\n",
+    b"Host: 127.0.0.1.:{port}\r\n",
+    b"Host: user@127.0.0.1:{port}\r\n",
+    b"Host: 2130706433:{port}\r\n",  # 127.0.0.1 written as a number
+])
+def test_rejects_duplicate_and_malformed_host_headers(running, headers):
+    head = headers.replace(b"{port}", str(running.port).encode())
+    reply = raw_request(running.port, b"GET / HTTP/1.1\r\n" + head + b"Connection: close\r\n\r\n")
+    assert reply.split(b"\r\n", 1)[0].split()[1] == b"400", reply[:80]
+
+
+def test_the_expected_host_header_is_accepted_in_any_case(running):
+    reply = raw_request(running.port, f"GET / HTTP/1.1\r\nHost: 127.0.0.1:{running.port}\r\nConnection: close\r\n\r\n".encode())
+    assert reply.split(b"\r\n", 1)[0].split()[1] == b"200"
+
+
+def test_idle_connections_are_closed(monkeypatch):
+    assert isinstance(desktop.Handler.timeout, (int, float)) and 0 < desktop.Handler.timeout <= 60
+    monkeypatch.setattr(desktop.Handler, "timeout", 1)
+    server = desktop.LocalServer(desktop.load_files(WEB))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        with socket.create_connection((desktop.HOST, server.server_port), timeout=10) as s:
+            started = time.monotonic()
+            assert s.recv(1) == b""  # closed by the server, without a request
+            assert time.monotonic() - started < 5
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 # ---------- what is never served ----------
@@ -271,49 +326,161 @@ def test_rejects_traversal_and_unlisted_files(running, path):
     assert request(running.port, path)[0] == 404
 
 
-def test_hidden_and_unexpected_files_in_web_are_not_served(tmp_path):
-    base = fresh_copy(tmp_path)
-    for name, text in ((".env", "SECRET=1"), ("data/.hidden.json", "{}"), ("notes.py", "x = 1"),
-                       ("data/dump.csv", "a,b"), (".git/config", "[core]")):
-        (base / "web" / name).parent.mkdir(parents=True, exist_ok=True)
-        (base / "web" / name).write_text(text)
-    routes = desktop.build_routes(base / "web")
-    assert not [r for r in routes if "/." in r or r.endswith((".py", ".csv"))]
-    assert set(routes) >= {"/" + n for n in desktop.REQUIRED}
-
-
-def test_symbolic_links_are_never_followed(tmp_path):
-    if not can_symlink(tmp_path):
-        pytest.skip("this system does not allow creating symbolic links")
+def test_only_the_listed_files_are_ever_served(tmp_path):
+    """Files placed in web/ are not served merely because their type is allowed: only REQUIRED is."""
     base = fresh_copy(tmp_path)
     web = base / "web"
-    outside = tmp_path / "outside"
-    outside.mkdir()
-    (outside / "secret.json").write_text('{"secret": true}')
-    (web / "data" / "leak.json").symlink_to(outside / "secret.json")  # file link out of web/
-    (web / "linked").symlink_to(outside, target_is_directory=True)  # directory link out of web/
-    (web / "data" / "alias.json").symlink_to(web / "data" / "form.json")  # link inside web/
-    (web / "repo").symlink_to(ROOT, target_is_directory=True)  # link to the repository
+    planted = {"secrets.json": '{"token": "x"}', "data/sample.json": "[]", "data/parity.json.bak.json": "{}",
+               "js/config.js": "export const key = 1;", "notes.txt": "private", "el/private.html": "<p>x</p>",
+               "styles.min.css": "", ".env": "SECRET=1", ".hidden.json": "{}", "data/dump.csv": "a,b",
+               "desktop.py": "x = 1", ".git/config": "[core]"}
+    for name, text in planted.items():
+        (web / name).parent.mkdir(parents=True, exist_ok=True)
+        (web / name).write_text(text, encoding="utf-8")
+    assert sorted(desktop.load_files(web)) == sorted("/" + n for n in desktop.REQUIRED)
     launcher = Launcher(base / "desktop.py", cwd=tmp_path)
     try:
-        for path in ("/data/leak.json", "/linked/secret.json", "/data/alias.json", "/repo/desktop.py",
-                     "/repo/web/index.html", "/linked/"):
-            assert request(launcher.port, path)[0] == 404, path
-        assert request(launcher.port, "/data/form.json")[0] == 200
-        # A file replaced by a link after start-up is refused when it is requested.
-        target = web / "data" / "summary.json"
-        target.unlink()
-        target.symlink_to(outside / "secret.json")
-        assert request(launcher.port, "/data/summary.json")[0] == 404
+        for name in planted:
+            assert request(launcher.port, "/" + name)[0] == 404, name
+        # Files of the published site that the application does not load are not served either.
+        for name in ("og-image.png", "og-image-el.png", "data/parity.json", "vendor/d3-LICENSE", "vendor/fonts/Manrope-OFL.txt"):
+            assert (WEB / name).exists(), name
+            assert request(launcher.port, "/" + name)[0] == 404, name
     finally:
         launcher.stop()
 
 
-def test_web_directory_reached_through_a_link_serves_only_its_target(tmp_path):
-    """build_routes keeps every file inside the resolved serving directory."""
-    routes = desktop.build_routes(WEB)
-    root = WEB.resolve()
-    assert routes and all(p.resolve().is_relative_to(root) for p in routes.values())
+def run_to_exit(base: Path, cwd: Path):
+    return subprocess.run([sys.executable, "-I", "-S", str(base / "desktop.py"), "--no-browser"], cwd=cwd,
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+
+
+def test_required_files_reached_through_symbolic_links_are_refused(tmp_path):
+    if not can_symlink(tmp_path):
+        pytest.skip("this system does not allow creating symbolic links")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.json").write_text('{"secret": true}')
+    # A file link out of web/, a file link inside web/, and a directory link (to a full copy of data/).
+    base = fresh_copy(tmp_path)
+    web = base / "web"
+    (web / "data" / "form.json").unlink()
+    (web / "data" / "form.json").symlink_to(outside / "secret.json")
+    (web / "data" / "summary.json").rename(web / "summary-real.json")
+    (web / "data" / "summary.json").symlink_to(web / "summary-real.json")
+    shutil.copytree(web / "vendor", outside / "vendor")
+    shutil.rmtree(web / "vendor")
+    (web / "vendor").symlink_to(outside / "vendor", target_is_directory=True)
+    proc = run_to_exit(base, tmp_path)
+    assert proc.returncode == 2 and proc.stdout == ""
+    listed = {line.strip() for line in proc.stderr.splitlines()[1:]}
+    assert listed == {"data/form.json", "data/summary.json"} | {n for n in desktop.REQUIRED if n.startswith("vendor/")}
+
+
+def test_links_outside_the_list_are_never_followed(tmp_path):
+    if not can_symlink(tmp_path):
+        pytest.skip("this system does not allow creating symbolic links")
+    base = fresh_copy(tmp_path)
+    web = base / "web"
+    (web / "repo").symlink_to(ROOT, target_is_directory=True)
+    (web / "leak.json").symlink_to(ROOT / "desktop.py")
+    launcher = Launcher(base / "desktop.py", cwd=tmp_path)
+    try:
+        for path in ("/repo/desktop.py", "/repo/web/index.html", "/repo/", "/leak.json", "/repo/.git/config"):
+            assert request(launcher.port, path)[0] == 404, path
+    finally:
+        launcher.stop()
+
+
+@pytest.mark.skipif(not WINDOWS, reason="directory junctions exist on Windows only")
+def test_required_files_reached_through_a_junction_are_refused(tmp_path):
+    import _winapi
+    outside = tmp_path / "outside"
+    base = fresh_copy(tmp_path)
+    web = base / "web"
+    shutil.copytree(web / "data", outside / "data")
+    shutil.rmtree(web / "data")
+    _winapi.CreateJunction(str(outside / "data"), str(web / "data"))
+    assert (web / "data" / "form.json").exists()  # the junction works
+    proc = run_to_exit(base, tmp_path)
+    assert proc.returncode == 2
+    assert {line.strip() for line in proc.stderr.splitlines()[1:]} == {n for n in desktop.REQUIRED if n.startswith("data/")}
+
+
+def test_an_application_folder_reached_through_a_link_works(tmp_path):
+    """Links above web/ (for example a linked home or temporary folder) are the user's choice."""
+    if not can_symlink(tmp_path):
+        pytest.skip("this system does not allow creating symbolic links")
+    real = tmp_path / "real"
+    real.mkdir()
+    base = fresh_copy(real)
+    (tmp_path / "linked").symlink_to(real, target_is_directory=True)
+    launcher = Launcher(tmp_path / "linked" / base.name / "desktop.py", cwd=tmp_path)
+    try:
+        assert request(launcher.port, "/")[0] == 200
+    finally:
+        launcher.stop()
+
+
+def test_files_are_served_from_the_copy_read_at_start_up(tmp_path):
+    """Changing, replacing or linking a file after start-up changes nothing that is served: requests
+    never open files, so there is no check-then-open race."""
+    base = fresh_copy(tmp_path)
+    web = base / "web"
+    original = (web / "data" / "summary.json").read_bytes()
+    launcher = Launcher(base / "desktop.py", cwd=tmp_path)
+    try:
+        (web / "data" / "summary.json").write_text('{"changed": true}')
+        (web / "data" / "form.json").unlink()
+        if can_symlink(tmp_path):
+            (web / "data" / "form.json").symlink_to(ROOT / "desktop.py")
+        (web / "late.json").write_text("{}")
+        assert request(launcher.port, "/data/summary.json")[2] == original
+        assert request(launcher.port, "/data/form.json")[2] == (WEB / "data" / "form.json").read_bytes()
+        assert request(launcher.port, "/late.json")[0] == 404
+    finally:
+        launcher.stop()
+
+
+def test_a_file_swapped_between_check_and_open_is_refused(tmp_path, monkeypatch):
+    """At start-up the file opened must be the file checked: a swap in between is detected."""
+    target = tmp_path / "web.json"
+    target.write_text("{}")
+    other = tmp_path / "other.json"
+    other.write_text('{"other": true}')
+    real_open = os.open
+
+    def swap_then_open(path, flags, *args):
+        os.replace(other, target)  # a different file now has the checked name
+        return real_open(path, flags, *args)
+
+    monkeypatch.setattr(desktop.os, "open", swap_then_open)
+    assert desktop._read_regular_file(target) is None
+    monkeypatch.undo()
+    if can_symlink(tmp_path):
+        (tmp_path / "secret.json").write_text('{"secret": true}')
+        link_target = tmp_path / "linked.json"
+        link_target.write_text("{}")
+
+        def link_then_open(path, flags, *args):
+            os.remove(link_target)
+            os.symlink(tmp_path / "secret.json", link_target)
+            return real_open(path, flags, *args)
+
+        monkeypatch.setattr(desktop.os, "open", link_then_open)
+        assert desktop._read_regular_file(link_target) is None
+
+
+def test_unreadable_application_files(tmp_path, monkeypatch, capsys):
+    base = fresh_copy(tmp_path)
+
+    def denied(path, flags, *args):
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(desktop.os, "open", denied)
+    assert desktop.main(["--no-browser"], web_dir=base / "web") == 2
+    err = capsys.readouterr().err
+    assert err.startswith(UNREADABLE.format(dir=base / "web", error="")) and "Permission denied" in err
 
 
 # ---------- the required-file list matches the application ----------
@@ -336,6 +503,9 @@ def test_required_files_match_what_the_application_loads():
         for ref in re.findall(r"""^\s*import\b[^'"]*['"](\.[^'"]+)['"]""", (WEB / name).read_text(encoding="utf-8"), re.M):
             todo.append(os.path.normpath(os.path.join(os.path.dirname(name), ref)).replace(os.sep, "/"))
     needed |= seen
+    # Fonts and images the stylesheet loads (each font only when its characters are on the page).
+    for ref in re.findall(r'url\("?([^")]+)"?\)', (WEB / "styles.css").read_text(encoding="utf-8")):
+        needed.add(os.path.normpath(ref).replace(os.sep, "/"))
     app = (WEB / "js" / "app.js").read_text(encoding="utf-8")
     files = re.search(r"const FILES = \[([^\]]+)\]", app).group(1)
     needed |= {f"data/{n}.json" for n in re.findall(r"'([^']+)'", files)} | {"data/coverage.json"}
@@ -351,11 +521,13 @@ def test_missing_application_files(tmp_path, capsys):
     proc = subprocess.run([sys.executable, "-I", "-S", str(base / "desktop.py"), "--no-browser"], cwd=tmp_path,
                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
     assert proc.returncode == 2
-    assert "data/model_gam.json" in proc.stderr and "js/sensitivity.js" in proc.stderr
-    assert "running at" not in proc.stdout
+    web = base / "web"
+    assert proc.stderr.splitlines() == [MISSING.format(dir=web), "  js/sensitivity.js", "  data/model_gam.json"]
+    assert proc.stdout == ""
     # The whole web directory missing.
     assert desktop.main(["--no-browser"], web_dir=tmp_path / "nowhere") == 2
-    assert "Missing" in capsys.readouterr().err
+    err = capsys.readouterr().err.splitlines()
+    assert err[0] == MISSING.format(dir=tmp_path / "nowhere") and len(err) == 1 + len(desktop.REQUIRED)
 
 
 def test_server_start_failure(monkeypatch, capsys):
@@ -363,7 +535,7 @@ def test_server_start_failure(monkeypatch, capsys):
         raise OSError("address unavailable")
     monkeypatch.setattr(desktop, "LocalServer", fail)
     assert desktop.main(["--no-browser"]) == 3
-    assert "Could not start the local server on 127.0.0.1: address unavailable" in capsys.readouterr().err
+    assert capsys.readouterr().err == NO_SERVER.format(error="address unavailable") + "\n"
 
 
 @pytest.mark.parametrize("behaviour", ["raises", "returns false"])
@@ -374,7 +546,7 @@ def test_browser_failure_prints_the_address(monkeypatch, capsys, behaviour):
         return False
     monkeypatch.setattr(desktop.webbrowser, "open", fake_open)
     assert desktop.open_browser("http://127.0.0.1:1234/") is False
-    assert "Open this address in your browser: http://127.0.0.1:1234/" in capsys.readouterr().out
+    assert capsys.readouterr().out == NO_BROWSER.format(url="http://127.0.0.1:1234/") + "\n"
 
 
 # Linux only: there the BROWSER command is the only browser webbrowser tries. On macOS it falls back to the
@@ -386,9 +558,9 @@ def test_browser_command_failure_keeps_the_server_running(tmp_path, app_copy):
     launcher = Launcher(app_copy / "desktop.py", cwd=tmp_path, env=env, args=())
     try:
         end = time.monotonic() + 15
-        while time.monotonic() < end and not any("Open this address" in line for line in launcher.out):
+        while time.monotonic() < end and not any("Open this address manually" in line for line in launcher.out):
             time.sleep(0.1)
-        assert any(f"Open this address in your browser: {launcher.url}" in line for line in launcher.out)
+        assert NO_BROWSER.format(url=launcher.url) + "\n" in launcher.out
         assert request(launcher.port, "/")[0] == 200
     finally:
         code, _, err = launcher.stop()
@@ -410,7 +582,8 @@ def test_ctrl_c_stops_cleanly_and_releases_the_port(app_copy, tmp_path):
     assert request(launcher.port, "/")[0] == 200
     code, out, err = launcher.stop()
     assert code == 0, err
-    assert out.rstrip().endswith("Stopped.") and "Traceback" not in err
+    assert out.splitlines() == [STARTED.format(url=launcher.url), HOW_TO_STOP, STOPPED]
+    assert err == ""
     _port_released(launcher.port)
 
 
@@ -420,18 +593,38 @@ def test_repeated_ctrl_c_and_sigterm(app_copy, tmp_path):
     launcher.interrupt()
     launcher.interrupt()  # a second Ctrl+C while stopping
     code, out, err = launcher.stop()
-    assert code == 0 and "Traceback" not in err and "Stopped." in out
+    assert code == 0 and err == "" and out.splitlines()[-1] == STOPPED
     _port_released(launcher.port)
 
     launcher = Launcher(app_copy / "desktop.py", cwd=tmp_path)
     launcher.proc.send_signal(signal.SIGTERM)
     code, out, err = launcher.stop()
-    assert code == 0 and "Traceback" not in err and "Stopped." in out
+    assert code == 0 and err == "" and out.splitlines()[-1] == STOPPED
     _port_released(launcher.port)
 
 
+def test_help_uses_the_approved_wording(tmp_path):
+    proc = subprocess.run([sys.executable, "-I", "-S", str(ROOT / "desktop.py"), "--help"], cwd=tmp_path,
+                          capture_output=True, text=True, encoding="utf-8", timeout=30,
+                          env={**os.environ, "COLUMNS": "200"})
+    assert proc.returncode == 0
+    out = proc.stdout
+    assert out.startswith("usage: desktop.py [-h] [--no-browser]\n")
+    assert f"\n{HELP_DESCRIPTION}\n" in out
+    assert re.search(r"\n  -h, --help +show this help message and exit\n", out)
+    assert re.search(rf"\n  --no-browser +{re.escape(HELP_NO_BROWSER)}\n", out)
+    assert out.endswith(f"\n{HELP_EPILOG}\n")
+
+
 def test_launcher_imports_only_the_standard_library():
-    tree = (ROOT / "desktop.py").read_text(encoding="utf-8")
-    imported = set(re.findall(r"^(?:import|from) ([a-zA-Z_.]+)", tree, re.M))
-    top = {name.split(".")[0] for name in imported}
+    import ast
+    tree = ast.parse((ROOT / "desktop.py").read_text(encoding="utf-8"))
+    top = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            top |= {a.name.split(".")[0] for a in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            assert node.level == 0, "no relative imports"
+            top.add(node.module.split(".")[0])
+    assert {"http", "socketserver", "webbrowser"} <= top
     assert top <= set(sys.stdlib_module_names) | {"__future__"}, top - set(sys.stdlib_module_names)

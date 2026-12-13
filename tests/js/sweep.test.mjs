@@ -1,7 +1,12 @@
 // Width sweeps: every viewport width from 320px to 1440px, and every confusion-matrix width the page
 // can draw, in both languages and themes, in Chromium, Firefox and WebKit (Firefox and WebKit are
 // required in CI). Kept apart from layout.test.mjs so the two files run side by side.
-import { test } from 'node:test';
+//
+// The viewport sweep is one test per browser, language and theme (twelve tests), each with its own
+// timeout. Almost all of its time is the charts redrawing at each width, which is what it checks, so it
+// cannot be made much faster without checking less. The tests share one server and one launch of each
+// browser.
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -38,18 +43,28 @@ function serve() {
   return new Promise((resolve) => server.listen(0, () => resolve(server)));
 }
 
-async function launchAll() {
-  const browsers = [];
-  for (const name of ['chromium', 'firefox', 'webkit']) {
-    try {
-      browsers.push([name, await playwright[name].launch()]);
-    } catch (e) {
+// One server and one launch of each browser, shared by every test in this file and closed at the end.
+let shared;
+const launched = new Map();
+async function base() {
+  shared ??= serve();
+  return `http://localhost:${(await shared).address().port}${PREFIX}`;
+}
+/** The named browser, launched once; null if it is not installed and not required. */
+async function browserFor(name) {
+  if (!launched.has(name)) {
+    launched.set(name, playwright[name].launch().catch((e) => {
       if (name === 'chromium' || process.env.REQUIRE_ALL_BROWSERS) throw e;
       console.log(`# ${name} not installed here; skipped (CI runs it)`);
-    }
+      return null;
+    }));
   }
-  return browsers;
+  return launched.get(name);
 }
+after(async () => {
+  for (const b of launched.values()) await (await b.catch(() => null))?.close();
+  if (shared) (await shared).close();
+});
 
 // Every width from 320px to 1440px, 1px apart, growing: the page fits and the header's parts stay on
 // screen. Charts redraw 200ms after a resize; the page clock is moved on to let them, at every width in
@@ -138,63 +153,80 @@ const SWEEP = () => {
   return { pageWidth: document.documentElement.scrollWidth, viewport: vw, header, labels, defects: window.defectProblems(), predictor: window.predictorProblems() };
 };
 
+const BROWSERS = ['chromium', 'firefox', 'webkit'];
+const PAGES = [['', 'light'], ['', 'dark'], ['el/', 'light'], ['el/', 'dark']];
+
+/** Runs fn on a fresh page (its own context: no shared storage) in the given language and theme. */
+async function onPage(browser, name, path, theme, fn) {
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 900 }, reducedMotion: 'reduce' });
+  try {
+    await ctx.addInitScript((t) => { try { localStorage.setItem('theme', t); } catch {} }, theme);
+    const page = await ctx.newPage();
+    await page.clock.install();
+    await page.goto((await base()) + path, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#sens-chart svg', { timeout: 15000 });
+    await page.evaluate(() => document.fonts.ready);
+    // The page's CSP forbids eval, so the shared checker is handed to the page by Playwright.
+    await page.evaluate(`window.chartTexts = ${CHART_TEXTS}`);
+    await page.evaluate(`window.predictorProblems = ${PREDICTOR}`);
+    await page.evaluate(`window.defectProblems = ${DEFECTS}`);
+    await fn(page, name, `${name} /${path} ${theme}`, path);
+  } finally {
+    await ctx.close();
+  }
+}
+
+/** Runs fn on every browser, language and theme in turn (for the shorter test). */
 function eachPage(fn) {
   return async () => {
-    const server = await serve();
-    const base = `http://localhost:${server.address().port}${PREFIX}`;
-    const browsers = await launchAll();
-    try {
-      for (const [name, browser] of browsers) {
-        for (const path of ['', 'el/']) {
-          for (const theme of ['light', 'dark']) {
-            const ctx = await browser.newContext({ viewport: { width: 320, height: 900 }, reducedMotion: 'reduce' });
-            await ctx.addInitScript((t) => { try { localStorage.setItem('theme', t); } catch {} }, theme);
-            const page = await ctx.newPage();
-            await page.clock.install();
-            await page.goto(base + path, { waitUntil: 'networkidle' });
-            await page.waitForSelector('#sens-chart svg', { timeout: 15000 });
-            await page.evaluate(() => document.fonts.ready);
-            // The page's CSP forbids eval, so the shared checker is handed to the page by Playwright.
-            await page.evaluate(`window.chartTexts = ${CHART_TEXTS}`);
-            await page.evaluate(`window.predictorProblems = ${PREDICTOR}`);
-            await page.evaluate(`window.defectProblems = ${DEFECTS}`);
-            await fn(page, name, `${name} /${path} ${theme}`, path);
-            await ctx.close();
-          }
-        }
-      }
-    } finally {
-      for (const [, b] of browsers) await b.close();
-      server.close();
+    for (const name of BROWSERS) {
+      const browser = await browserFor(name);
+      if (!browser) continue;
+      for (const [path, theme] of PAGES) await onPage(browser, name, path, theme, fn);
     }
   };
 }
 
-test('nothing overflows at any width from 320px to 1440px, and the predictor stays readable',
-  { skip: !playwright && 'playwright not installed', timeout: 1200000 }, eachPage(async (page, name, where) => {
-    const failures = [];
-    // The longest coverage notice (two gaps and a combination), open, so its text is swept too.
-    for (const [f, v] of [['age', '5'], ['bmi', '40'], ['HbA1c_level', '6.7'], ['blood_glucose_level', '210']]) await page.fill(`#in-${f}`, v);
-    await page.check('#in-hypertension');
-    await page.check('#in-heart_disease');
-    await page.click('.coverage summary');
-    assert.equal(await page.locator('.coverage details[open] .coverage-list > li').count(), 3, `${where}: notice open with three items`);
-    // The detailed analysis and the sensitivity table open, so their tables and charts are swept too.
-    await page.click('#analysis > summary');
-    await page.click('#sens-data > summary');
-    assert.equal(await page.locator('#confusion-charts table.cm').count(), 3, `${where}: confusion matrices drawn`);
-    for (let width = 320; width <= 1440; width++) {
-      await page.setViewportSize({ width, height: 900 });
-      if (name === 'chromium' || width % 8 === 0) await page.clock.runFor(250);
-      const m = await page.evaluate(SWEEP);
-      if (m.pageWidth !== m.viewport) failures.push(`${width}px: page is ${m.pageWidth}px wide`);
-      if (m.header.length) failures.push(`${width}px: header past the edge: ${m.header.join(', ')}`);
-      if (m.labels.length) failures.push(`${width}px: ${m.labels.join('; ')}`);
-      if (m.defects.length) failures.push(`${width}px: ${m.defects.join('; ')}`);
-      if (m.predictor.length) failures.push(`${width}px: ${m.predictor.join('; ')}`);
-    }
-    assert.deepEqual(failures.slice(0, 10), [], `${where} (${failures.length} problems)`);
-  }));
+async function sweep(page, name, where) {
+  const failures = [];
+  // The longest coverage notice (two gaps and a combination), open, so its text is swept too.
+  for (const [f, v] of [['age', '5'], ['bmi', '40'], ['HbA1c_level', '6.7'], ['blood_glucose_level', '210']]) await page.fill(`#in-${f}`, v);
+  await page.check('#in-hypertension');
+  await page.check('#in-heart_disease');
+  await page.click('.coverage summary');
+  assert.equal(await page.locator('.coverage details[open] .coverage-list > li').count(), 3, `${where}: notice open with three items`);
+  // The detailed analysis and the sensitivity table open, so their tables and charts are swept too.
+  await page.click('#analysis > summary');
+  await page.click('#sens-data > summary');
+  // The details element's toggle event draws them after the click returns: wait for the third matrix.
+  await page.locator('#confusion-charts table.cm').nth(2).waitFor({ state: 'attached', timeout: 10000 });
+  assert.equal(await page.locator('#confusion-charts table.cm').count(), 3, `${where}: confusion matrices drawn`);
+  for (let width = 320; width <= 1440; width++) {
+    await page.setViewportSize({ width, height: 900 });
+    if (name === 'chromium' || width % 8 === 0) await page.clock.runFor(250);
+    const m = await page.evaluate(SWEEP);
+    if (m.pageWidth !== m.viewport) failures.push(`${width}px: page is ${m.pageWidth}px wide`);
+    if (m.header.length) failures.push(`${width}px: header past the edge: ${m.header.join(', ')}`);
+    if (m.labels.length) failures.push(`${width}px: ${m.labels.join('; ')}`);
+    if (m.defects.length) failures.push(`${width}px: ${m.defects.join('; ')}`);
+    if (m.predictor.length) failures.push(`${width}px: ${m.predictor.join('; ')}`);
+  }
+  assert.deepEqual(failures.slice(0, 10), [], `${where} (${failures.length} problems)`);
+}
+
+
+// Measured per test: about 1.5 minutes in CI and 2.5 minutes in the slowest local run (WebKit, Greek);
+// the whole sweep used to be one test of about 16 minutes in CI against a 20-minute limit.
+for (const name of BROWSERS) {
+  for (const [path, theme] of PAGES) {
+    test(`nothing overflows at any width from 320px to 1440px, and the predictor stays readable (${name}, ${path ? 'Greek' : 'English'}, ${theme})`,
+      { skip: !playwright && 'playwright not installed', timeout: 480000 }, async (t) => {
+        const browser = await browserFor(name);
+        if (!browser) { t.skip(`${name} not installed`); return; }
+        await onPage(browser, name, path, theme, sweep);
+      });
+  }
+}
 
 // Confusion matrices in every column width from 200px to 700px, 1px apart, with the page's own table
 // code and the real counts: a class name or axis title wraps only when it does not fit on one line.
