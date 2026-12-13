@@ -128,9 +128,9 @@
             <figcaption class="note">The curves show the trade-off between precision and recall at different classification thresholds. The horizontal reference represents the proportion of positive records in the test dataset, while average precision summarises the step-wise curves.</figcaption>
           </figure>
           <div class="analysis-metrics">
-            <h3 class="chart-heading" id="full-metrics-h">‹K22 caption›</h3>
+            <h3 class="chart-heading" id="full-metrics-h">Evaluation metrics and bootstrap intervals</h3>
             <div class="full-metrics" id="full-metrics" role="region" aria-labelledby="full-metrics-h"></div>
-            <p class="note">‹K21›</p>
+            <p class="note">The 95% bootstrap intervals are calculated from 1,000 resamples of the test records, using the same resamples for all models, and describe the sampling variability of the evaluation metrics. Overlapping intervals do not establish equality, and the absence of an established difference does not demonstrate equivalence.</p>
           </div>
           <div class="analysis-wide">
             <h3 class="chart-heading">Confusion matrices</h3>
@@ -144,7 +144,7 @@
               <dl class="definitions" id="definitions"></dl>
             </div>
             <div>
-              <h3 class="chart-heading">‹K11 heading›</h3>
+              <h3 class="chart-heading">Understanding the models</h3>
               <div class="model-note" data-key="lr">
                 <h4>Logistic Regression</h4>
                 <p>Logistic Regression estimates the log-odds of the positive class as a linear combination of the encoded inputs. The original published model has been preserved unchanged as a reference baseline.</p>
@@ -217,7 +217,7 @@
           <li>Three predictive models are evaluated: the original Logistic Regression, an optimised Random Forest and a monotone piecewise-linear Generalised Additive Model. The Random Forest uses 150 trees with a maximum depth of 10 and a minimum of 40 training records per leaf. The GAM uses additive effects with monotonic constraints on glucose and HbA1c.</li>
           <li>Evaluation includes ROC-AUC, average precision, recall, precision, F1 score, accuracy, Brier score, log loss and expected calibration error, using a classification threshold of 0.5 where applicable. Exact ROC and precision–recall curves are generated, while calibration is evaluated using quantile bins with merged boundaries where necessary. Sampling variability is assessed through 1,000 bootstrap resamples, and global feature importance through repeated permutations.</li>
           <li id="method-checks">The Python and browser implementations were compared using 198 published test cases and 3,277 additional synthetic inputs. The extended numerical parity checks use tolerances of 10⁻¹² for Logistic Regression, 10⁻⁸ for Random Forest and 10⁻¹² for GAM.</li>
-          <li>Limitations: the dataset has no information on lifestyle, diet, family history or genetic factors, and the origin of the original records is not documented. The results have not been validated clinically or on an independent population. Neither model is suitable for medical screening.</li>
+          <li>Limitations: the dataset has no information on lifestyle, diet, family history or genetic factors, and the origin of the original records is not documented. The results have not been validated clinically or on an independent population. None of the three models is intended for medical diagnosis or clinical decision-making. Their estimates are presented exclusively for educational purposes.</li>
         </ul>
       </div>
     </section>

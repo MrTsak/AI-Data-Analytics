@@ -47,9 +47,10 @@ export const CONTENT = {
   impX: () => pick('Decrease in ROC-AUC', 'Μείωση ROC-AUC'),
   // K7 baseline label; {prevalence} is a formatted percentage (with its % sign).
   prBaseline: (prevalence) => pick(`Positive share: ${prevalence}`, `Θετικές: ${prevalence}`),
-  // K22 detailed table and K21 note: no approved text yet.
-  fullValue: placeholder('K22 value'),
-  fullInterval: placeholder('K22 interval'),
+  // K22 detailed table headers (the caption and K21 note are in the HTML).
+  fullModel: () => pick('Model', 'Μοντέλο'),
+  fullValue: () => pick('Value', 'Τιμή'),
+  fullInterval: () => pick('95% interval', 'Διάστημα 95%'),
   // K19 definitions
   definitions: {
     auc: () => pick('Measures how well the model ranks positive records above negative records across classification thresholds.', 'Μετρά την ικανότητα του μοντέλου να κατατάσσει τις θετικές εγγραφές υψηλότερα από τις αρνητικές.'),
@@ -84,9 +85,16 @@ export const CONTENT = {
     `${name}: highest importance for ${feature}, mean decrease ${value}`,
     `${name}: μεγαλύτερη σημαντικότητα για τη μεταβλητή ${feature}, μέση μείωση ${value}`,
   ),
-  // Precision-recall and confusion descriptions: the approved text was cut off; placeholders until supplied.
-  descPr: placeholder('K20 PR'),
-  descConf: placeholder('K20 confusion'),
+  // {prevalence} is a formatted percentage (with its % sign).
+  descPr: (prevalence, summaries) => pick(
+    `Precision–recall curves with a positive-class reference of ${prevalence}. ${summaries}.`,
+    `Καμπύλες ακρίβειας–ανάκλησης με ποσοστό αναφοράς θετικής κλάσης ${prevalence}. ${summaries}.`,
+  ),
+  descPrModel: (name, ap) => `${name}: AP ${ap}`,
+  descConf: (name, tn, fp, fn, tp) => pick(
+    `Confusion matrix for ${name}: ${tn} true negatives, ${fp} false positives, ${fn} false negatives and ${tp} true positives.`,
+    `Πίνακας σύγχυσης για το μοντέλο ${name}: ${tn} αληθώς αρνητικές, ${fp} ψευδώς θετικές, ${fn} ψευδώς αρνητικές και ${tp} αληθώς θετικές περιπτώσεις.`,
+  ),
 
   // K13 findings
   findingImportance: (top1, top2) => pick(

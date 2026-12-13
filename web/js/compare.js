@@ -6,7 +6,7 @@ import { LABELS, describe } from './charts.js';
 import { calibrationChart, confusionTable, framed, importanceChart, prChart, rocChart } from './compare-charts.js';
 import { CONTENT } from './content.js';
 import { ABBR, KEYS, glyph, lineSample } from './identity.js';
-import { featureLabel, modelName, num, pct, t } from './i18n.js';
+import { featureLabel, isGreek, modelName, num, pct, t } from './i18n.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -80,7 +80,7 @@ function renderFull(data) {
   const ns = names(data);
   const ci = data.models.bootstrap.ci95;
   // The first column holds the models (row headers); each metric heads its own row group.
-  const head = el('thead', {}, el('tr', {}, el('td', {}), el('th', { scope: 'col' }, CONTENT.fullValue()),
+  const head = el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, CONTENT.fullModel()), el('th', { scope: 'col' }, CONTENT.fullValue()),
     el('th', { scope: 'col' }, CONTENT.fullInterval())));
   const groups = FULL().map(([key, label, up]) => {
     const tbody = el('tbody', { 'data-metric': key });
@@ -146,6 +146,12 @@ const INPUT_LABELS = {
   HbA1c_level: 'HbA1c', blood_glucose_level: 'Blood glucose', smoking_history: 'Smoking history',
 };
 export const inputLabel = (g) => featureLabel(g, INPUT_LABELS);
+/** An input's name inside an English sentence starts in lower case ("blood glucose"); names that are
+ *  abbreviations (HbA1c, BMI) and Greek names are unchanged. Standalone labels keep inputLabel. */
+export const inputInSentence = (g) => {
+  const label = inputLabel(g);
+  return isGreek || /^[A-Z][A-Za-z0-9]*[A-Z0-9]/.test(label) ? label : label[0].toLowerCase() + label.slice(1);
+};
 
 const widthOf = (node) => Math.max(260, Math.floor(node.getBoundingClientRect().width));
 
@@ -167,7 +173,7 @@ export function renderCompareCharts(data) {
   const order = importanceOrder(data.importance);
   const topOf = (n) => { const m = data.importance.models[n].inputs; return Object.keys(m).sort((a, b) => m[b].mean - m[a].mean)[0]; };
   imp.replaceChildren(framed(describe(importanceChart(data.importance, ns, order, inputLabel, widthOf(imp)),
-    CONTENT.descImp(join(ns.map((n) => CONTENT.descImpModel(modelName(n), inputLabel(topOf(n)), num(data.importance.models[n].inputs[topOf(n)].mean, 3)))))),
+    CONTENT.descImp(join(ns.map((n) => CONTENT.descImpModel(modelName(n), inputInSentence(topOf(n)), num(data.importance.models[n].inputs[topOf(n)].mean, 3)))))),
   { x: CONTENT.impX() }));
 }
 
@@ -178,8 +184,15 @@ export function renderAnalysisCharts(data) {
   const pr = $('#pr-chart');
   const prevalence = data.curves.positives / (data.curves.positives + data.curves.negatives);
   pr.replaceChildren(framed(describe(prChart(data.curves, ns, widthOf(pr), CONTENT.prBaseline(pct(prevalence, 1))),
-    `${CONTENT.descPr()} ${ns.map((n) => `${modelName(n)}: ${num(data.curves.models[n].average_precision, 3)}`).join(CONTENT.summarySeparator())}`),
+    CONTENT.descPr(pct(prevalence, 1), ns.map((n) => CONTENT.descPrModel(modelName(n), num(data.curves.models[n].average_precision, 3))).join(CONTENT.summarySeparator()))),
   { x: t('Recall'), y: t('Precision') }));
-  $('#confusion-charts').replaceChildren(...ns.map((n, i) => confusionTable(data.models.metrics[n].confusion, KEYS[i], modelName(n),
-    { prediction: t('Model prediction'), actual: t('Actual class') })));
+  // Each matrix is described (K20) by a visually hidden sentence with its four counts.
+  $('#confusion-charts').replaceChildren(...ns.flatMap((n, i) => {
+    const cm = data.models.metrics[n].confusion;
+    const table = confusionTable(cm, KEYS[i], modelName(n), { prediction: t('Model prediction'), actual: t('Actual class') });
+    const id = `cm-desc-${KEYS[i]}`;
+    table.setAttribute('aria-describedby', id);
+    const [[tn, fp], [fn, tp]] = cm;
+    return [table, el('p', { class: 'sr-only', id }, CONTENT.descConf(modelName(n), num(tn), num(fp), num(fn), num(tp)))];
+  }));
 }

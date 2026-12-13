@@ -2,7 +2,7 @@ import * as charts from './charts.js';
 import { LABELS } from './charts.js';
 import { setupPredictor } from './predictor.js';
 import { setupSensitivity } from './sensitivity.js';
-import { findingInputs, inputLabel, renderAnalysisCharts, renderCompareCharts, renderCompareText } from './compare.js';
+import { findingInputs, inputInSentence, renderAnalysisCharts, renderCompareCharts, renderCompareText } from './compare.js';
 import { CONTENT, powerOfTen } from './content.js';
 import { PARITY_CHECKS } from './checks.js';
 import { t, pick, pct, num, featureLabel, isGreek } from './i18n.js';
@@ -183,7 +183,7 @@ function renderFindings(d) {
   const hi = rates.indexOf(Math.max(...rates));
   const items = [
     // Three-model findings (K13). The two inputs named are the top two of every model (findingInputs).
-    CONTENT.findingImportance(...findingInputs(d.importance).map(inputLabel)),
+    CONTENT.findingImportance(...findingInputs(d.importance).map(inputInSentence)),
     CONTENT.findingModels(...d.models.models.map((n) => num(d.models.metrics[n].auc, 3))),
     pick(
       `Group ${hi + 1} has the highest proportion of records with diabetes: ${pct(rates[hi])}, against ${pct(s.positive_rate)} across the whole dataset.`,
@@ -191,7 +191,7 @@ function renderFindings(d) {
     ),
     pick(
       `Before training, ${num(s.n_duplicates)} duplicate records were removed so that repeated rows could not inflate the test scores. A further ${s.n_other_gender} records with “Other” in the gender field were removed, as there were too few to model. This limits what the models cover and should be kept in mind when interpreting the results.`,
-      `Πριν από την εκπαίδευση αφαιρέθηκαν οι διπλότυπες εγγραφές (${num(s.n_duplicates)}). Αφαιρέθηκαν επίσης ${s.n_other_gender} εγγραφές με τιμή «Άλλο» στο πεδίο φύλου· αυτή η επιλογή περιορίζει την κάλυψη του μοντέλου και πρέπει να λαμβάνεται υπόψη στην ερμηνεία των αποτελεσμάτων.`,
+      `Πριν από την εκπαίδευση αφαιρέθηκαν οι διπλότυπες εγγραφές (${num(s.n_duplicates)}). Αφαιρέθηκαν επίσης ${s.n_other_gender} εγγραφές με τιμή «Άλλο» στο πεδίο φύλου· αυτή η επιλογή περιορίζει την κάλυψη των μοντέλων και πρέπει να λαμβάνεται υπόψη στην ερμηνεία των αποτελεσμάτων.`,
     ),
     pick(
       'The dataset has no information on lifestyle, diet, family history or genetic factors, and the results have not been clinically validated.',

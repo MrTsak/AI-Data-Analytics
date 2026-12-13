@@ -119,12 +119,19 @@ test('generated sentences use the data and the page language', { skip: !playwrig
           cal: document.getElementById('calibration-caption').textContent,
           k1: document.querySelector('#models-h + p').textContent,
           baseline: [...document.querySelectorAll('#pr-chart svg text')].map((t) => t.textContent).find((t) => t.includes('%')),
+          prDesc: document.querySelector('#pr-chart svg').getAttribute('aria-label'),
+          impDesc: document.querySelector('#importance-chart svg').getAttribute('aria-label'),
+          cm: [...document.querySelectorAll('table.cm')].map((tb) => document.getElementById(tb.getAttribute('aria-describedby'))?.textContent),
+          fullHead: [...document.querySelectorAll('#full-metrics thead th')].map((th) => th.textContent),
+          fullCaption: document.getElementById('full-metrics-h').textContent,
+          methods: document.querySelector('#method-h').closest('section').textContent,
+          notesHeading: [...document.querySelectorAll('.analysis-notes h3')].map((h) => h.textContent),
         };
       });
       const n = (x, d = 0) => nums(lang, x, d);
       assert.ok(s.lede.includes(n(summary.n_duplicates)) && s.lede.includes(n(summary.n_rows)), `${lang} hero numbers`);
       assert.doesNotMatch(s.lede, /0[.,]963|68%/, `${lang}: no legacy best-model figures`);
-      assert.match(s.findings[0], lang === 'en' ? /^Across all three models, HbA1c and Blood glucose / : /οι μεταβλητές HbA1c και Γλυκόζη αίματος /);
+      assert.match(s.findings[0], lang === 'en' ? /^Across all three models, HbA1c and blood glucose / : /οι μεταβλητές HbA1c και Γλυκόζη αίματος /);
       const aucs = NAMES.map((nm) => n(models.metrics[nm].auc, 3));
       assert.ok(s.findings[1].includes(`${aucs[0]}, ${aucs[1]}`) && s.findings[1].includes(aucs[2]), `${lang} K13b values`);
       // K13b says GAM has the highest ROC-AUC and AP: check the data supports it.
@@ -141,6 +148,26 @@ test('generated sentences use the data and the page language', { skip: !playwrig
       const prevalence = `${n(summary.positive_rate * 100, 1)}%`;
       assert.ok(s.k1.includes(lang === 'en' ? `in which ${prevalence} of records` : `το ${prevalence} των εγγραφών`), `${lang} K1 prevalence`);
       assert.equal(s.baseline, lang === 'en' ? `Positive share: ${prevalence}` : `Θετικές: ${prevalence}`);
+      // K20 precision-recall and confusion descriptions
+      const ap = NAMES.map((nm) => n(json('web/data/curves.json').models[nm].average_precision, 3));
+      assert.ok(s.prDesc.startsWith(lang === 'en' ? `Precision–recall curves with a positive-class reference of ${prevalence}. ` : `Καμπύλες ακρίβειας–ανάκλησης με ποσοστό αναφοράς θετικής κλάσης ${prevalence}. `), s.prDesc);
+      ap.forEach((v) => assert.ok(s.prDesc.includes(`: AP ${v}`), `${lang} PR AP ${v}`));
+      assert.ok(s.prDesc.endsWith('.'));
+      NAMES.forEach((nm, i) => {
+        const [[tn, fp], [fn, tp]] = models.metrics[nm].confusion;
+        const want = lang === 'en'
+          ? `${n(tn)} true negatives, ${n(fp)} false positives, ${n(fn)} false negatives and ${n(tp)} true positives.`
+          : `${n(tn)} αληθώς αρνητικές, ${n(fp)} ψευδώς θετικές, ${n(fn)} ψευδώς αρνητικές και ${n(tp)} αληθώς θετικές περιπτώσεις.`;
+        assert.ok(s.cm[i]?.endsWith(want), `${lang} confusion description ${i}: ${s.cm[i]}`);
+      });
+      // K22, K21, K11 heading, K23
+      assert.deepEqual(s.fullHead, lang === 'en' ? ['Model', 'Value', '95% interval'] : ['Μοντέλο', 'Τιμή', 'Διάστημα 95%']);
+      assert.equal(s.fullCaption, lang === 'en' ? 'Evaluation metrics and bootstrap intervals' : 'Μετρικές αξιολόγησης και διαστήματα bootstrap');
+      assert.ok(s.notesHeading.includes(lang === 'en' ? 'Understanding the models' : 'Κατανόηση των μοντέλων'));
+      assert.match(s.methods, lang === 'en' ? /None of the three models is intended for medical diagnosis/ : /Κανένα από τα τρία μοντέλα δεν προορίζεται/);
+      assert.doesNotMatch(s.methods + s.findings.join(' '), /Neither model|δύο μοντέλα|κάλυψη του μοντέλου/);
+      // Input names inside English sentences are lower case unless they are abbreviations.
+      if (lang === 'en') assert.doesNotMatch(s.findings[0] + s.impDesc, /\b(Blood glucose|Age|Gender|Heart disease|Hypertension|Smoking history)\b/);
       assert.deepEqual(errors, [], lang);
       await page.close();
     }
