@@ -14,6 +14,7 @@ import pytest
 from analysis.data import FEATURES
 from analysis.exported import predict_gam
 from analysis.models import ALL_MODELS, MODEL_NAMES
+from scripts.export_evaluation import FILES as EVALUATION_FILES
 from scripts.export_web import FILES, rf_predict_from_json
 from tests.conftest import WEB_DATA, assert_parity, lr_predict_from_json
 
@@ -30,7 +31,7 @@ def parity():
 
 
 def test_all_export_files_present():
-    assert sorted(p.name for p in WEB_DATA.iterdir()) == sorted(FILES)
+    assert sorted(p.name for p in WEB_DATA.iterdir()) == sorted(FILES + EVALUATION_FILES)
 
 
 def test_parity_fixture_has_198_cases(parity):
