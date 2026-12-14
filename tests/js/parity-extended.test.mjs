@@ -1,5 +1,7 @@
-// JavaScript against scikit-learn on 3,277 synthetic inputs and the 198 published parity cases, for all
-// three models, using the dashboard's own evaluators (web/js/models.js). The isolated GAM evaluator in
+// JavaScript against the reference predictions on 3,277 synthetic inputs and the 198 published parity cases,
+// for all three models (scikit-learn for Logistic Regression and Random Forest; the Python reference
+// implementation, MonoRampGAM in analysis/gam.py, for the GAM), using the dashboard's own evaluators
+// (web/js/models.js). The isolated GAM evaluator in
 // gam-reference.mjs is kept as an independent check: the production evaluator must agree with it exactly.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,13 +15,14 @@ const model = { lr: json('../../web/data/model_lr.json'), rf: json('../../web/da
 const fixture = json('../fixtures/parity_extended.json');
 const parity = json('../../web/data/parity.json');
 const predict = { lr: predictLR, rf: predictRF, gam: predictGAM };
-// The README's parity rule is 0.000001. The forest's leaves carry 8 decimals and the browser walker
-// compares float32 inputs like scikit-learn, so it stays near 1e-9; the others are float rounding.
+// The 198 published parity cases use an absolute predicted-probability difference bound of 1e-6.
+// The extended parity cases use model-specific absolute predicted-probability tolerances of 1e-12 for
+// Logistic Regression and GAM, and 1e-8 for Random Forest (the forest's leaves carry 8 decimals).
 // The page states these tolerances and counts (K16), so they are defined once, in web/js/checks.js.
 const TOLERANCE = PARITY_CHECKS.tolerance;
 
 for (const key of ['lr', 'rf', 'gam']) {
-  test(`${key}: JavaScript matches scikit-learn on 3,277 synthetic inputs`, () => {
+  test(`${key}: JavaScript matches the reference predictions on 3,277 synthetic inputs`, () => {
     assert.equal(fixture.x.length, PARITY_CHECKS.extended_cases);
     assert.deepEqual(model[key].features, fixture.features);
     let worst = 0;

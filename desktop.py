@@ -39,6 +39,7 @@ import socketserver
 import stat
 import sys
 import threading
+import time
 import urllib.parse
 import webbrowser
 from pathlib import Path
@@ -280,7 +281,42 @@ def _console_safe() -> None:
             pass
 
 
-def main(argv: list[str] | None = None, web_dir: Path = WEB_DIR) -> int:
+# Shutdown requests: Ctrl+C (SIGINT), SIGTERM, and Ctrl+Break on Windows (SIGBREAK).
+STOP_SIGNALS = ("SIGINT", "SIGTERM", "SIGBREAK")
+
+
+def _handle_stop_requests() -> tuple[list[bool], dict]:
+    """Make every shutdown request only record that it happened; return that record and the previous handlers.
+
+    Nothing is raised asynchronously, so a request can neither interrupt the announcement or the clean-up
+    nor be lost in between, and repeated requests change nothing. The handler only sets a list item: it
+    must not take a lock (as threading.Event.set does), because it runs in the main thread between any two
+    instructions, possibly while that thread already holds the lock.
+    """
+    requested = [False]
+
+    def request_stop(signum, frame):
+        requested[0] = True
+
+    previous = {}
+    for name in STOP_SIGNALS:
+        if hasattr(signal, name):
+            try:
+                previous[name] = signal.signal(getattr(signal, name), request_stop)
+            except (ValueError, OSError):  # not the main thread, or not supported here
+                pass
+    return requested, previous
+
+
+def _restore_handlers(previous: dict) -> None:
+    for name, handler in previous.items():
+        try:
+            signal.signal(getattr(signal, name), handler)
+        except (ValueError, OSError, TypeError):  # TypeError: a handler installed outside Python
+            pass
+
+
+def main(argv: list[str] | None = None, web_dir: Path = WEB_DIR, *, restore_signals: bool = True) -> int:
     parser = argparse.ArgumentParser(
         description="Launch Diabetes Data Analysis locally, without an internet connection or the original dataset.",
         epilog="Press Ctrl+C to stop the local server.",
@@ -289,6 +325,18 @@ def main(argv: list[str] | None = None, web_dir: Path = WEB_DIR) -> int:
     args = parser.parse_args(argv)
     _console_safe()
 
+    # Installed before anything starts, so a request at any later moment is honoured. When run as a
+    # script, the handlers stay until the process ends: restoring the default Ctrl+C handler would reopen a
+    # window in which a late Ctrl+C ends the process with a traceback.
+    requested, previous = _handle_stop_requests()
+    try:
+        return _run(args, web_dir, requested)
+    finally:
+        if restore_signals:
+            _restore_handlers(previous)
+
+
+def _run(args: argparse.Namespace, web_dir: Path, requested: list[bool]) -> int:
     try:
         files = load_files(web_dir)
     except MissingFilesError as err:
@@ -305,43 +353,22 @@ def main(argv: list[str] | None = None, web_dir: Path = WEB_DIR) -> int:
         print(f"Could not start the local server on {HOST}: {err}", file=sys.stderr)
         return 3
 
-    stop = threading.Event()
     thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.2}, daemon=True)
     thread.start()
-    print(f"Diabetes Data Analysis is running locally at {server.url}", flush=True)
-    print("Press Ctrl+C to stop the local server.", flush=True)
-
-    previous = {}
-    for name in ("SIGTERM", "SIGBREAK"):  # SIGBREAK: Ctrl+Break on Windows
-        if hasattr(signal, name):
-            try:
-                previous[name] = signal.signal(getattr(signal, name), lambda *_: stop.set())
-            except (ValueError, OSError):  # not the main thread, or not supported here
-                pass
     try:
+        print(f"Diabetes Data Analysis is running locally at {server.url}", flush=True)
+        print("Press Ctrl+C to stop the local server.", flush=True)
         if not args.no_browser:
             open_browser(server.url)
-        while not stop.wait(0.5):  # short waits keep Ctrl+C responsive on every platform
-            pass
-    except KeyboardInterrupt:
-        pass
+        while not requested[0]:
+            time.sleep(0.2)  # a request is noticed within 0.2 s
     finally:
-        # A second Ctrl+C while stopping must not interrupt the clean-up.
-        try:
-            previous.setdefault("SIGINT", signal.signal(signal.SIGINT, signal.SIG_IGN))
-        except (ValueError, OSError):
-            pass
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
-        for name, handler in previous.items():
-            try:
-                signal.signal(getattr(signal, name), handler)
-            except (ValueError, OSError, TypeError):
-                pass
     print("Local server stopped.", flush=True)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(restore_signals=False))

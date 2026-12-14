@@ -7,7 +7,7 @@ import { framed } from './compare-charts.js';
 import { CONTENT } from './content.js';
 import { ABBR, DASH, KEYS, LINE_WIDTH, SYMBOL, glyph, lineSample } from './identity.js';
 import { displayPercent } from './models.js';
-import { computeCurves, estimatesAt, heldKey } from './sensitivity-data.js';
+import { computeCurves, estimatesAt, fanTicks, heldKey } from './sensitivity-data.js';
 import { featureLabel, isGreek, locale, modelName, num, pick, t } from './i18n.js';
 
 const Plot = globalThis.Plot;
@@ -16,6 +16,8 @@ const DECIMALS = { blood_glucose_level: 0, HbA1c_level: 1, age: 0, bmi: 1 };
 const UNITS = { age: ['years', 'έτη'], bmi: ['kg/m²', 'kg/m²'], HbA1c_level: ['%', '%'], blood_glucose_level: ['mg/dL', 'mg/dL'] };
 const SHORT = { age: 'Age', bmi: 'BMI', HbA1c_level: 'HbA1c', blood_glucose_level: 'Blood glucose' };
 const CACHE_LIMIT = 24;
+const MARGIN_LEFT = 46; // the chart's left margin; MARGIN_X is both margins together
+const MARGIN_X = 60;
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -112,7 +114,12 @@ export function setupSensitivity(data) {
     if (lab) {
       const gaps = lab.gaps.filter((g) => g.status === 'transition');
       marks.push(Plot.rect(gaps, { x1: 'lo', x2: 'hi', y1: below, y2: 1, fill: c.soft, fillOpacity: 0.16, className: 'mark-gap' }));
-      marks.push(Plot.ruleX(lab.values, { x: (d) => d, y1: below + 0.01, y2: below + 0.065, stroke: c.ink, strokeWidth: 1.5, className: 'mark-recorded' }));
+      // One tick per recorded value, its foot at the exact value. Where values lie closer together than
+      // the chart can show apart (e.g. 158, 159 and 160 mg/dL on a phone), the tops of their ticks fan
+      // out to a readable spacing, so every value stays visible and none is dropped or moved.
+      marks.push(Plot.link(fanTicks(lab.values, curves.lo, curves.hi, width - MARGIN_X), {
+        x1: 'x', x2: 'top', y1: below + 0.01, y2: below + 0.065, stroke: c.ink, strokeWidth: 1.5, className: 'mark-recorded',
+      }));
       // S8: the isolated value's tooltip (an SVG <title>) explains the marker.
       marks.push(Plot.dot(lab.isolated_values, { x: (d) => d, y: -0.05, symbol: 'diamond2', r: 4.5, stroke: c.ink, strokeWidth: 1.5, fill: c.surface, className: 'mark-isolated', title: () => CONTENT.S8() }));
     }
@@ -130,7 +137,7 @@ export function setupSensitivity(data) {
     for (const k of KEYS) marks.push(Plot.dot([{ x: now.x, y: now[k] }], { x: 'x', y: 'y', symbol: () => SYMBOL[k], fill: c.models[k], r: 5, stroke: c.surface, strokeWidth: 1.5, className: `marker-${k}` }));
     const fmt = (d) => `${num(d * 100)}%`;
     return Plot.plot({
-      ...base(c, width), marginLeft: 46, marginRight: 14, marginTop: 10, marginBottom: 28,
+      ...base(c, width), marginLeft: MARGIN_LEFT, marginRight: MARGIN_X - MARGIN_LEFT, marginTop: 10, marginBottom: 28,
       height: Math.round(Math.min(380, Math.max(260, width * 0.62))),
       x: { domain: [curves.lo, curves.hi], label: null, ticks: Math.max(4, Math.floor(width / 80)), tickSize: 0, tickPadding: 6 },
       y: { domain: [below, 1], label: null, grid: true, ticks: [0, 0.25, 0.5, 0.75, 1], tickFormat: fmt },

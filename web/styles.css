@@ -105,6 +105,10 @@ p { margin: 0 0 1em; max-width: 62ch; }
 .topbar nav { display: flex; align-items: center; gap: 1.75rem; margin-left: auto; }
 .topbar nav a { color: var(--ink-soft); white-space: nowrap; }
 .home-link:hover, .brand:hover, .topbar nav a:hover { color: var(--accent); }
+/* Overflow cue for the sideways-scrolling section links (narrow screens; classes set in app.js). */
+.topbar nav.more-end { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
+.topbar nav.more-start { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem); mask-image: linear-gradient(to right, transparent, #000 2.5rem); }
+.topbar nav.more-start.more-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
 .topbar nav a[hreflang], .theme-toggle {
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px;
   background: var(--surface-2); border: 1px solid var(--control); border-radius: 6px;
@@ -162,6 +166,9 @@ select:hover, input[type="number"]:hover { border-color: var(--accent); }
   border-left: 5px solid var(--c); border-radius: 0 8px 8px 0;
 }
 .cluster-list strong { display: block; font-weight: 600; }
+/* In the grouping section the three group cards sit in a row below the text and the chart (one column
+   on narrow screens), so neither column is left with a tall empty space beside the other. */
+.block > .cluster-list { grid-column: 1 / -1; margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .cluster-list span { color: var(--ink-soft); font-size: .95rem; }
 
 .metrics {
@@ -304,10 +311,11 @@ input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: va
 }
 @media (max-width: 860px) {
   .block, .predict-grid { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .block > .cluster-list { grid-template-columns: minmax(0, 1fr); }
   .topbar { flex-wrap: wrap; row-gap: .25rem; padding-top: .5rem; padding-bottom: .5rem; }
   .theme-toggle { margin-left: auto; }
   /* Section links scroll sideways on narrow screens; the language switch leads the row so it is never scrolled out of view. */
-  .topbar nav { order: 3; flex-basis: 100%; margin-left: 0; overflow-x: auto; gap: 1.25rem; padding: .5rem 8px; margin: -.4rem -8px 0; }
+  .topbar nav { order: 3; flex-basis: 100%; margin-left: 0; overflow-x: auto; gap: 1.25rem; padding: .5rem 8px; margin: -.4rem -8px 0; scroll-padding-inline: 2.5rem; }
   .topbar nav a[hreflang] { order: -1; }
   html { scroll-padding-top: 8rem; }
 }
@@ -316,7 +324,7 @@ input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: va
 @media (min-width: 861px) and (max-width: 980px) {
   .topbar:lang(el) { flex-wrap: wrap; row-gap: .25rem; padding-top: .5rem; padding-bottom: .5rem; }
   .topbar:lang(el) .theme-toggle { margin-left: auto; }
-  .topbar:lang(el) nav { order: 3; flex-basis: 100%; margin-left: 0; overflow-x: auto; gap: 1.25rem; padding: .5rem 8px; margin: -.4rem -8px 0; }
+  .topbar:lang(el) nav { order: 3; flex-basis: 100%; margin-left: 0; overflow-x: auto; gap: 1.25rem; padding: .5rem 8px; margin: -.4rem -8px 0; scroll-padding-inline: 2.5rem; }
   .topbar:lang(el) nav a[hreflang] { order: -1; }
   html:lang(el) { scroll-padding-top: 8rem; }
 }

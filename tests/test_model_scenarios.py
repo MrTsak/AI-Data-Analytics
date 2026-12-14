@@ -22,9 +22,11 @@ from tests.conftest import WEB_DATA, lr_predict_from_json
 
 FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "model_scenarios.json").read_text())
 CASES = FIXTURE["cases"]
-# Exported leaf values carry 8 decimals, so the forest's average can differ from scikit-learn by about
-# 1e-10; the logistic regression and the GAM differ only by float rounding. All are far inside the
-# README's 0.000001 parity rule.
+# Enforced tolerances for these scenario cases (absolute predicted-probability differences). Exported leaf
+# values carry 8 decimals, so the exported forest can differ slightly from scikit-learn; the logistic
+# regression (against scikit-learn) and the GAM (against its Python reference implementation, MonoRampGAM in
+# analysis/gam.py) differ only by float rounding. The 198 published parity cases use an absolute
+# predicted-probability difference bound of 1e-6.
 RF_TOLERANCE = 1e-9
 LR_TOLERANCE = 1e-12
 GAM_TOLERANCE = 1e-12

@@ -49,8 +49,8 @@ def _r(x, nd=4):
 
 
 def export_summary(ds: Dataset, res: ModelResults) -> dict:
-    # "best" and "best_auc" are read by the current two-model dashboard (MODEL_NAMES only). They are
-    # kept until the three-model interface replaces it and make no claim about the GAM.
+    # "best" and "best_auc" are compatibility fields kept in the frozen exports; the web application does
+    # not read them. They are computed over MODEL_NAMES only and make no claim about the GAM.
     return {
         "n_original": ds.n_original, "n_duplicates": ds.n_duplicates,
         "n_other_gender": ds.n_other_gender, "n_rows": len(ds.raw),
@@ -174,7 +174,7 @@ def export_models(res: ModelResults, cfg: dict) -> dict:
             "lower_is_better": ["brier", "log_loss", "ece", "mce"],
             "lr_source": "published model_lr.json (not refitted)" if res.lr_frozen else "fitted on this dataset",
         },
-        # Kept for the current two-model dashboard; computed over Random Forest and Logistic Regression only.
+        # Compatibility field (not read by the web application); computed over Random Forest and Logistic Regression only.
         "best": res.best,
         "importances": dict(zip(FEATURES, _r(res.rf.feature_importances_))),
         "importance_method": "Random Forest mean decrease in impurity (training partition)",

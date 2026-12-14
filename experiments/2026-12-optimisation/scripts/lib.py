@@ -2,7 +2,7 @@
 
 Reads an isolated copy of AI-Data-Analytics master 7095b72 (../upstream, via git archive) and the private
 local dataset (upstream/data/sample.csv, a symlink, never copied or published). Writes only inside
-/home/user/model-experiments. Production models and exports are never touched.
+model-experiments/. Production models and exports are never touched.
 """
 import json, pickle, sys, hashlib, gzip
 from pathlib import Path

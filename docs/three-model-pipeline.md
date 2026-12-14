@@ -71,9 +71,10 @@ The test partition was examined during the earlier investigation of the publishe
 the single held-out check of the frozen candidates. No setting was tuned or chosen on it, but it is not an
 independent external validation set.
 
-`models.json` keeps `best` (and `summary.json` keeps `best` and `best_auc`) for the current two-model
-dashboard. They are computed over Random Forest and Logistic Regression only, and will be removed when the
-three-model interface replaces that dashboard.
+The legacy "best" and "best_auc" fields are retained for compatibility with the historical two-model
+implementation. They are calculated over Logistic Regression and Random Forest only and are not used by the
+current web application. They do not represent a comparison with the Generalised Additive Model. These fields
+remain in the frozen exports to preserve artifact integrity and reproducibility.
 
 ### Exact curves and permutation importance
 
@@ -113,6 +114,14 @@ website's input grid (glucose 80–300 in steps of 1, HbA1c 3.5–9.0 in steps o
   the gap's two ends.
 
 Each model is varied through its own evaluator. No model's coefficients are applied to another model.
+
+## Probability-parity references
+
+The probability-parity fixtures record the Python reference predictions that the browser evaluators must
+reproduce: scikit-learn's `predict_proba` for Logistic Regression and Random Forest, and the project's own
+`analysis.gam.MonoRampGAM` for the GAM. The descriptive `about` strings in `tests/fixtures/model_scenarios.json` and `parity_extended.json` were
+written when the fixtures were generated and describe all three references as scikit-learn. The fixtures
+are frozen, so they are not regenerated to correct that description.
 
 ## Coverage metadata (`web/data/coverage.json`, coverage-v1)
 

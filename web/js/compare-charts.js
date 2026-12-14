@@ -101,7 +101,9 @@ export function prChart(curves, names, width, baselineLabel) {
   const P = curves.positives;
   const prevalence = P / (P + curves.negatives);
   const marks = [Plot.ruleY([prevalence], { stroke: c.soft, strokeDasharray: '2 4', strokeWidth: 1, className: 'mark-baseline' }),
-    Plot.text([{ x: 1, y: prevalence }], { x: 'x', y: 'y', text: () => baselineLabel, textAnchor: 'end', dy: -8, fill: c.soft })];
+    // The label sits at the left end of the baseline: there every curve is at the top of the chart, while
+    // at the right end (recall 1) all three curves fall to the baseline and would run through the label.
+    Plot.text([{ x: 0, y: prevalence }], { x: 'x', y: 'y', text: () => baselineLabel, textAnchor: 'start', dx: 4, dy: -8, fill: c.soft, className: 'mark-baseline-label' })];
   const at = [];
   names.forEach((name, i) => {
     const k = KEYS[i];

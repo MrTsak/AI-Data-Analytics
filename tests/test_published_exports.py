@@ -87,7 +87,7 @@ def test_metrics_are_consistent_with_confusion_matrices():
         assert mm["accuracy"] == round((tp + tn) / test_size, 6), name
         assert mm["f1"] == round(2 * tp / (2 * tp + fp + fn), 6), name
     assert positives == {m["evaluation"]["test_positives"]}, "every model is evaluated on the same test set"
-    # "best" is kept for the current two-model dashboard only, over its two models.
+    # "best" is a compatibility field computed over the two historical models only.
     best = max(MODEL_NAMES, key=lambda n: m["metrics"][n]["auc"])
     assert m["best"] == s["best"] == best
     assert s["best_auc"] == round(m["metrics"][best]["auc"], 4)

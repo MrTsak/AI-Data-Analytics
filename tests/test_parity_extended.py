@@ -1,6 +1,8 @@
-"""Exports against scikit-learn on 3,277 synthetic inputs (tests/fixtures/parity_extended.json).
+"""Exports against the reference predictions on 3,277 synthetic inputs (tests/fixtures/parity_extended.json).
 
-The expected values are scikit-learn outputs recorded by scripts/build_fixtures.py; the published JSON
+The expected values were recorded by scripts/build_fixtures.py: scikit-learn predict_proba for Logistic
+Regression and Random Forest, and the Python reference implementation (MonoRampGAM in analysis/gam.py) for
+the GAM. (The fixture's own "about" text calls all three "scikit-learn outputs".) The published JSON
 models are evaluated with the reference evaluators in analysis/exported.py, which mirror the browser.
 tests/js/parity-extended.test.mjs runs the same inputs through the JavaScript evaluators.
 """
@@ -16,7 +18,8 @@ from tests.conftest import WEB_DATA, assert_parity
 
 FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "parity_extended.json").read_text())
 X = np.array(FIXTURE["x"])
-# Leaf values are exported with 8 decimals, so the forest can differ from scikit-learn by about 1e-9.
+# The extended parity cases use model-specific absolute predicted-probability tolerances of 1e-12 for
+# Logistic Regression and GAM, and 1e-8 for Random Forest (leaf values are exported with 8 decimals).
 TOLERANCE = {"lr": 1e-12, "rf": 1e-8, "gam": 1e-12}
 
 

@@ -172,7 +172,7 @@ const STATE = () => {
     computations: Number(document.getElementById('sensitivity').dataset.computations),
     label: svg.getAttribute('aria-label'),
     role: svg.getAttribute('role'),
-    recorded: chart.querySelectorAll('g.mark-recorded line').length,
+    recorded: chart.querySelectorAll('g.mark-recorded path').length,
     isolated: chart.querySelectorAll('g.mark-isolated path').length,
     gaps: chart.querySelectorAll('g.mark-gap rect').length,
     current_rules: chart.querySelectorAll('g.mark-current line').length,

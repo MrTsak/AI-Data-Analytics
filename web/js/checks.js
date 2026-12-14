@@ -4,5 +4,5 @@
 export const PARITY_CHECKS = {
   published_cases: 198, // web/data/parity.json
   extended_cases: 3277, // tests/fixtures/parity_extended.json
-  tolerance: { lr: 1e-12, rf: 1e-8, gam: 1e-12 }, // largest allowed |JavaScript − scikit-learn|
+  tolerance: { lr: 1e-12, rf: 1e-8, gam: 1e-12 }, // Largest allowed absolute difference between JavaScript predictions and their Python reference predictions.
 };

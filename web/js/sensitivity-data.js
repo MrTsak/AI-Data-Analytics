@@ -127,3 +127,40 @@ export function estimatesAt(models, profile, feature, x) {
 export function heldKey(profile, feature) {
   return JSON.stringify(Object.keys(profile).sort().filter((k) => k !== feature).map((k) => [k, profile[k]])) + feature;
 }
+
+/** Recorded-value ticks for a chart whose plot area is `plotWidth` pixels wide over [lo, hi]. Each tick's
+ *  foot stays at its exact value (`x`). Values closer together than `minGap` pixels are grouped, and the
+ *  tops of their ticks (`top`) are spread evenly around the group's mean so that they are `minGap` apart,
+ *  kept inside [lo, hi]. Values with room keep straight ticks (`top === x`). Nothing is dropped. */
+export function fanTicks(values, lo, hi, plotWidth, minGap = 3.5) {
+  const scale = plotWidth / (hi - lo);
+  const sorted = [...values].sort((a, b) => a - b);
+  const px = sorted.map((v) => (v - lo) * scale);
+  const groups = [];
+  const place = (g) => {
+    const mean = g.px.reduce((a, b) => a + b, 0) / g.px.length;
+    const span = (g.px.length - 1) * minGap;
+    g.left = Math.min(Math.max(mean - span / 2, 0), Math.max(plotWidth - span, 0));
+  };
+  for (const p of px) {
+    const g = { px: [p] };
+    place(g);
+    groups.push(g);
+    // Merge with the group before while the two would come closer than minGap.
+    while (groups.length > 1) {
+      const b = groups[groups.length - 1];
+      const a = groups[groups.length - 2];
+      if (b.left - (a.left + (a.px.length - 1) * minGap) >= minGap - 1e-9) break;
+      groups.splice(-2, 2, { px: [...a.px, ...b.px] });
+      place(groups[groups.length - 1]);
+    }
+  }
+  const out = [];
+  for (const g of groups) {
+    g.px.forEach((_, i) => {
+      const x = sorted[out.length];
+      out.push({ x, top: g.px.length === 1 ? x : lo + (g.left + i * minGap) / scale });
+    });
+  }
+  return out;
+}
