@@ -31,8 +31,17 @@ object-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'
 - **Styles.** `style-src` allows the stylesheet and the one `<style>` element that Observable Plot adds when
   it draws a chart, by its hash. Inline `style="…"` attributes are blocked, so scripts set styles through
   `element.style`, which the policy allows.
-- **Referrer.** `<meta name="referrer" content="strict-origin-when-cross-origin">` sends other sites only
-  the origin, never the page address.
+- **Referrer.** `<meta name="referrer" content="strict-origin-when-cross-origin">` sets what the browser
+  sends in the `Referer` header:
+  - **Same-origin requests** (the application's own files) carry the full page address.
+  - **Cross-origin requests** carry only the origin (scheme, host and port), without the path or query.
+    The application makes no cross-origin requests; this applies only to links the user follows to other
+    sites.
+  - **HTTPS-to-HTTP downgrades** carry no referrer at all.
+
+  The offline launcher also sends `Referrer-Policy: no-referrer` with every response. In Chromium, the
+  `<meta>` tag replaces that policy once the page is parsed, so the page's own requests follow
+  `strict-origin-when-cross-origin`.
 - **Meta-tag limits.** A policy in a `<meta>` tag cannot set `frame-ancestors`, violation reporting or
   `sandbox`, and it cannot replace headers such as HSTS. The offline launcher sends
   `frame-ancestors 'none'` and its other security headers itself (`SECURITY_HEADERS` in `desktop.py`).
@@ -61,8 +70,13 @@ object-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'
 ## Trusted Types
 
 The policy contains `require-trusted-types-for 'script'` and `trusted-types 'none'`: Trusted Types are
-required, and no policy may be created. In browsers that enforce Trusted Types, this blocks every
-HTML-string write to the page, such as `innerHTML`.
+required, and no policy may be created. In browsers that enforce Trusted Types, the directives apply at the
+injection sinks that the Trusted Types specification covers: for example, assigning a string to `innerHTML`
+or `outerHTML`, calling `insertAdjacentHTML` or `document.write`, or setting a script element's `src` or
+text. A plain string passed to a covered sink is rejected with an error, and because no policy may be
+created, no trusted value can be made either. Writes that are not covered sinks, such as `textContent` on
+ordinary (non-script) elements, are not affected. Trusted Types are one layer of protection: the static
+checks in `tests/js/csp.test.mjs` and the rest of the policy still matter.
 
 - **Building the page.** The scripts use DOM methods (`createElement`, `replaceChildren`, `append`) and
   `textContent`. They never use HTML strings.
