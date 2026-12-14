@@ -162,7 +162,9 @@ async function checkPage(browser, name, base, mode, lang) {
       await link.scrollIntoViewIfNeeded();
       const count = external.length;
       const popup = (await link.getAttribute('target')) === '_blank' ? context.waitForEvent('page') : null;
-      await link.click();
+      // The destination is awaited explicitly below; Playwright's own wait for
+      // scheduled navigations can stall in Firefox when the link opens a new tab.
+      await link.click({ noWaitAfter: true });
       const opened = popup ? await popup : null;
       await (opened ?? page).waitForURL((u) => u.href.startsWith(new URL(href).origin), { timeout: 15000 });
       const req = external.slice(count).find((r) => r.navigation && r.url.startsWith(new URL(href).origin));
