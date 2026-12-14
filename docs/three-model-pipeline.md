@@ -115,6 +115,14 @@ website's input grid (glucose 80–300 in steps of 1, HbA1c 3.5–9.0 in steps o
 
 Each model is varied through its own evaluator. No model's coefficients are applied to another model.
 
+## Probability-parity references
+
+The probability-parity fixtures record the Python reference predictions that the browser evaluators must
+reproduce: scikit-learn's `predict_proba` for Logistic Regression and Random Forest, and the project's own
+`analysis.gam.MonoRampGAM` for the GAM. The descriptive `about` strings in `tests/fixtures/model_scenarios.json` and `parity_extended.json` were
+written when the fixtures were generated and describe all three references as scikit-learn. The fixtures
+are frozen, so they are not regenerated to correct that description.
+
 ## Coverage metadata (`web/data/coverage.json`, coverage-v1)
 
 Computed from the training partition only. Statuses, rules and the cell layout are documented in
