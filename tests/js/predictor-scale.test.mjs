@@ -1,5 +1,5 @@
-// The prediction cards, their colours, the scale segments, the scale labels and the markers must
-// all tell the same story. Runs the four reported scenarios in English and Greek, light and dark
+// The three model rows, their colours, the scale segments, the scale labels and the three lane
+// markers must all tell the same story. Runs the four reported scenarios in English and Greek, light and dark
 // themes, at six widths, in Chromium, Firefox and WebKit (Firefox and WebKit are required in CI).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,13 +43,15 @@ const prior = JSON.parse(readFileSync(`${web}data/summary.json`, 'utf8')).positi
 const scenarios = JSON.parse(readFileSync(new URL('../fixtures/model_scenarios.json', import.meta.url))).cases
   .filter((c) => c.reported);
 const WIDTHS = [1440, 1280, 1024, 768, 390, 320];
+const MODELS = [['Logistic Regression', 'lr'], ['Random Forest', 'rf'], ['Monotone piecewise-linear GAM', 'gam']];
 const LANG = {
   en: {
     path: '',
     bands: { Low: 'Low', Moderate: 'Moderate', High: 'High' },
     noInfo: 'No info',
+    names: ['Logistic Regression', 'Random Forest', 'Generalised Additive Model'],
     heading: 'Understanding the model estimates',
-    note: 'Random Forest predictions may change sharply when an input crosses a learned decision threshold. This behaviour reflects gaps and labelling patterns in the training dataset rather than sudden changes in medical risk. The displayed percentages and categories are educational model outputs, not clinically validated risk estimates.',
+    note: 'Random Forest estimates may change abruptly when an input crosses a learned decision threshold. The Generalised Additive Model assumes gradual transitions between recorded values, even where no training observations exist. These differences reflect the models\' structure and the limitations of the training dataset, rather than sudden changes in medical risk. The displayed percentages and categories are educational model outputs, not clinically validated risk estimates.',
     disclaimer: /have not been clinically validated/,
     shown: (s) => s,
   },
@@ -57,8 +59,9 @@ const LANG = {
     path: 'el/',
     bands: { Low: 'Χαμηλή', Moderate: 'Μέτρια', High: 'Υψηλή' },
     noInfo: 'Χωρίς στοιχεία',
+    names: ['Λογιστική Παλινδρόμηση', 'Random Forest', 'Γενικευμένο Προσθετικό Μοντέλο'],
     heading: 'Κατανόηση των εκτιμήσεων των μοντέλων',
-    note: 'Οι εκτιμήσεις του Random Forest ενδέχεται να μεταβάλλονται απότομα όταν μια τιμή εισόδου υπερβαίνει ένα όριο που έχει μάθει το μοντέλο κατά την εκπαίδευσή του. Η συμπεριφορά αυτή αντανακλά κενά και μοτίβα στην επισήμανση των δεδομένων εκπαίδευσης και όχι απότομες μεταβολές του πραγματικού κινδύνου εμφάνισης διαβήτη. Τα ποσοστά και οι κατηγορίες παρουσιάζονται για εκπαιδευτικούς σκοπούς και δεν αποτελούν κλινικά επικυρωμένες εκτιμήσεις κινδύνου.',
+    note: 'Οι εκτιμήσεις του Random Forest ενδέχεται να μεταβάλλονται απότομα όταν μια τιμή εισόδου υπερβαίνει ένα όριο που έχει μάθει το μοντέλο κατά την εκπαίδευσή του. Το Γενικευμένο Προσθετικό Μοντέλο υποθέτει ομαλές μεταβάσεις μεταξύ καταγεγραμμένων τιμών, ακόμη και όταν δεν υπάρχουν ενδιάμεσες παρατηρήσεις στα δεδομένα εκπαίδευσης. Οι διαφορές αυτές αντανακλούν τη δομή των μοντέλων και τους περιορισμούς των δεδομένων εκπαίδευσης και όχι απότομες μεταβολές του πραγματικού κινδύνου εμφάνισης διαβήτη. Τα ποσοστά και οι κατηγορίες παρουσιάζονται για εκπαιδευτικούς σκοπούς και δεν αποτελούν κλινικά επικυρωμένες εκτιμήσεις κινδύνου.',
     disclaimer: /Δεν έχουν επικυρωθεί κλινικά/,
     shown: (s) => s.replace('.', ','),
   },
@@ -79,7 +82,7 @@ async function launchAll() {
 
 // Everything the visitor sees in the result column, measured in the page.
 const READ = () => {
-  const rect = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width }; };
+  const rect = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width, top: r.top, bottom: r.bottom }; };
   const textRect = (e) => { const r = document.createRange(); r.selectNodeContents(e); return rect(r); };
   const track = document.querySelector('.scale-track');
   return {
@@ -94,12 +97,14 @@ const READ = () => {
       label: c.querySelector('.readout-band').textContent,
       colour: getComputedStyle(c.querySelector('.readout-value')).color,
       labelColour: getComputedStyle(c.querySelector('.readout-band')).color,
-      border: getComputedStyle(c).borderTopColor,
+      border: getComputedStyle(c).borderLeftColor,
     }])),
-    markers: {
-      'Random Forest': (() => { const m = document.querySelector('.marker.rf'); const r = rect(m); return { band: m.dataset.band, x: r.left + r.width / 2 }; })(),
-      'Logistic Regression': (() => { const m = document.querySelector('.marker.lr'); const r = rect(m); return { band: m.dataset.band, x: r.left + r.width / 2 }; })(),
-    },
+    markers: Object.fromEntries([...document.querySelectorAll('.readout')].map((c) => {
+      const m = document.querySelector(`.marker.${c.dataset.key}`);
+      const r = m.getBoundingClientRect();
+      return [c.dataset.model, { band: m.dataset.band, x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left, right: r.right }];
+    })),
+    plot: rect(document.querySelector('.scale-plot')),
     predict: { ...rect(document.querySelector('#predict')), overflowing: [...document.querySelectorAll('#predict *')]
       .filter((e) => e.getBoundingClientRect().right > document.querySelector('#predict').getBoundingClientRect().right + 0.5)
       .map((e) => e.className || e.tagName) },
@@ -139,6 +144,8 @@ test('cards, colours, scale segments, labels and markers agree in every language
                 && Boolean(document.querySelector('.drivers').compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING);
             }), `${where0}: note follows the results`);
             assert.match(await page.textContent('#predict .disclaimer'), L.disclaimer);
+            // The approved display names (content inventory P1); the metadata keeps the full technical name.
+            assert.deepEqual(await page.$$eval('.readout-name', (els) => els.map((e) => e.textContent)), L.names, `${where0}: model names`);
 
             for (const width of WIDTHS) {
               await page.setViewportSize({ width, height: 900 });
@@ -163,19 +170,28 @@ test('cards, colours, scale segments, labels and markers agree in every language
                 assert.deepEqual(s.labels.map((l) => [l.band, l.text]), Object.entries(L.bands), `${where}: labels`);
                 s.labels.forEach((l, i) => {
                   assert.ok(Math.abs(l.left - s.segments[i].left) <= 1 && Math.abs(l.width - s.segments[i].width) <= 1, `${where}: ${l.band} label spans its segment`);
-                  if (i) assert.ok(s.labels[i - 1].text_.right <= l.text_.left, `${where}: ${s.labels[i - 1].band} and ${l.band} labels overlap`);
+                  // Labels never overlap: side by side, or the middle one on a second row below the others.
+                  if (i) {
+                    const a = s.labels[i - 1].text_, b = l.text_;
+                    assert.ok(a.right <= b.left || a.bottom <= b.top || b.bottom <= a.top, `${where}: ${s.labels[i - 1].band} and ${l.band} labels overlap`);
+                  }
                 });
                 assert.ok(s.labels[0].text_.left >= s.track.left - 0.5 && s.labels.at(-1).text_.right <= s.track.right + 0.5, `${where}: labels inside the scale`);
 
                 // Cards, colours and markers: one category per model, shown the same way everywhere.
-                for (const [model, prob] of [['Random Forest', c.rf], ['Logistic Regression', c.lr]]) {
+                assert.deepEqual(Object.keys(s.cards), MODELS.map(([m]) => m), `${where}: one row per model, in the fixed order`);
+                for (const [model, key] of MODELS) {
+                  const prob = c[key];
                   const want = riskBand(prob, prior);
                   const card = s.cards[model];
                   const marker = s.markers[model];
                   const seg = s.segments.find((g) => g.band === want);
                   assert.equal(card.band, want, `${where}: ${model} card category`);
-                  // Two decimals; none of these scenarios is near a category edge, so this is plain rounding.
-                  assert.equal(card.value, L.shown(`${(Math.round(prob * 10000) / 100).toFixed(2)}%`), `${where}: ${model} value`);
+                  // Two decimals; none of these scenarios is near a category edge, so this is plain rounding,
+                  // except at the ends of the scale, where the page shows ">99.99%" and "<0.01%" (models.test.mjs).
+                  const plain = `${(Math.round(prob * 10000) / 100).toFixed(2)}%`;
+                  const shownWant = prob >= 0.99995 ? '>99.99%' : prob < 0.00005 ? '<0.01%' : plain;
+                  assert.equal(card.value, L.shown(shownWant), `${where}: ${model} value`);
                   assert.ok(card.valueFits, `${where}: ${model} value fits its card`);
                   assert.ok(card.label.startsWith(L.bands[want]), `${where}: ${model} card label "${card.label}"`);
                   assert.equal(marker.band, want, `${where}: ${model} marker category`);
@@ -184,7 +200,12 @@ test('cards, colours, scale segments, labels and markers agree in every language
                   assert.equal(card.colour, seg.colour, `${where}: ${model} value colour matches its segment`);
                   assert.equal(card.labelColour, seg.colour, `${where}: ${model} label colour matches its segment`);
                   assert.equal(card.border, seg.colour, `${where}: ${model} card border matches its segment`);
+                  // Markers are drawn whole inside the scale, even at exactly 0% or 100%.
+                  assert.ok(marker.left >= s.plot.left - 0.5 && marker.right <= s.plot.right + 0.5, `${where}: ${model} marker clipped`);
                 }
+                // One lane per model, in the row order, so equal estimates never hide each other.
+                const ys = MODELS.map(([m]) => s.markers[m].y);
+                ys.forEach((y, i) => { if (i) assert.ok(y - ys[i - 1] >= 16, `${where}: lanes ${i - 1} and ${i} overlap`); });
 
                 // The prediction section fits the screen at every width.
                 assert.ok(s.predict.right <= s.viewport + 0.5, `${where}: prediction section wider than the screen`);

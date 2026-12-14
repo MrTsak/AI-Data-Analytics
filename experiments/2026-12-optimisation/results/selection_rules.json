@@ -1,0 +1,12 @@
+{
+  "written_before_any_search": true,
+  "data": "Production cleaning and production stratified 80/20 split (seed 42). Only the training partition (76,902 rows) is used for tuning and selection.",
+  "partitions": "RepeatedStratifiedKFold(n_splits=5, n_repeats=3, random_state=2026) on the training partition, saved in results/folds.json and reused unchanged by every candidate.",
+  "primary_metric": "mean out-of-fold log loss over the 15 folds (probabilities clipped to [1e-7, 1-1e-7])",
+  "rule_within_family": "Choose the lowest mean log loss. Among configurations within one standard error of the best (fold SD / sqrt(15)), prefer the smallest JSON export, then the fewest downward steps (>0.5 points) along glucose and HbA1c.",
+  "rf_search": "Stage 1: max_features {0.25, 0.33, 0.5, 0.67, 0.83, 1.0} x min_samples_leaf {1, 5, 10, 20, 40, 80} x max_depth {7, 10, None}; n_estimators 150, min_samples_split 8, seed 42; scored on the 5 folds of repeat 1. Stage 2: the 8 best by log loss plus the production and report configurations, scored on all 15 folds; then n_estimators 300 for the stage-2 winner.",
+  "hgb_search": "monotonic_cst +1 on glucose and HbA1c (variant B: also age, BMI, hypertension, heart disease); learning_rate {0.05, 0.1}; max_leaf_nodes {15, 31}; min_samples_leaf {20, 100}; l2_regularization {0, 1}; max_iter 500 with early stopping on an internal 10% validation split of each training fold; seed 42.",
+  "gam_search": "Smoothing/ridge strength chosen by the same 15-fold log loss; monotonicity checked numerically on the website grid.",
+  "held_out_test": "Evaluated once, after results/frozen_candidates.json is written and hashed. Not used for any tuning or selection. The same test partition was already examined in the earlier investigation, so held-out results are reported as confirmation, not as an untouched estimate.",
+  "secondary_reported_not_used_for_selection": ["ROC-AUC", "PR-AUC", "recall", "precision", "F1", "accuracy (threshold 0.5)", "Brier", "ECE (10 quantile bins, 10 uniform bins)", "fold SD", "max adjacent-step change", "sensitivity statistics", "export size", "browser speed and memory"]
+}

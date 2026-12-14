@@ -32,7 +32,7 @@ else:
 
 @pytest.fixture(scope="module", params=["synthetic", pytest.param("original", marks=pytest.mark.original_dataset)])
 def app(request):
-    import main
+    from legacy.customtkinter import main
 
     with pytest.MonkeyPatch.context() as mp:
         if request.param == "synthetic":

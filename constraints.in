@@ -1,4 +1,4 @@
 # Input for constraints.txt, the exact versions of the test environment verified on Python 3.12
 # under Linux (x86-64).
-# Regenerate constraints.txt with the command in the README's "Reproducibility" section.
+# Regenerate constraints.txt with the command in docs/maintenance.md ("Regenerating constraints.txt").
 -r requirements-dev.txt

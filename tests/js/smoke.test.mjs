@@ -7,6 +7,10 @@ import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+
+// The Random Forest's published test-set ROC-AUC as the metrics table shows it (three decimals).
+const rfAuc = JSON.parse(readFileSync(new URL('../../web/data/models.json', import.meta.url))).metrics['Random Forest'].auc.toFixed(3);
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -50,9 +54,15 @@ test('dashboard renders under a sub-path and the predictor responds', { skip: !c
     await page.goto(`http://localhost:${server.address().port}${PREFIX}`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.readout-value', { timeout: 10000 });
 
-    for (const id of ['explore-chart', 'corr-chart', 'cluster-chart', 'roc-chart', 'confusion-charts', 'importance-chart']) {
+    for (const id of ['explore-chart', 'corr-chart', 'cluster-chart', 'roc-chart', 'calibration-chart', 'importance-chart', 'sens-chart']) {
       assert.ok(await page.$(`#${id} svg`), `#${id} has a chart`);
     }
+    // The detailed analysis is drawn when opened: the precision-recall chart and three confusion matrices.
+    await page.click('#analysis > summary');
+    // The details element's toggle event draws them after the click returns: wait for the third matrix.
+    await page.locator('#confusion-charts table.cm').nth(2).waitFor({ state: 'attached', timeout: 10000 });
+    assert.ok(await page.$('#pr-chart svg'), '#pr-chart has a chart');
+    assert.equal(await page.locator('#confusion-charts table.cm').count(), 3, 'three confusion matrices');
     assert.ok(await page.$('#metrics-table tbody tr'), 'metrics table filled');
     assert.ok((await page.$$('#findings li')).length >= 4, 'findings listed');
 
@@ -66,8 +76,9 @@ test('dashboard renders under a sub-path and the predictor responds', { skip: !c
     assert.match(await rf.textContent(), /\d/, 'empty input still gives a number');
 
     // Review fixes: honest copy, no smoking in the explanation, step-aligned inputs.
+    // The legacy two-model comparison (which named a best model) is gone from the findings.
     const findings = await page.textContent('#findings');
-    assert.match(findings, /neither is suitable for medical screening/);
+    assert.doesNotMatch(findings, /slightly higher ROC-AUC than|neither is suitable/);
     assert.match(await page.textContent('#predict'), /trained on this dataset only/);
     await page.selectOption('#in-smoking', 'never');
     assert.doesNotMatch(await page.textContent('.drivers'), /smok/i);
@@ -80,7 +91,8 @@ test('dashboard renders under a sub-path and the predictor responds', { skip: !c
     // Screen readers: a short delayed summary, not the whole result on every step.
     assert.equal(await page.getAttribute('#predict-result', 'aria-live'), null);
     await page.waitForFunction(() => /Random Forest [<>]?\d/.test(document.querySelector('#predict-summary')?.textContent || ''));
-    assert.match(await page.getAttribute('.scale', 'aria-label'), /Random Forest .*%.*Logistic Regression .*%/);
+    // All three models, in the rows' fixed order.
+    assert.match(await page.getAttribute('.scale', 'aria-label'), /Logistic Regression .*%.*Random Forest .*%.*Generalised Additive Model .*%/);
 
     // Phones keep the section links.
     await page.setViewportSize({ width: 390, height: 844 });
@@ -107,20 +119,24 @@ test('Greek page renders the same charts in Greek', { skip: !chromium && 'playwr
     await page.waitForSelector('.readout-value', { timeout: 10000 });
 
     assert.equal(await page.getAttribute('html', 'lang'), 'el');
-    for (const id of ['explore-chart', 'corr-chart', 'cluster-chart', 'roc-chart', 'confusion-charts', 'importance-chart']) {
+    for (const id of ['explore-chart', 'corr-chart', 'cluster-chart', 'roc-chart', 'calibration-chart', 'importance-chart', 'sens-chart']) {
       assert.ok(await page.$(`#${id} svg`), `#${id} has a chart`);
     }
+    await page.click('#analysis > summary');
+    // The details element's toggle event draws them after the click returns: wait for the third matrix.
+    await page.locator('#confusion-charts table.cm').nth(2).waitFor({ state: 'attached', timeout: 10000 });
+    assert.equal(await page.locator('#confusion-charts table.cm').count(), 3, 'three confusion matrices');
+    assert.match(await page.textContent('#confusion-charts'), /Χωρίς διαβήτη/);
     assert.match(await page.textContent('[data-bind="hero-lede"]'), /96\.128 εγγραφές/, 'record count uses Greek separators');
     assert.match(await page.textContent('#cluster-list li strong'), /^Ομάδα 1 — /);
     assert.match(await page.textContent('#cluster-list li span'), /εγγραφές · Μέση ηλικία: 49 έτη · Μέσο BMI: 28,9/);
-    assert.match(await page.textContent('#metrics-table'), /Δείκτης αξιολόγησης/);
-    assert.match(await page.textContent('#findings'), /Το Random Forest πέτυχε/);
-    assert.match(await page.textContent('#findings'), /ιατρικό προσυμπτωματικό έλεγχο/);
+    assert.match(await page.textContent('#metrics-table'), /Μετρική/);
+    assert.doesNotMatch(await page.textContent('#findings'), /πέτυχε ελαφρώς υψηλότερο/);
     assert.equal(await page.textContent('.theme-toggle'), 'Σκούρο θέμα');
 
     // The predictor responds in Greek too.
     assert.match(await page.textContent('.readout[data-model="Random Forest"] .readout-band'), /εκτίμηση του μοντέλου/);
-    assert.match(await page.textContent('.drivers'), /^Λογιστική παλινδρόμηση:/);
+    assert.match(await page.textContent('.drivers'), /^Λογιστική Παλινδρόμηση:/);
     const rf = page.locator('.readout[data-model="Random Forest"] .readout-value');
     const before = await rf.textContent();
     await page.fill('#in-HbA1c_level', '9');
@@ -234,8 +250,8 @@ test('chart numbers follow each page language', { skip: !chromium && 'playwright
         const offenders = [...shown.chartText, ...shown.table, ...shown.readouts, shown.scale].filter((t) => decimalPoint.test(t));
         assert.deepEqual(offenders, [], 'no decimal points on the Greek page');
         assert.ok(shown.corr.includes('0,26') && !shown.corr.some((v) => v.startsWith(',')), `correlation cells keep the leading zero: ${shown.corr.slice(0, 6)}`);
-        assert.ok(shown.roc.includes('0,5'), 'ROC axis ticks use a comma');
-        assert.match(shown.table.join(' '), /0,963/);
+        assert.ok(shown.roc.includes('0,4'), 'ROC axis ticks use a comma');
+        assert.ok(shown.table.includes(rfAuc.replace('.', ',')), `Random Forest ROC-AUC ${rfAuc} shown with a decimal comma`);
         assert.match(shown.scale, /\d,\d\d%/); // two decimals with a decimal comma
         // A tooltip, as a visitor sees it.
         await page.locator('#corr-chart').scrollIntoViewIfNeeded();
@@ -246,8 +262,8 @@ test('chart numbers follow each page language', { skip: !chromium && 'playwright
         assert.match(tip, /r = 0,\d\d/, `correlation tooltip: ${tip}`);
       } else {
         assert.ok(shown.corr.includes('.26'), 'English correlation cells keep their compact form');
-        assert.ok(shown.roc.includes('0.5'), 'English ROC ticks use a point');
-        assert.match(shown.table.join(' '), /0\.963/);
+        assert.ok(shown.roc.includes('0.4'), 'English ROC ticks use a point');
+        assert.ok(shown.table.includes(rfAuc), `Random Forest ROC-AUC ${rfAuc} shown with a decimal point`);
       }
       // Every histogram bin keeps a distinct, ordered label that rounds its true edges.
       const bins = await page.evaluate(async () => {

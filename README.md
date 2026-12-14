@@ -1,550 +1,620 @@
-# Diabetes Data Analysis
+# Diabetes Prediction & Data Analytics
 
-**Machine Learning · Data Analysis · Interactive Visualisation**
+**An interactive machine learning and data analytics project with browser-based inference and an offline application.**
 
-An end-to-end educational machine learning project combining Python-based data analysis, predictive modelling and interactive browser-based visualisation.
+[![Tests](https://github.com/MrTsak/AI-Data-Analytics/actions/workflows/tests.yml/badge.svg)](https://github.com/MrTsak/AI-Data-Analytics/actions/workflows/tests.yml)
 
-Originally developed as a desktop application for a Gatehouse Awards qualification, the project was later rebuilt with a shared Python analysis pipeline and a bilingual web application that runs entirely in the browser.
+Originally developed in 2025 as a CustomTkinter application for a Gatehouse Awards qualification, this project was rebuilt and extended in 2026 into a reproducible machine learning and interactive data analytics application. It explores a diabetes dataset, compares three predictive models and demonstrates how their estimates respond to different input values.
 
-[Live application](https://tsakioan.com/projects/diabetes/) · [Greek version](https://tsakioan.com/projects/diabetes/el/) · [Portfolio](https://tsakioan.com/)
+The application combines Python-based data analysis and model development with client-side JavaScript inference, interactive visualisations and a lightweight local launcher. The web and offline versions use the same frozen model artifacts and do not require access to the original dataset during normal use.
 
-| Cleaned data records | Best test-set ROC-AUC | Browser parity test cases |
-|:---:|:---:|:---:|
-| **96,128** | **0.963** | **198** |
+> [!IMPORTANT]
+> This project is intended exclusively for educational and technical demonstration purposes. Its model estimates are not clinically validated and must not be used for medical diagnosis or clinical decision-making.
 
-![Diabetes Data Analysis dashboard](docs/screenshots/hero.png)
+## Contents
 
-> **Educational machine learning project. Not intended for medical use, diagnosis or clinical decision-making.** The results describe this dataset only and have not been clinically validated.
+- [At a glance](#at-a-glance)
+- [Live demonstration and screenshots](#live-demonstration-and-screenshots)
+- [Getting started](#getting-started)
+- [Features and analytical findings](#features-and-analytical-findings)
+- [Model performance](#model-performance)
+- [Data preparation and methodology](#data-preparation-and-methodology)
+- [Offline application and performance](#offline-application-and-performance)
+- [Architecture and technology stack](#architecture-and-technology-stack)
+- [Testing and reproducibility](#testing-and-reproducibility)
+- [Repository structure](#repository-structure)
+- [Project history](#project-history)
+- [Limitations and responsible use](#limitations-and-responsible-use)
+- [Dataset attribution](#dataset-attribution)
+- [Licence and third-party notices](#licence-and-third-party-notices)
 
-## Project overview
+## At a glance
 
-This project demonstrates the complete machine learning workflow, from data preparation and exploratory analysis to model training, evaluation and deployment in an interactive web application.
-
-The Python pipeline prepares the dataset, performs statistical analysis and clustering, trains predictive models and exports the results for use in the browser.
-
-The web application allows users to explore the dataset, compare model performance and interact with both predictive models without requiring a backend server.
-
-## Key features
-
-- Data cleaning, preprocessing and feature encoding.
-- Exploratory statistical analysis and interactive data visualisations.
-- K-means clustering with data-driven group descriptions.
-- Random Forest and Logistic Regression model comparison.
-- ROC curves, confusion matrices and feature importance visualisations.
-- Interactive model predictions calculated locally in the browser.
-- Responsive layouts with light and dark themes.
-- English and Greek language support.
-- Automated Python, JavaScript and browser testing in continuous integration.
-- Static deployment without external runtime dependencies.
-
-## Screenshots and demonstration
-
-| Interactive model predictions | Model performance comparison |
+| Item | Detail |
 |---|---|
-| ![Interactive model predictions](docs/screenshots/predictor.png) | ![Model performance comparison](docs/screenshots/models.png) |
+| Original dataset records | 100,000 |
+| Records after preprocessing | 96,128 |
+| Training / held-out test records | 76,902 / 19,226 (stratified 80/20 split) |
+| Predictive models | Logistic Regression, Random Forest and a monotone Generalised Additive Model |
+| Model selection | 15 repeated stratified cross-validation folds on the training partition |
+| Inference | In the browser, in JavaScript, from frozen JSON model exports |
+| Offline use | `python desktop.py`: Python standard library only, no third-party packages, no dataset |
+| Languages and themes | English and Greek; light and dark |
 
-| Dark theme | Mobile interface |
+No single model is presented as the best: the Random Forest and the GAM perform similarly, and each leads on different metrics (see [Model performance](#model-performance)).
+
+## Live demonstration and screenshots
+
+- [Live application (English)](https://tsakioan.com/projects/diabetes/)
+- [Live application (Greek)](https://tsakioan.com/projects/diabetes/el/)
+
+The hosted application runs entirely in the browser. No installation is required.
+
+<img src="docs/screenshots/overview-light.png" alt="The application's opening section in the light theme, with navigation links, the question &quot;What does the data show about diabetes?&quot;, a summary of the three predictive models and a disclaimer that the project is not intended for medical use.">
+
+<img src="docs/screenshots/predictor-coverage-dark.png" width="560" alt="The model-estimate results and training-data coverage notice in the dark theme for a synthetic profile with HbA1c 6.7% and blood glucose 170 mg/dL. Logistic Regression estimates 10.88%, Random Forest 2.08% and the Generalised Additive Model 30.91%. The notice explains that both input values fall in ranges with no training observations.">
+
+<img src="docs/screenshots/predictor-mobile-el.png" width="390" alt="The Greek interface on a phone, showing the three model estimates and their positions on a low-to-high scale for the default synthetic profile.">
+
+[Application gallery](docs/gallery.md)
+
+## Getting started
+
+### Run the application offline
+
+Clone the repository and start the local launcher. It needs Python 3.11 or later, and nothing else: no
+third-party packages, no dataset and no internet connection.
+
+```bash
+git clone https://github.com/MrTsak/AI-Data-Analytics.git
+cd AI-Data-Analytics
+python desktop.py
+```
+
+On Windows, `py desktop.py` also works. The launcher prints a local address such as
+`http://127.0.0.1:<port>/` and opens it in the default browser. Press **Ctrl+C** in the terminal to stop it.
+
+| Option | Effect |
 |---|---|
-| ![Data exploration in dark mode](docs/screenshots/explore-dark.png) | ![Mobile model predictions interface](docs/screenshots/phone.png) |
+| `--no-browser` | Start the local server and print its address without opening a browser |
+| `-h`, `--help` | Show the available options |
 
-**[Explore the live application](https://tsakioan.com/projects/diabetes/)**
+<img src="docs/screenshots/offline-launcher.png" alt="Composite image: terminal output of python desktop.py --no-browser reporting the local address, above the application page served from that address.">
 
-## Technology stack
+*Composite illustration showing the offline launcher's actual terminal output and the application served locally. Model inference runs entirely in the browser.*
 
-| Area | Technologies |
+### Available workflows
+
+| Workflow | What it is | Python packages | Dataset |
+|---|---|---|---|
+| Hosted web demonstration | The current application, served as a static website | None (browser only) | Not needed |
+| Local offline application | `python desktop.py`: the same web application served from this computer | None (standard library, Python 3.11+) | Not needed |
+| Python research and reproducibility pipeline | Training, evaluation, export and verification in `analysis/` and `scripts/` | `requirements.txt` | Required |
+| Preserved historical application | `python -m legacy.customtkinter.main`: the corrected 2026 version of the original CustomTkinter desktop application | `requirements-desktop.txt` and Tkinter | Required |
+| Original 2025 archival version | The original application code at the tag [`original-customtkinter-2025`](https://github.com/MrTsak/AI-Data-Analytics/tree/original-customtkinter-2025) (commit `9fe8198`; run there with `python main.py`) | As listed in that version | Required |
+
+### Set up the Python environment
+
+The research pipeline and the historical application need a Python environment. Python 3.11 to 3.14 are
+tested in continuous integration.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt  # analysis pipeline
+```
+
+| Requirements file | Installs |
 |---|---|
-| Programming | Python, JavaScript |
-| Data processing | Pandas, NumPy |
-| Machine learning | scikit-learn |
-| Statistical visualisation | Matplotlib, Seaborn |
-| Web visualisation | D3.js, Observable Plot |
-| Web development | HTML, CSS, JavaScript |
-| Desktop application | CustomTkinter |
-| Testing | pytest, Node.js test runner, Playwright |
-| Continuous integration | GitHub Actions |
-| Deployment | GitHub Pages |
+| `requirements.txt` | NumPy, pandas, scikit-learn and SciPy for the analysis pipeline |
+| `requirements-desktop.txt` | The above, plus Matplotlib, seaborn and CustomTkinter for the historical application |
+| `requirements-dev.txt` | The above, plus pytest |
+
+`constraints.txt` pins the exact versions verified on Python 3.12 under Linux (x86-64):
+`pip install -r requirements-dev.txt -c constraints.txt`.
+
+### Obtain the dataset
+
+The dataset is needed only for the research pipeline and the historical application. Download it from its
+[Kaggle page](https://www.kaggle.com/datasets/iammustafatz/diabetes-prediction-dataset), subject to its
+terms, and save the CSV file as `data/sample.csv`. The `data/` folder is excluded from version control. See
+[Dataset attribution](#dataset-attribution).
+
+### Run the research pipeline
+
+With the dataset in place:
+
+```bash
+python -m scripts.verify_frozen        # refit the models and check them against the frozen record
+python scripts/export_web.py           # rewrite web/data/ (stops if a model differs from its frozen export)
+python -m scripts.export_evaluation    # rewrite the exact curves and permutation importance
+python -m scripts.build_fixtures       # regenerate the model-specific test fixtures
+```
+
+The pipeline and its reproducibility records are described in
+[docs/three-model-pipeline.md](docs/three-model-pipeline.md).
+
+### Run the historical application
+
+From the repository root, after installing `requirements-desktop.txt` and obtaining the dataset:
+
+```bash
+python -m legacy.customtkinter.main
+```
+
+Tkinter is required. On Linux it may need the `python3-tk` system package. The application retrains its
+models at start-up. See [Historical application](#historical-application) for how it differs from the
+current application.
+
+## Features and analytical findings
+
+### Application features
+
+- **Data exploration:** distributions of age, BMI, HbA1c and blood glucose, compared between records with
+  and without diabetes, and correlations between the variables.
+- **Grouping the records:** K-means clustering (three groups) on age, BMI and HbA1c, without the diabetes
+  outcome. The published chart uses cells of at least five records.
+- **Model comparison:** held-out metrics, exact ROC curves, calibration, permutation importance and, in a
+  detailed section, precision–recall curves and confusion matrices for all three models.
+- **Interactive predictions:** each model's estimate, calculated in the browser, for values entered by the
+  user. A coverage notice explains when the entered values fall in gaps or sparse regions of the training
+  data. Inputs are not sent anywhere or stored.
+- **Sensitivity analysis:** how each model's estimate changes as blood glucose or HbA1c varies while the
+  other inputs stay fixed, with the gaps in the training data shaded.
+- **Interface:** English and Greek pages, light and dark themes, responsive layouts from 320 px wide, and
+  charts with text descriptions for screen readers.
+
+Estimates are shown in three categories, Low, Moderate and High, relative to the dataset's 8.8% rate of
+records labelled as having diabetes: Moderate starts at twice that rate and High at five times. These are
+dataset-relative categories for comparing the models, not clinical risk categories.
+
+### Analytical findings
+
+These describe this dataset and these models only.
+
+- **HbA1c and blood glucose dominate all three models.** Permuting HbA1c reduces the test ROC-AUC by 0.164
+  (Logistic Regression), 0.201 (Random Forest) and 0.151 (GAM); permuting blood glucose reduces it by
+  0.062, 0.125 and 0.091. Age follows (0.022–0.028), then BMI (0.005–0.009).
+- **The labels follow sharp patterns in the laboratory values.** In the cleaned data, every record with
+  blood glucose of at least 220 mg/dL (3,264 records) or HbA1c of at least 6.8% (3,888 records) is labelled
+  as having diabetes, and no record with blood glucose below 126 mg/dL or HbA1c below 5.7% is (52,106
+  records). The dataset's documentation does not describe how the labels were assigned, so whether they
+  were generated by rules cannot be verified.
+- **The laboratory values are coarse.** Blood glucose and HbA1c each take only 18 distinct values in the
+  training partition. Nothing is recorded, for example, between 200 and 220 mg/dL or between 6.6% and 6.8%.
+  Each model's estimates inside these gaps reflect its structure, not observed data: the Random Forest
+  changes in steps, the GAM interpolates linearly on the logit scale, and Logistic Regression changes
+  smoothly.
+- **Observed concentrations.** A BMI of exactly 27.32 occurs in 22.5% of records and an age of 80 in 5.1%.
+  These may reflect filled-in or capped values in the source data, but this cannot be confirmed.
+
+<img src="docs/screenshots/sensitivity-glucose-light.png" alt="Line chart of each model's estimate as blood glucose varies from 80 to 300 mg/dL with all other inputs fixed. Shaded bands mark ranges with no training observations. The Random Forest changes in steps, and the Generalised Additive Model rises steeply between 200 and 220 mg/dL.">
+
+## Model performance
+
+Held-out test partition: 19,226 records, of which 1,696 (8.82%) are labelled as having diabetes.
+Threshold-based metrics use a decision threshold of 0.5. Values are rounded to four decimal places.
+
+| Metric | Better | Logistic Regression | Random Forest | GAM |
+|---|:---:|---:|---:|---:|
+| ROC-AUC | higher | 0.9596 | 0.9744 | 0.9753 |
+| Average precision | higher | 0.8138 | 0.8743 | 0.8770 |
+| Accuracy | higher | 0.9587 | 0.9718 | 0.9715 |
+| Precision | higher | 0.8596 | 0.9882 | 0.9775 |
+| Recall | higher | 0.6356 | 0.6887 | 0.6928 |
+| F1 score | higher | 0.7308 | 0.8117 | 0.8109 |
+| Brier score | lower | 0.0333 | 0.0238 | 0.0238 |
+| Log loss | lower | 0.1186 | 0.0855 | 0.0851 |
+| Expected calibration error | lower | 0.0050 | 0.0039 | 0.0024 |
+
+The Random Forest and GAM Brier scores are equal only after rounding: unrounded, they are 0.023843 and
+0.023756. Expected calibration error uses 10 quantile bins; equal estimates share a bin, so the Random Forest
+has 6 effective bins.
+
+Random Forest and the Generalised Additive Model achieved similar overall performance on the held-out test partition. GAM achieved slightly higher ROC-AUC, average precision and recall, while Random Forest achieved higher precision and accuracy. Neither model led on every evaluation metric.
+
+<img src="docs/screenshots/model-comparison-light.png" alt="Model comparison section showing ROC-AUC, recall, precision, Brier score and log loss for Logistic Regression, Random Forest and the Generalised Additive Model, alongside their ROC curves and calibration plots on the held-out test set.">
+
+| Confusion matrix | True negatives | False positives | False negatives | True positives |
+|---|---:|---:|---:|---:|
+| Logistic Regression | 17,354 | 176 | 618 | 1,078 |
+| Random Forest | 17,516 | 14 | 528 | 1,168 |
+| GAM | 17,503 | 27 | 521 | 1,175 |
+
+**Paired bootstrap.** All three models were evaluated on the same 1,000 bootstrap resamples of the test
+partition (seed 2026, 95% percentile intervals). For the Random Forest minus the GAM, the interval for the
+ROC-AUC difference is −0.0015 to −0.0001 and for average precision −0.0050 to −0.0003; the intervals for
+the Brier score and log loss differences include zero. These intervals describe variation from resampling
+this one test partition only, not variation in training, model selection or other populations. A
+difference whose interval excludes zero is not necessarily of practical importance: the ROC-AUC difference
+is about 0.001.
+
+**The test partition is not independent external validation.** It was examined during development, in an
+earlier investigation of the published models and again for a single held-out check of the frozen
+candidates. No setting was tuned or chosen on it.
+
+The definitions, bootstrap intervals and paired differences for every metric are in
+[docs/three-model-pipeline.md](docs/three-model-pipeline.md#evaluation) and `web/data/models.json`.
 
 ## Data preparation and methodology
 
 ### Data preparation
 
-The original dataset contains 100,000 records, including demographic information, health indicators and diabetes outcomes.
-
-| Preparation stage | Records |
+| Stage | Records |
 |---|---:|
 | Original dataset | 100,000 |
 | Duplicate records removed | 3,854 |
-| Records with gender recorded as "Other" excluded | 18 |
-| Final cleaned dataset | 96,128 |
+| Records with the gender category "Other" removed (too few to model) | 18 |
+| Records after preprocessing | 96,128 |
+| Training partition (6,786 with diabetes) | 76,902 |
+| Held-out test partition (1,696 with diabetes) | 19,226 |
 
-Duplicate records are removed before splitting to prevent identical records from appearing in both the training and test sets.
+- Duplicates are removed before the split, so identical records cannot appear in both partitions.
+- The split is a stratified 80/20 `train_test_split` with seed 42.
+- Smoking history is one-hot encoded, with "No Info" as the baseline category, to avoid an artificial
+  ordering.
+- **The dataset contains no missing values.** The preprocessing pipeline supports imputation (the most
+  common value for binary inputs, training-partition means for continuous inputs, "No Info" for missing or
+  unrecognised smoking history, and removal of records without an outcome), but imputation was not
+  required for this dataset.
 
-The 18 records with gender recorded as "Other" are excluded because the sample is too small to support reliable modelling for that category.
+### Model selection
 
-Smoking history is one-hot encoded, with "No info" used as the baseline category, avoiding an artificial numerical ordering.
+The Random Forest and GAM settings were chosen by a documented experiment
+([experiments/2026-12-optimisation](experiments/2026-12-optimisation/README.md)):
 
-The preprocessing pipeline also handles missing outcomes, missing numerical and categorical values, and unrecognised categories:
+- repeated stratified 5-fold cross-validation with three repetitions (15 folds, seed 2026) on the training
+  partition only;
+- a selection protocol written and hashed before the search, with mean out-of-fold log loss as the
+  primary metric;
+- the selected candidates frozen and hashed before the held-out test partition was read.
 
-- Records without a diabetes outcome are removed.
-- Missing hypertension and heart disease values are replaced with the most common value.
-- Blank or unrecognised gender values are excluded in the same way as "Other".
-- Missing or unrecognised smoking history values are treated as "No info".
+`config/pipeline.json` holds the frozen configuration, and the production pipeline refuses to train if it
+differs from the frozen experimental record.
 
-Continuous missing values are filled using means calculated from the training set only, preventing information from the test set from influencing model training.
+| Cross-validation (mean ± SD, 15 folds) | ROC-AUC | Average precision | Brier score | Log loss |
+|---|---|---|---|---|
+| Logistic Regression | 0.9621 ± 0.0021 | 0.8210 ± 0.0070 | 0.0327 ± 0.0008 | 0.1160 ± 0.0026 |
+| Random Forest | 0.9769 ± 0.0016 | 0.8812 ± 0.0065 | 0.0239 ± 0.0008 | 0.0844 ± 0.0027 |
+| GAM | 0.9773 ± 0.0016 | 0.8839 ± 0.0065 | 0.0237 ± 0.0008 | 0.0840 ± 0.0027 |
 
-### Exploratory data analysis
+### Models
 
-The application explores:
+All three models use the same eight inputs (gender, age, hypertension, heart disease, smoking history, BMI,
+HbA1c and blood glucose), the same preprocessing and the same split.
 
-- Age, BMI, HbA1c and blood glucose distributions.
-- Differences between records with and without diabetes.
-- Relationships involving gender, smoking history, hypertension and heart disease.
-- Correlations between numerical variables.
-- Four research hypotheses supported by referenced sources.
+| Model | Implementation | Configuration |
+|---|---|---|
+| Logistic Regression | scikit-learn `StandardScaler` and `LogisticRegression` | C = 0.1, 1,000 iterations, seed 42. The published export is frozen and kept byte for byte. |
+| Random Forest | scikit-learn `RandomForestClassifier` | 150 trees, maximum depth 10, minimum 40 records per leaf, minimum 8 records to split, all inputs considered at each split, seed 42 |
+| Generalised Additive Model (GAM) | The project's own `MonoRampGAM` (`analysis/gam.py`), fitted with SciPy's L-BFGS-B optimiser | Described below |
 
-### Clustering
+The GAM adds separate effects on the logit (log-odds) scale:
 
-K-means clustering groups records using age, BMI and HbA1c without using the diabetes outcome.
+- **Blood glucose and HbA1c:** monotone piecewise-linear ramp functions with a knot at every distinct value
+  in the training partition (18 knots, so 17 segments, for each). Segment slopes are constrained to be
+  non-negative, so the estimate never decreases as either value rises. Between two recorded values the
+  logit is a straight line: an assumption of the model, not something the data show.
+- **Age and BMI:** unconstrained piecewise-linear functions on 12 fixed knots each (11 segments); inputs
+  outside the knot range are clipped to it.
+- **Other inputs:** one linear coefficient each.
+- **Regularisation:** a ridge penalty of 1e-5 on all slopes, which keeps the logit finite where the training
+  labels are fully deterministic.
 
-Three clusters are generated and described using their actual centres and proportions of records labelled as having diabetes.
+### Evaluation and interpretation
 
-### Predictive modelling
+- **Exact curves.** The ROC and precision–recall charts are drawn from exact curves exported to
+  `web/data/curves.json`. The historical 101-point curve grids remain in `models.json` for compatibility;
+  the current application does not draw them.
+- **Calibration.** Brier score, log loss, expected calibration error and calibration bins, computed on the
+  test partition.
+- **Permutation importance.** The decrease in test ROC-AUC when one input is shuffled, averaged over 30
+  repeated permutations (the same permutations for every model; the smoking columns are shuffled together).
+  It is a global description of each model, not causal, and it does not explain individual estimates.
+- **Training-data coverage.** Coverage metadata computed from the training partition marks recorded values,
+  gaps, sharp transitions in the observed rates and poorly represented combinations of inputs. The
+  application uses it for the coverage notice and the shaded gaps. Transitions occur at blood glucose
+  100–126 and 200–220 mg/dL and HbA1c 5.0–5.7% and 6.6–6.8%; glucose 158 mg/dL is an isolated recorded
+  value with no training records labelled as having diabetes.
+- **Sensitivity analysis.** For each model, estimates over the full input grid for blood glucose (80–300
+  mg/dL) and HbA1c (3.5–9.0%), with the largest step between neighbouring values and the number of large
+  steps.
 
-The cleaned dataset is divided into stratified training and test sets using an 80/20 split.
+The full methodology, including the coverage rules and their validation, is in
+[docs/three-model-pipeline.md](docs/three-model-pipeline.md).
 
-Two classification models are trained and evaluated:
+## Offline application and performance
 
-- Random Forest with 150 trees and a maximum depth of 7.
-- Logistic Regression.
+`desktop.py` serves the web application from this computer. It does not train models or calculate
+estimates: the browser loads the same files as the hosted version and runs the same JavaScript inference.
 
-Both models are trained without class weights.
+- Uses the Python standard library only, and needs Python 3.11 or later.
+- Reads the 35 application files it serves into memory at start-up and answers from that copy.
+- Exits with code 0 when stopped, 2 if application files are missing or unreadable, and 3 if the server
+  cannot start.
 
-### Model performance
+### Security controls
 
-The models were evaluated on a held-out test set containing 19,226 records.
+| Control | Behaviour |
+|---|---|
+| Loopback only | Listens on 127.0.0.1, on a port chosen by the operating system |
+| Host validation | Each request must carry exactly one `Host` header naming this server, which blocks DNS rebinding from other websites |
+| Explicit allowlist | Only 35 listed files are served. Other files in `web/`, the repository, the dataset and Git metadata cannot be reached. Symbolic links and Windows junctions are refused. |
+| Request methods | Only GET and HEAD are answered |
+| Response headers | `nosniff`, no referrer, no framing, same-origin opener and resource policies |
+| Content Security Policy | Each page permits scripts, styles, fonts and data from its own origin only, with no `unsafe-inline` or `unsafe-eval` |
+| Trusted Types | Required by the policy where the browser supports it, blocking HTML-string writes to the page |
 
-| Metric | Random Forest | Logistic Regression |
-|---|:---:|:---:|
-| ROC-AUC | **0.963** | 0.960 |
-| Recall | **0.680** | 0.636 |
-| Precision | **1.000** | 0.860 |
-| F1 score | **0.809** | 0.731 |
-| Accuracy | **0.972** | 0.959 |
+The application does not transmit or store prediction inputs. It stores one preference, the chosen colour
+theme, in the browser's local storage. Browser history, caching and other browser-managed data are
+controlled by the browser, not by the application. The launcher does not protect against other programs
+already running on the same computer, which can also connect to 127.0.0.1.
 
-ROC-AUC is used as the primary model comparison metric because only 8.8% of the records are labelled as having diabetes, making accuracy alone potentially misleading.
+### Performance
 
-On the held-out test set, Random Forest correctly identified 1,153 of the 1,696 records labelled as having diabetes (68.0% recall), with no false positives. Logistic Regression correctly identified 1,078 records (63.6% recall) and produced 176 false positives.
+Measured on one Linux virtual machine (4 vCPUs, Python 3.13, headless Chromium 158) at commit `5d331d3`.
+Medians, rounded:
 
-Random Forest performed better across all five reported evaluation metrics on this particular test set.
+| Measure | Median |
+|---|---:|
+| Launcher start to address printed (launcher only, no browser) | 50 ms |
+| Navigation to initial dashboard render | 0.25 s |
+| Launcher start to initial dashboard render (browser already running) | 0.31 s |
+| Additional rendering of the detailed-analysis charts | 39 ms |
+| Launcher memory (RSS), idle / after the detailed charts | 20.8 / 21.2 MiB |
+| Chromium memory (PSS of the browser's process tree) | 243 MiB |
+| Shutdown after Ctrl+C, idle / after serving | 0.21 / 0.22 s |
 
-The application's Low, Moderate and High model estimate bands are relative to the dataset's 8.8% rate, with Moderate beginning at twice that rate and High at five times that rate. They are dataset-relative categories for comparing model outputs, not clinically validated risk categories. A single definition in `web/js/models.js` (`BAND_MULTIPLES`, `bandEdges` and `bandSegments`) sets the category of each card, its colour, and the width and label of each segment of the probability scale, so a marker always sits in the segment named on its card. Estimates are shown with two decimals. Where ordinary rounding would show a value on the other side of a category edge (for example 17.64% for an estimate just below the 17.64% edge), the shown value is rounded towards the estimate's own category instead (17.63%), so the number and the category always agree. The category and the marker use the unrounded estimate.
+The launcher figures cover the Python process only, not the whole application. The English page requested
+31 of the 35 allowlisted files. These measurements do not describe Windows, macOS, other browsers or other
+hardware. The method, raw values and limitations are in
+[docs/offline-launcher-benchmark.md](docs/offline-launcher-benchmark.md).
 
-These estimates demonstrate how changes in input variables affect model outputs. They must not be interpreted as an individual's actual probability of developing diabetes.
-
-### Methodological limitations
-
-- The reported results are based on a single 80/20 train-test split rather than cross-validation.
-- Classification metrics are reported at a decision threshold of 0.5.
-- The dataset exhibits unusually strong separation between classes in some HbA1c and blood glucose ranges. This may contribute to the high reported model performance.
-- The origin and labelling process of the dataset have not been independently verified.
-- The reported metrics describe performance on the selected test set and do not establish clinical validity or generalisability to real-world populations.
-- The application is intended for educational purposes only and must not be used for medical diagnosis or clinical decision-making.
-
-### Model behaviour and dataset audit
-
-A later audit examined why the Random Forest's estimate can change sharply for a one-unit change in an input. For example, for a 52-year-old woman with a BMI of 33.3, no hypertension or heart disease and no smoking information, the estimate rises from 6.5% to 86% when blood glucose changes from 210 to 211 mg/dL at an HbA1c of 6.0%, and from 6.5% to 89% when HbA1c changes from 6.7% to 6.8% at 210 mg/dL. The Logistic Regression estimate changes smoothly over the same steps (21% to 22%, and 57% to 63%).
-
-The figures below are aggregates. They can be reproduced with the original dataset by running `python -m scripts.audit_model_behaviour`, which prints counts and scores only. `tests/test_model_scenarios.py` checks them: the tree-threshold figures without the dataset, the dataset figures when it is present.
-
-**Confirmed observations**
-
-- **Implementation.** The browser implementation reproduces scikit-learn on these scenarios: Random Forest differences are below 0.000000001 (the exported leaf values carry eight decimals) and Logistic Regression differences are at the level of floating-point rounding. The sharp changes come from the trained Random Forest, not from the export or the JavaScript.
-- **Gaps in the observed values.** Blood glucose takes 18 distinct values in the dataset, and HbA1c takes 18. No record has a blood glucose value between 200 and 220 mg/dL, and none has an HbA1c value between 6.6% and 6.8%.
-- **Shared decision-tree thresholds.** scikit-learn places a split midway between neighbouring observed values. All 150 trees in the published Random Forest contain the splits `blood_glucose_level <= 210` and `HbA1c_level <= 6.7`, so the averaged forest does not smooth the change.
-- **Trees affected.** For the example above, 128 of the 150 trees reach a different leaf when blood glucose changes from 210 to 211 mg/dL, and 132 do when HbA1c changes from 6.7% to 6.8%. In every one of those trees, the leaf's share of records with diabetes rises from below 0.3 to at least 0.5, usually 1.0.
-- **Labels and glucose or HbA1c.** After cleaning (96,128 records), every record with blood glucose of at least 220 mg/dL is labelled as having diabetes (3,264 of 3,264), as is every record with HbA1c of at least 6.8% (3,888 of 3,888). No record with blood glucose below 126 mg/dL or HbA1c below 5.7% is labelled as having diabetes (0 of 52,106). Between those values (38,351 records, 7.3% labelled as having diabetes), the rate for each combination of glucose and HbA1c value lies between 5.5% and 10.2%, except at 158 mg/dL, where no record is labelled as having diabetes, and shows no trend with either value. In that range the rate varies instead with age, BMI, hypertension and heart disease.
-- **Random Forest classifications and a simple rule.** At the 0.5 decision threshold, the Random Forest's classifications are identical to the rule "blood glucose of at least 220 mg/dL or HbA1c of at least 6.8%" for all 19,226 test records. Both give the confusion matrix shown above (no false positives, 1,153 of 1,696 records with diabetes identified). The reported precision of 1.000 and recall of 0.680 therefore reflect how the dataset is labelled rather than what the model has learned. The rule alone reaches a ROC-AUC of 0.840. On the 18,073 test records outside the rule, the ROC-AUC is 0.885 for the Random Forest and 0.888 for Logistic Regression.
-- **Calibration.** On the test set, the Brier score is 0.025 for the Random Forest and 0.033 for Logistic Regression (0.080 for always predicting the 8.8% rate), and the log loss is 0.104 and 0.119 (0.298). The mean estimates, 8.9% for both models, match the observed 8.8%. Calibration is uneven by region: for the test records inside the rule, all of which are labelled as having diabetes, the Random Forest's estimates average 91.7% (lowest 81.5%) and the Logistic Regression's average 83.4% (lowest 0.6%). The Random Forest's estimates are concentrated near 0 and near 1, with none between 44% and 80%.
-- **Cross-validation and sensitivity.** Five-fold stratified cross-validation on the training records gives a ROC-AUC of 0.967 ± 0.002 for the Random Forest and 0.962 ± 0.001 for Logistic Regression, close to the test results, so the models do not appear overfitted. In experimental models that were not published, the sharp change at 210 to 211 mg/dL remained with tree depths of 4, 10 and unlimited, with minimum leaf sizes of 50 and 200, and with every feature considered at each split. Weighting the classes made the estimates markedly less calibrated (Brier score 0.068).
-- **Duplicates.** Exact duplicate records are removed before the split. Of the remaining test records, 25 (0.13%) share every input value with a training record. 91 combinations of input values appear with both labels.
-
-**Hypotheses, not confirmed**
-
-- The labelling pattern is consistent with labels generated by rules: fixed above and below certain glucose and HbA1c values, and related to age, BMI, hypertension and heart disease between them. These values are close to, but not the same as, commonly used diagnostic thresholds. The dataset's documentation does not describe how the labels were assigned, so this cannot be verified.
-- The small number of distinct glucose and HbA1c values, and a BMI of exactly 27.32 in 22.5% of records, suggest that values were rounded, grouped or filled in before publication.
-
-**Interpretation**
-
-- The label records existing diabetes status at a single point in time. It is not a measure of future risk.
-- The sharp changes in the Random Forest's estimates are expected for this model on this dataset. They reflect the gaps and labelling patterns in the training data, not a sudden change in medical risk at 210 mg/dL or 6.7%. Estimates for glucose values between 200 and 220 mg/dL, and HbA1c values between 6.6% and 6.8%, fall in ranges the dataset does not contain.
-- The reported results describe predictive performance on this dataset only. They are not evidence of clinical validity. The original evaluation results above are kept as they were produced; this section explains their limitations.
-- The published models were not retrained or changed as a result of the audit.
-
-## Project architecture
-
-The project separates data analysis and model training from the browser-based presentation layer.
+## Architecture and technology stack
 
 ```mermaid
-flowchart TD
-    A[Original CSV dataset] --> B[Data preparation]
-    B --> C[Exploratory analysis]
-    B --> D[K-means clustering]
-    B --> E[Model training and evaluation]
-    C --> F[JSON export]
-    D --> F
-    E --> F
-    F --> G[Interactive web application]
-    G --> H[Data visualisations]
-    G --> I[Browser-based model predictions]
-    B --> J[Desktop application]
-    C --> J
-    D --> J
-    E --> J
+flowchart TB
+    subgraph L1["1 · Python research and model development"]
+        direction LR
+        DS[("Dataset<br/>obtained locally")] --> PRE["Preprocessing<br/>and analysis"] --> TRN["Training and evaluation<br/>LR · RF · GAM"]
+    end
+
+    subgraph L2["2 · Artifacts and distribution"]
+        direction LR
+        ART[("Frozen JSON<br/>web/data/")] --> WEB["Static web app<br/>web/"]
+        WEB --> HOST["Hosted website"]
+        WEB --> LAUNCH["Offline launcher<br/>desktop.py<br/>serves files only"]
+    end
+
+    subgraph L3["3 · Browser runtime"]
+        direction LR
+        IN(["User input"]) --> INF["JavaScript inference<br/>LR · RF · GAM"] --> OUT["Estimates and<br/>visualisations"]
+    end
+
+    subgraph LEG["Historical workflow"]
+        direction LR
+        CTK["CustomTkinter app<br/>legacy/customtkinter/<br/>reads the dataset<br/>retrains LR and RF"]
+    end
+
+    L1 -- "exported once" --> L2
+    L2 -- "same files, hosted or local" --> L3
+    L3 ~~~ LEG
+
+    style LEG stroke-dasharray: 5 4
+    classDef legacy stroke-dasharray: 5 4
+    class CTK legacy
 ```
 
-### Browser-based inference
+1. **Python research and model development.** Preprocessing, training and evaluation run in Python and
+   need the dataset. They run only when the models are developed or verified, not when the application is
+   used.
+2. **Frozen artifacts and distribution.** The results are frozen as JSON files in `web/data/`: model
+   parameters, metrics, curves, importance, coverage metadata and aggregate statistics, never individual
+   records. The same static web application, with the same files, is published as the hosted website and
+   served locally by the offline launcher. The launcher only serves files; it performs no inference and no
+   training.
+3. **Browser runtime.** All three models are evaluated in JavaScript in the user's browser, which also
+   draws the estimates and charts.
 
-Model training takes place in Python. The export pipeline produces:
+The historical CustomTkinter application (dashed) is a separate, secondary workflow with its own models. It
+is not the front end of the current offline application.
 
-- Statistical summaries and clustering results.
-- Logistic Regression scaler parameters, coefficients and intercept.
-- Random Forest tree structures, split thresholds and leaf probabilities.
-
-The JavaScript implementation reproduces the trained models' prediction logic, including scikit-learn's float32 input conversion.
-
-Browser predictions are validated against Python model outputs using 198 synthetic test inputs, including edge cases and inputs located at tree split thresholds.
-
-The absolute numerical difference must be smaller than 0.000001.
-
-The application requires no backend inference service and sends no prediction inputs to an external server.
-
-## Project structure
-
-```text
-AI-Data-Analytics/
-├── analysis/                   Shared Python analysis pipeline
-│   ├── data.py                 Loading, cleaning and feature encoding
-│   ├── models.py               Model training and evaluation
-│   └── clustering.py           K-means clustering and group descriptions
-├── scripts/
-│   ├── export_web.py           Runs the pipeline and writes web/data/*.json
-│   └── audit_model_behaviour.py Prints the aggregate audit figures (needs the dataset)
-├── main.py                     Desktop application (CustomTkinter)
-├── web/                        Static web application
-│   ├── index.html              English page
-│   ├── el/
-│   │   └── index.html          Greek page
-│   ├── styles.css
-│   ├── favicon.svg
-│   ├── og-image.png            English link-preview image
-│   ├── og-image-el.png         Greek link-preview image
-│   ├── js/
-│   │   ├── app.js              Page set-up and section content
-│   │   ├── charts.js           Chart builders
-│   │   ├── predictor.js        Interactive model predictions
-│   │   ├── models.js           Browser implementation of both models
-│   │   └── i18n.js             Greek text generated by the scripts
-│   ├── data/                   Generated statistics and exported models (JSON)
-│   └── vendor/                 D3.js, Observable Plot, DM Sans and Manrope, with their licences
-├── tests/
-│   ├── synthetic.py            Deterministic synthetic test data generator
-│   ├── test_*.py               Python pipeline, export, published-export and desktop tests
-│   ├── fixtures/               Recorded scikit-learn outputs for the audit scenarios
-│   └── js/                     JavaScript parity and browser tests
-├── docs/
-│   ├── screenshots/            README screenshots
-│   └── superpowers/            Design specification and implementation plan
-├── .github/
-│   ├── workflows/tests.yml     GitHub Actions workflow
-│   └── dependabot.yml          Monthly dependency updates
-├── requirements.txt            Core analysis dependencies
-├── requirements-desktop.txt    Desktop application dependencies (includes the core)
-├── requirements-dev.txt        Full development environment (desktop plus pytest)
-├── constraints.in              Input for constraints.txt
-├── constraints.txt             Exact versions verified on Python 3.12 (Linux x86-64)
-└── LICENSE
-```
-
-## Installation and usage
-
-### Clone the repository
-
-```bash
-git clone https://github.com/MrTsak/AI-Data-Analytics.git
-cd AI-Data-Analytics
-```
-
-### Run the web application
-
-The committed model exports and statistical summaries allow the web application to run without downloading the original dataset or retraining the models.
-
-```bash
-python -m http.server -d web 8000
-```
-
-Open:
-
-- English: http://localhost:8000/
-- Greek: http://localhost:8000/el/
-
-No frontend build process is required.
-
-### Set up the Python environment
-
-Python 3.11 to 3.14 are supported and tested in continuous integration. Python 3.12 is the primary tested environment.
-
-Create and activate a virtual environment before installing the project dependencies.
-
-Linux and macOS:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-Windows (PowerShell):
-
-```powershell
-py -m venv .venv
-.venv\Scripts\Activate.ps1
-```
-
-Windows (Command Prompt):
-
-```bat
-py -m venv .venv
-.venv\Scripts\activate.bat
-```
-
-Then install the dependencies you need. Each file includes the one above it.
-
-Core analysis and web export (`analysis/` and `scripts/export_web.py`):
-
-```bash
-pip install -r requirements.txt
-```
-
-Desktop application (`main.py`):
-
-```bash
-pip install -r requirements-desktop.txt
-```
-
-Full development environment, including the tests:
-
-```bash
-pip install -r requirements-dev.txt
-```
-
-To install the exact versions verified on Python 3.12 under Linux (x86-64), add the constraints file:
-
-```bash
-pip install -r requirements-dev.txt -c constraints.txt
-```
-
-The constraints file applies to Python 3.12. This exact environment has been verified only on Linux (x86-64), not independently on Windows or macOS. On other supported Python versions, install without it. See [Reproducibility](#reproducibility) for what these versions do and do not represent.
-
-### Run the desktop application
-
-The desktop application represents the original version developed for the Gatehouse Awards qualification and uses the shared Python analysis pipeline.
-
-Install the desktop dependencies and download the dataset as described in the [Dataset and attribution](#dataset-and-attribution) section before running:
-
-```bash
-python main.py
-```
-
-Tkinter is required. On Linux, this may require installing the `python3-tk` system package.
-
-### Regenerate the web data
-
-After obtaining the dataset and installing at least the core dependencies:
-
-```bash
-python scripts/export_web.py
-```
-
-This runs the analysis pipeline and generates the JSON files used by the web application.
-
-### Static deployment
-
-The `web/` directory is a self-contained static website using relative paths and bundled runtime dependencies.
-
-It can be deployed to GitHub Pages or another static hosting service without a frontend build process or backend server.
-
-When deploying under a subdirectory, use a trailing slash in the application URL to ensure relative paths resolve correctly.
-
-### Content Security Policy
-
-Both pages carry a Content Security Policy and a referrer policy as `<meta>` tags, directly after `<meta charset>` and before anything that runs or loads. Meta tags are used because GitHub Pages, which hosts the live application, cannot send custom HTTP headers.
-
-```text
-default-src 'none'; script-src 'self' <inline script hash>; style-src 'self' <Plot style hash>;
-img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none';
-object-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'
-```
-
-- Scripts, styles, fonts, images and data load only from the site itself. Nothing is loaded from another origin.
-- No inline code runs except the small theme script in each page's `<head>`, allowed by its SHA-256 hash. `'unsafe-inline'` and `'unsafe-eval'` are not used.
-- `style-src` allows the stylesheet and the one `<style>` element that Observable Plot adds when it draws a chart, by its hash. Inline `style="…"` attributes are blocked, so the scripts set styles through `element.style`, which the policy allows.
-- Trusted Types (`require-trusted-types-for 'script'` with no policies) blocks HTML-string DOM writes such as `innerHTML`. The scripts build the page with DOM methods and `textContent`. Trusted Types is enforced in Chrome and Edge 83+, Firefox 148+ and Safari 26+. Older browsers ignore these two directives and still apply the rest of the policy; the application does not use the Trusted Types API, so it works the same in every browser.
-- `<meta name="referrer" content="strict-origin-when-cross-origin">` sends only the site's origin, never the page address, to other sites, and nothing over HTTP.
-
-A meta-tag policy cannot set `frame-ancestors`, violation reporting or `sandbox`, and cannot replace headers such as HSTS or `X-Content-Type-Options`; these need a host that can send HTTP headers.
-
-**When you change an inline script or the vendored libraries:**
-
-- Any change to the theme script, even whitespace, changes its hash. Avoid new inline scripts and styles: put code in `web/js/` and styles in `styles.css`. If an inline script must change, update the hash in the CSP of both pages. `node --test tests/js/csp.test.mjs` fails and prints the expected hash.
-- Do not use `innerHTML`, `insertAdjacentHTML`, `document.write`, D3's `selection.html()`, `eval`, `new Function` or `setAttribute('style', …)`. The tests reject them, and the browser would block them.
-- The `style-src` hash belongs to the runtime stylesheet of Observable Plot 0.6.16. After upgrading Plot, run the CSP tests: if Plot's stylesheet changed, the browser test fails and shows the new hash. Replace `PLOT_STYLE_HASHES` in `tests/js/csp.test.mjs` and the hash in both pages' CSP.
-- The live copy in the portfolio repository is synchronised from `web/` unchanged, so the policy is maintained here.
+| Area | Technologies |
+|---|---|
+| Analysis and modelling | Python, pandas, NumPy, scikit-learn, SciPy |
+| Web application | HTML, CSS and JavaScript modules, D3.js, Observable Plot; no build step |
+| Offline launcher | Python standard library (`http.server`, `socketserver`, `webbrowser`) |
+| Historical application | CustomTkinter, Matplotlib, seaborn |
+| Testing | pytest, Node.js test runner, Playwright (Chromium, Firefox, WebKit) |
+| Continuous integration | GitHub Actions |
 
 ## Testing and reproducibility
 
-The project includes Python pipeline tests, model export tests, JavaScript prediction parity tests and browser-based integration tests.
+### Test suites
 
-### Python tests
+Results recorded at commit `ee44088`:
 
-The Python tests fall into three groups:
+| Suite | Result |
+|---|---|
+| Python tests, run locally with the original dataset | 244 passed |
+| Historical desktop application tests, run locally with the dataset, under Xvfb | 8 passed |
+| Offline launcher tests, Python 3.12 and 3.13 | 78 passed on each |
+| JavaScript and browser tests | 107 passed |
+| Frozen-artifact verification (`scripts/verify_frozen.py`) | 27 of 27 checks passed |
+| Continuous integration | 14 of 14 jobs passed |
 
-- **Synthetic tests** run the data preparation, model training, evaluation, clustering and export code on a deterministic synthetic dataset generated by `tests/synthetic.py`. The synthetic files are written only to temporary test directories. These tests need no download and run in continuous integration.
-- **Published export tests** check the committed files in `web/data/` without the dataset, including that both exported models reproduce the 198 browser parity test cases. `tests/test_model_scenarios.py` checks the four reported prediction scenarios and their neighbouring threshold values against the scikit-learn outputs recorded in `tests/fixtures/model_scenarios.json`, and the decision-tree thresholds described in [Model behaviour and dataset audit](#model-behaviour-and-dataset-audit).
-- **Original-dataset tests** check the published results against the original dataset at `data/sample.csv`. They are skipped, with the reason stated, when the dataset is not present.
-
-Run every test that your environment supports. `-rs` lists each skipped test with its reason:
-
-```bash
-python -m pytest tests -rs
-```
-
-The synthetic tests show that the code behaves as intended. Their model scores describe synthetic data only and are not evidence of real-world or medical validity. The published results are validated only by the original-dataset tests.
-
-To validate against the original dataset, download it as described in the [Dataset and attribution](#dataset-and-attribution) section, then set `REQUIRE_DATASET=1`, so that the original-dataset tests fail instead of skipping if the file is missing:
-
-```bash
-REQUIRE_DATASET=1 python -m pytest tests -rs
-```
-
-In Windows PowerShell, set the variable first with `$env:REQUIRE_DATASET = "1"`.
-
-The desktop tests currently require Tkinter and an X display, detected through the `DISPLAY` environment variable. They may therefore be skipped on Windows and macOS. Each desktop test runs on the synthetic dataset and, when it is present, on the original dataset. On headless Linux systems, a virtual display can be used:
-
-```bash
-xvfb-run -a python -m pytest tests -rs
-```
-
-Continuous integration also sets `REQUIRE_SYNTHETIC=1`, which fails the run unless every synthetic, published export and synthetic desktop test that was collected runs and passes. The original-dataset tests are then the only permitted skips.
-
-To run only the desktop tests, and make them fail if Tkinter or the display is missing or if any synthetic desktop test does not run and pass, set `REQUIRE_DESKTOP=1`, as continuous integration does:
-
-```bash
-REQUIRE_DESKTOP=1 xvfb-run -a python -m pytest tests/test_desktop.py -rs
-```
-
-### JavaScript and browser tests
-
-The GitHub Actions workflow uses Node.js 22. Install Playwright 1.63.0 and its Chromium browser with the same commands as the workflow:
-
-```bash
-npm install --no-save --no-package-lock playwright@1.63.0
-npx playwright install --with-deps chromium
-```
-
-Then run:
-
-```bash
-node --test tests/js/*.test.mjs
-```
-
-These tests verify model prediction parity, chart rendering, interactive model predictions and consistency between the English and Greek pages.
-
-`tests/js/models.test.mjs` also checks the reported scenarios and their neighbouring threshold values against the same recorded scikit-learn outputs, and the category boundaries just below, at and just above each edge. `tests/js/predictor-scale.test.mjs` runs the reported scenarios on both pages, in both themes, at 1440, 1280, 1024, 768, 390 and 320 pixels wide, and checks that each card's category, value, label and colours, the marker position, and the scale segments and labels agree. Like the CSP tests, it runs in Chromium, and in Firefox and WebKit when they are installed.
-
-`tests/js/layout.test.mjs` checks, at the same widths, in both languages and both themes, that the whole page fits the screen without hiding overflow, that the model metrics table fits its column with no clipped cells, and that the longest estimate the cards can show fits its card. It runs in the same browsers.
-
-`tests/js/sweep.test.mjs` steps through every page width from 320 to 1440 pixels, 1 pixel apart, in both languages and both themes, and checks that the page fits the screen, that every part of the header stays on screen, and that no labels of the confusion matrices overlap or leave their chart. It also draws the confusion matrices at every width from 250 to 700 pixels and checks the same for their labels. It runs in the same browsers and takes several minutes.
-
-`tests/js/csp.test.mjs` checks the [Content Security Policy](#content-security-policy). Static checks confirm that the policy is strict, comes first in `<head>`, and lists exactly the hashes of the inline scripts, and that the pages and scripts contain no inline event handlers, style attributes or HTML-string DOM writes. Browser checks use every section, both languages and both themes with zero CSP violations, confirm that the only runtime `<style>` is Plot's hashed stylesheet, and show that injected inline scripts, event handlers, style attributes, external resources and `innerHTML` writes are blocked. They run in Chromium, and also in Firefox and WebKit when those are installed (`npx playwright install firefox webkit`). Set `REQUIRE_ALL_BROWSERS=1` to make a missing browser fail the run, as continuous integration does.
-
-The committed export files allow the JavaScript and browser tests to run without access to the original dataset.
+The suites overlap in what they check and are counted in different units (tests, checks and jobs), so
+their counts should not be added together. In continuous integration, which has no access to the dataset,
+the tests that need it are skipped.
 
 ### Continuous integration
 
-The GitHub Actions workflow runs on every pull request and on every push to `master`:
+The GitHub Actions workflow runs 14 jobs on pull requests, on pushes to `master` and on demand:
 
-- **JavaScript and browser tests**, as described above, with the CSP, prediction-scale, layout and width-sweep tests in Chromium, Firefox and WebKit.
-- **Python tests** on Python 3.11, 3.12, 3.13 and 3.14: the synthetic tests and the published export tests. Python 3.12 installs the exact versions in `constraints.txt`. The other versions install the newest versions the requirement ranges allow.
-- **Desktop tests** on Python 3.12 under Xvfb, with `REQUIRE_DESKTOP=1`.
-- **Lowest direct dependencies** on Python 3.11 and 3.12: every direct dependency is installed at the lowest version its requirements file allows, and the Python and desktop tests are run against it.
+| Job | Platforms |
+|---|---|
+| Python tests | Ubuntu; Python 3.11, 3.12, 3.13 and 3.14 (3.12 with the exact versions in `constraints.txt`) |
+| Lowest direct dependencies | Ubuntu; Python 3.11 and 3.12, with each dependency at the lowest version its requirements allow |
+| Historical desktop application | Ubuntu, Python 3.12, under Xvfb |
+| Offline launcher | Ubuntu, Windows and macOS; Python 3.11 and 3.14 |
+| JavaScript and browser tests | Ubuntu, Node.js 22, Playwright 1.63.0 with Chromium, Firefox and WebKit |
 
-No job needs the original dataset, a Kaggle account or any secret. The original-dataset tests are skipped in continuous integration.
+No job needs the dataset or any secret. On Windows, the launcher tests that rely on POSIX signal delivery
+are skipped.
 
-Dependabot proposes grouped dependency and GitHub Actions updates once a month. They change only the test environment and never regenerate the published exports.
+### What the tests check
+
+- **Probability parity.** The JavaScript evaluators must reproduce the Python reference predictions:
+  scikit-learn for Logistic Regression and the Random Forest, and the project's `MonoRampGAM` for the GAM.
+
+  | Fixture group | Cases | Enforced tolerance (absolute probability difference) |
+  |---|---:|---|
+  | Published parity cases (`web/data/parity.json`) | 198 | 1e-6 |
+  | Extended synthetic parity cases (`tests/fixtures/parity_extended.json`) | 3,277 | LR 1e-12, RF 1e-8, GAM 1e-12 |
+
+  The tolerances are the limits the tests enforce. The largest differences measured on the extended cases
+  are much smaller: about 7e-16 (LR), 6e-10 (RF, whose leaf values are exported to eight decimals) and
+  2e-15 (GAM). Parity shows that the browser reproduces the trained models; it says nothing about their
+  medical accuracy.
+- **Training-data coverage.** 2,242 synthetic coverage cases (`tests/fixtures/coverage_cases.json`) check
+  that the JavaScript coverage evaluator matches its Python reference exactly. They are not
+  probability-parity cases.
+- **Responsive layout.** A viewport sweep loads every width from 320 to 1440 px, in 1 px steps, in
+  Chromium, Firefox and WebKit, for the English and Greek pages in light and dark themes, and checks that
+  nothing overflows. A separate test draws the confusion matrices in every container width from 200 to
+  700 px. Other tests check fixed widths, the Content Security Policy, colour contrast and the consistency of
+  the two languages.
+- **Offline launcher.** Security behaviour (Host validation, the allowlist, methods and headers), exit codes,
+  and signal handling, including regression tests for stop requests that arrive just after start-up and
+  repeated stop requests during shutdown. In a stress test of 1,800 runs with signals sent at those moments,
+  there were no failures. This reduces the risk of a shutdown failure but does not prove that one cannot
+  occur.
+- **Frozen artifacts.** `scripts/verify_frozen.py` refits the models from the dataset and checks that the
+  Random Forest and GAM exports are byte-identical to the frozen record.
 
 ### Reproducibility
 
-Regenerating the original model results requires access to the dataset and a compatible Python environment.
+- `config/pipeline.json` fixes the dataset hash, split, folds, seeds and model settings.
+- `reproducibility/manifest.json` records the SHA-256 hash and size of every export, the configuration and
+  the library versions; `reproducibility/verification.json` is the latest refit report.
+- The published exports were produced with Python 3.13, NumPy 2.5.5, pandas 3.1.2, scikit-learn 1.10.0 and
+  SciPy 1.18.1. Other platforms or numerical libraries could change the GAM's coefficients in the last
+  digits, which the verification script would report.
 
-The original dataset is not distributed with this repository, and the exact dependency versions used to generate the published model exports have not been recorded.
+Details: [docs/three-model-pipeline.md](docs/three-model-pipeline.md#reproducibility). Maintenance of the
+security policy, dependencies, bilingual content and frozen artifacts is described in
+[docs/maintenance.md](docs/maintenance.md).
 
-The pinned dependency constraints describe a newly verified testing environment. They do not represent the historical training environment used to generate the published model exports. Identical retraining results cannot currently be guaranteed.
+## Repository structure
 
-During the [model behaviour audit](#model-behaviour-and-dataset-audit), retraining with the current code on the original dataset reproduced the published Random Forest exactly and the Logistic Regression to within floating-point rounding, using Python 3.13 with scikit-learn 1.9.1, NumPy 2.5.3 and pandas 3.0.5 on Linux (x86-64). This shows that the published models can be reproduced in that environment. It does not identify the environment originally used.
-
-`constraints.txt` was generated from `constraints.in` on Ubuntu 24.04 (x86-64) with Python 3.12.3, pip 26.1.1, pip-tools 7.5.3 and click 8.2.1. It has been verified on Python 3.12 under Linux (x86-64) only: locally and in the Ubuntu jobs of continuous integration. It has not been independently verified on Windows or macOS:
-
-```bash
-python -m pip install pip==26.1.1 pip-tools==7.5.3 click==8.2.1
-pip-compile --strip-extras --output-file=constraints.txt constraints.in
+```text
+AI-Data-Analytics/
+├── desktop.py                  Offline launcher (Python standard library only)
+├── analysis/                   Shared Python pipeline: data, models, GAM, evaluation, coverage
+├── config/pipeline.json        Frozen pipeline configuration
+├── scripts/                    Export, evaluation, verification, fixture and benchmark scripts
+├── web/                        Static web application (English and Greek pages)
+│   ├── js/                     Application code and JavaScript model evaluators
+│   ├── data/                   Frozen model exports and aggregate statistics (JSON)
+│   └── vendor/                 D3.js, Observable Plot and fonts, with their licences
+├── reproducibility/            Export manifest, verification report and validation records
+├── experiments/                Archived model-selection experiment and report
+├── tests/                      Python tests, fixtures, and JavaScript and browser tests (tests/js/)
+├── legacy/customtkinter/       Preserved historical desktop application
+├── docs/                       Technical documentation, maintenance guides, benchmarks, screenshots and application gallery
+├── requirements*.txt           Python dependencies for each workflow
+├── constraints.txt             Exact versions verified on Python 3.12 (Linux x86-64)
+└── .github/workflows/          Continuous integration
 ```
 
-pip-tools 7.5.3 is the version Dependabot uses. With click 8.3 or later, it records an incorrect `--no-index` option in the file's header, so click 8.2.1 is used.
+## Project history
 
-## Dataset and attribution
+### Original application — 2025
 
-The project uses the [Diabetes Prediction Dataset by iammustafatz](https://www.kaggle.com/datasets/iammustafatz/diabetes-prediction-dataset), available on Kaggle.
+The project originated as a Python and CustomTkinter application developed for a Gatehouse Awards
+qualification in 2025. It combined exploratory data analysis, clustering and predictive modelling in a
+desktop interface.
 
-The dataset's original provenance is not documented.
+### Rebuild and extension — 2026
 
-The dataset is not included in this repository. Its Kaggle licence is listed as "Data files © Original Authors" and does not grant permission to redistribute the file.
+The project was subsequently rebuilt around a shared analysis pipeline, a static bilingual web application,
+browser-based inference and reproducible model artifacts. Further development introduced a third predictive
+model, expanded statistical evaluation, training-data coverage indicators, interactive sensitivity analysis
+and an offline launcher.
 
-To obtain the dataset:
+### Historical application
 
-1. Visit the dataset page and review its licence terms.
-2. Download the CSV file.
-3. Save it as `data/sample.csv` inside the repository.
+The corrected 2026 version of the original CustomTkinter application is preserved in
+[`legacy/customtkinter/`](legacy/customtkinter/main.py). It is retained for historical and educational
+purposes and differs from the current three-model application:
 
-The dataset is excluded from Git tracking.
+- it retrains a Logistic Regression and a Random Forest from the dataset each time it starts, and needs the
+  dataset to run;
+- it does not include the GAM;
+- its input defaults are the dataset's column means, unlike the current application's defaults;
+- its estimate categories use fixed probability thresholds (High from 0.7, Moderate from 0.4) instead of
+  the current application's categories relative to the dataset rate;
+- it identifies a "best model" by comparing only its two models.
 
-The published JSON files contain statistical summaries and trained model parameters rather than individual dataset records. Cluster visualisations use groups of at least five records, and browser parity tests use synthetic inputs.
+<img src="docs/screenshots/history/customtkinter-2026-synthetic.png" alt="Historical CustomTkinter application — corrected 2026 version, running with a synthetic dataset.">
 
-## Maintenance and development
+*Historical CustomTkinter application — corrected 2026 version, running with a synthetic dataset. This screenshot illustrates the earlier desktop-based workflow, not the current application or the original 2025 submission.*
 
-The English and Greek web pages are maintained separately while sharing the same application scripts.
+The original 2025 application code is preserved by the annotated tag
+[`original-customtkinter-2025`](https://github.com/MrTsak/AI-Data-Analytics/tree/original-customtkinter-2025), which points to commit
+`9fe8198cfeeab8c1d4d9ab12794cd9fafa30c171`. Its application code is identical to the final May 2025 version and remained unchanged until the
+November 2026 rebuild. The exact Gatehouse Awards submission commit has not been independently established.
 
-Greek text generated dynamically by JavaScript is maintained in `web/js/i18n.js`.
+## Limitations and responsible use
 
-Changes to the English page should be reflected in the Greek page. Automated tests verify that their structures remain consistent.
+**Scientific limitations**
 
-The live application is hosted as part of the [personal portfolio repository](https://github.com/MrTsak/tsakioan-portfolio). Updates should be synchronised using the documented workflow in that repository. This repository is the source of truth for the application, including the Content Security Policy in its pages: make changes here first, then copy `web/` to the portfolio unchanged.
+- One public dataset whose original provenance and labelling process are not documented.
+- No independent external validation and no clinical validation.
+- The held-out test partition was examined during development, so it is not an untouched evaluation.
+- The training data have gaps between recorded laboratory values and unusual concentrations of values.
+  Between recorded values, each model's behaviour reflects its own structure, not observed data.
+- Permutation importance describes the models, not causes of diabetes.
+- The differences between the Random Forest and the GAM are small and measured on one partition.
+- The decision threshold of 0.5 is a convention, not a clinically chosen operating point.
 
-## Licence
+**Technical limitations**
+
+- The performance figures come from one Linux virtual machine and do not describe other systems.
+- The frozen exports are verified against one recorded environment; refitting needs the private dataset.
+- The historical application differs from the current web and offline versions.
+
+The estimates show how the trained models respond to their inputs. They must not be interpreted as an
+individual's probability of having or developing diabetes, and probability parity between Python and
+JavaScript does not demonstrate medical accuracy.
+
+## Dataset attribution
+
+This project uses the [Diabetes prediction dataset](https://www.kaggle.com/datasets/iammustafatz/diabetes-prediction-dataset)
+published on Kaggle by Mohammed Mustafa (`iammustafatz`). Its original provenance is not documented.
+
+The original dataset is not included in the current repository contents. Users wishing to reproduce the training and analysis pipeline must obtain it separately from its original source, subject to the applicable terms. The dataset is listed under the designation 'Data files © Original Authors', which does not itself establish permission for redistribution.
+
+The published JSON files contain model parameters and aggregate statistics, not individual records.
+The parity and coverage tests use synthetic inputs.
+
+## Licence and third-party notices
 
 Copyright (c) 2025-2026 Ioannis Tsakalidis.
 
-The original project source code is distributed under the MIT Licence. See [LICENSE](LICENSE).
+The project's own source code is released under the [MIT Licence](LICENSE). The MIT Licence applies to the
+project's code only. It grants no rights to the third-party dataset, which remains subject to its own terms.
 
-Bundled third-party dependencies retain their respective licences:
+Bundled third-party components keep their own licences:
 
-- D3.js — ISC Licence.
-- Observable Plot — ISC Licence.
-- DM Sans — SIL Open Font License.
-- Manrope — SIL Open Font License.
-
-The dataset is subject to its own licence and is not redistributed with this project.
+| Component | Licence | Notice |
+|---|---|---|
+| D3.js | ISC Licence | [web/vendor/d3-LICENSE](web/vendor/d3-LICENSE) |
+| Observable Plot | ISC Licence | [web/vendor/plot-LICENSE](web/vendor/plot-LICENSE) |
+| DM Sans | SIL Open Font License 1.1 | [web/vendor/fonts/DMSans-OFL.txt](web/vendor/fonts/DMSans-OFL.txt) |
+| Manrope | SIL Open Font License 1.1 | [web/vendor/fonts/Manrope-OFL.txt](web/vendor/fonts/Manrope-OFL.txt) |
 
 ---
 
-Developed by [Ioannis Tsakalidis](https://tsakioan.com/).
-
+Developed by [Ioannis Tsakalidis](https://tsakioan.com/) ·
 [Portfolio](https://tsakioan.com/) · [GitHub](https://github.com/MrTsak) · [LinkedIn](https://www.linkedin.com/in/tsak/)

@@ -1,0 +1,146 @@
+{
+ "about": "Forest published until the three-model phase (web/data/model_rf.json on master at 7095b72), refitted from the frozen split and evaluated with analysis/evaluation.py. A documented baseline only: it is no longer published.",
+ "params": {
+  "n_estimators": 150,
+  "max_depth": 7,
+  "min_samples_split": 8,
+  "random_state": 42,
+  "n_jobs": -1
+ },
+ "export_sha256": "e0d5ff5c2a5120e02a2f965da4f556e56f79c4f17377a66e0d6c2632736bc518",
+ "export_bytes": 245741,
+ "metrics": {
+  "accuracy": 0.971757,
+  "precision": 1.0,
+  "recall": 0.679835,
+  "f1": 0.809407,
+  "auc": 0.963079,
+  "pr_auc": 0.863475,
+  "brier": 0.025168,
+  "log_loss": 0.1039,
+  "ece": 0.017423,
+  "mce": 0.075468,
+  "confusion": [
+   [
+    17530,
+    0
+   ],
+   [
+    543,
+    1153
+   ]
+  ]
+ },
+ "bootstrap_ci95": {
+  "auc": [
+   0.958746,
+   0.967407
+  ],
+  "pr_auc": [
+   0.850679,
+   0.876414
+  ],
+  "brier": [
+   0.023436,
+   0.026912
+  ],
+  "log_loss": [
+   0.098596,
+   0.109453
+  ],
+  "ece": [
+   0.015655,
+   0.019916
+  ],
+  "recall": [
+   0.658726,
+   0.702128
+  ],
+  "precision": [
+   1.0,
+   1.0
+  ],
+  "f1": [
+   0.794256,
+   0.825
+  ],
+  "accuracy": [
+   0.969571,
+   0.973994
+  ]
+ },
+ "sensitivity": {
+  "Scenario A": {
+   "blood_glucose_level": {
+    "max_step_pp": 85.49523174007618,
+    "max_step_from": 210.0,
+    "max_step_to": 211.0,
+    "steps_over_5pp": 1,
+    "steps_over_20pp": 1,
+    "downward_steps_over_0_5pp": 0,
+    "min_pct": 1.1068555513667446,
+    "max_pct": 87.63811959765579,
+    "gaps_with_estimates_outside_their_end_values": 0
+   },
+   "HbA1c_level": {
+    "max_step_pp": 86.20307519694317,
+    "max_step_from": 6.7,
+    "max_step_to": 6.8,
+    "steps_over_5pp": 1,
+    "steps_over_20pp": 1,
+    "downward_steps_over_0_5pp": 0,
+    "min_pct": 0.9627058288628214,
+    "max_pct": 88.35003202144397,
+    "gaps_with_estimates_outside_their_end_values": 0
+   }
+  },
+  "Scenario B": {
+   "blood_glucose_level": {
+    "max_step_pp": 79.79840385899756,
+    "max_step_from": 210.0,
+    "max_step_to": 211.0,
+    "steps_over_5pp": 1,
+    "steps_over_20pp": 1,
+    "downward_steps_over_0_5pp": 0,
+    "min_pct": 2.5370747150043433,
+    "max_pct": 85.19127294857776,
+    "gaps_with_estimates_outside_their_end_values": 0
+   },
+   "HbA1c_level": {
+    "max_step_pp": 84.09629926294122,
+    "max_step_from": 6.7,
+    "max_step_to": 6.8,
+    "steps_over_5pp": 1,
+    "steps_over_20pp": 1,
+    "downward_steps_over_0_5pp": 0,
+    "min_pct": 2.2280299797885488,
+    "max_pct": 89.48916835252142,
+    "gaps_with_estimates_outside_their_end_values": 0
+   }
+  },
+  "Audit fixture": {
+   "blood_glucose_level": {
+    "max_step_pp": 79.93405321696297,
+    "max_step_from": 210.0,
+    "max_step_to": 211.0,
+    "steps_over_5pp": 1,
+    "steps_over_20pp": 1,
+    "downward_steps_over_0_5pp": 0,
+    "min_pct": 2.8796454922609604,
+    "max_pct": 86.45560847378971,
+    "gaps_with_estimates_outside_their_end_values": 0
+   },
+   "HbA1c_level": {
+    "max_step_pp": 82.40472887954861,
+    "max_step_from": 6.7,
+    "max_step_to": 6.8,
+    "steps_over_5pp": 1,
+    "steps_over_20pp": 1,
+    "downward_steps_over_0_5pp": 0,
+    "min_pct": 2.4398611373235743,
+    "max_pct": 88.93030087162313,
+    "gaps_with_estimates_outside_their_end_values": 0
+   }
+  }
+ }
+}

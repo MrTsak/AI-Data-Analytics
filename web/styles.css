@@ -101,10 +101,14 @@ p { margin: 0 0 1em; max-width: 62ch; }
   display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; white-space: nowrap;
   color: var(--ink-soft); padding-right: 1.75rem; border-right: 1px solid var(--rule);
 }
-.brand { font: 700 1.15rem/1.2 var(--display); letter-spacing: -0.03em; }
+.brand { font: 700 1.15rem/1.2 var(--display); letter-spacing: -0.03em; text-wrap: balance; }
 .topbar nav { display: flex; align-items: center; gap: 1.75rem; margin-left: auto; }
 .topbar nav a { color: var(--ink-soft); white-space: nowrap; }
 .home-link:hover, .brand:hover, .topbar nav a:hover { color: var(--accent); }
+/* Overflow cue for the sideways-scrolling section links (narrow screens; classes set in app.js). */
+.topbar nav.more-end { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
+.topbar nav.more-start { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem); mask-image: linear-gradient(to right, transparent, #000 2.5rem); }
+.topbar nav.more-start.more-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
 .topbar nav a[hreflang], .theme-toggle {
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px;
   background: var(--surface-2); border: 1px solid var(--control); border-radius: 6px;
@@ -162,6 +166,9 @@ select:hover, input[type="number"]:hover { border-color: var(--accent); }
   border-left: 5px solid var(--c); border-radius: 0 8px 8px 0;
 }
 .cluster-list strong { display: block; font-weight: 600; }
+/* In the grouping section the three group cards sit in a row below the text and the chart (one column
+   on narrow screens), so neither column is left with a tall empty space beside the other. */
+.block > .cluster-list { grid-column: 1 / -1; margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .cluster-list span { color: var(--ink-soft); font-size: .95rem; }
 
 .metrics {
@@ -211,20 +218,51 @@ input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: va
 .checks input { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
 
 .predict-result { display: grid; gap: 1.75rem; align-content: start; }
-.readouts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
-/* The card is the size container for its figure: two-decimal values shrink only in narrow cards. */
-.readout { container-type: inline-size; padding: 1rem 1.1rem; background: var(--surface-2); border: 1px solid var(--rule); border-top: 4px solid var(--band, var(--rule)); border-radius: 8px; }
-.readout-name { font-size: .95rem; color: var(--ink-soft); margin: 0; }
-.readout-value {
-  font: 600 clamp(2.8rem, 7vw, 4.75rem)/1 var(--display); letter-spacing: -0.04em;
-  font-size: max(1.75rem, min(clamp(2.8rem, 7vw, 4.75rem), 24cqi));
-  margin: .2rem 0; color: var(--band);
+/* One row per model, all the same size: identity (shape, abbreviation, name) and category on the
+   left, the estimate on the right. The left border, figure and category share the category colour. */
+.readouts { display: grid; gap: .7rem; }
+.readout {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id value" "band value";
+  column-gap: 1rem; row-gap: .15rem; align-items: center; padding: .75rem 1rem; background: var(--surface-2);
+  border: 1px solid var(--rule); border-left: 5px solid var(--band, var(--rule)); border-radius: 8px;
 }
-.readout-band { margin: 0; font-weight: 600; color: var(--band); }
-.scale { position: relative; height: 5.6rem; margin-top: .5rem; }
-.scale-track { position: absolute; top: 1.55rem; left: 0; right: 0; height: .7rem; border-radius: 999px; overflow: hidden; display: flex; }
+.readout-id { grid-area: id; display: flex; gap: .5rem; align-items: center; min-width: 0; margin: 0; color: var(--ink-soft); font-size: .95rem; line-height: 1.25; }
+.readout-abbr { flex: none; font: 700 .74rem/1 var(--display); letter-spacing: .02em; padding: .22rem .38rem; border: 1.5px solid var(--ink-soft); border-radius: 4px; color: var(--ink); }
+/* Long names wrap onto more lines; they are never cut off. */
+.readout-name { min-width: 0; overflow-wrap: anywhere; }
+.readout-value {
+  grid-area: value; margin: 0; text-align: right; white-space: nowrap; color: var(--band);
+  font: 600 clamp(2rem, 3.6vw, 2.75rem)/1 var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums;
+}
+.readout-band { grid-area: band; margin: 0; font-weight: 600; color: var(--band); font-size: .95rem; }
+
+/* Model identity: a colour and, never colour alone, a shape and an abbreviation. */
+:root { --m-lr: #8a5a00; --m-rf: #1d5aa8; --m-gam: #00875f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --m-lr: #c98f20; --m-rf: #4f8fe0; --m-gam: #22b07a; } }
+:root[data-theme="dark"] { --m-lr: #c98f20; --m-rf: #4f8fe0; --m-gam: #22b07a; }
+.glyph { flex: none; width: 14px; height: 14px; stroke: var(--surface); stroke-width: 1.6; stroke-linejoin: round; }
+.glyph.lr { fill: var(--m-lr); }
+.glyph.rf { fill: var(--m-rf); }
+.glyph.gam { fill: var(--m-gam); }
+
+/* Shared scale: lane names on the left, then one frame holding the category segments (drawn once,
+   behind all three lanes), the lanes with their markers, and the labels. The frame is inset by half a
+   marker on each side, so markers at exactly 0% and 100% are drawn whole. */
+.scale { --lane: 1.6rem; --half: 9px; display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); margin-top: .25rem; }
+.lane-ids { display: grid; grid-auto-rows: var(--lane); row-gap: .35rem; }
+.lane-id { display: flex; gap: .35rem; align-items: center; font: 700 .74rem/1 var(--display); color: var(--ink); }
+.lane-id .glyph { width: 12px; height: 12px; }
+.scale-plot { position: relative; min-width: 0; padding: 0 var(--half); }
+.scale-track { position: absolute; top: 0; left: var(--half); right: var(--half); height: calc(3 * var(--lane) + .7rem); display: flex; border-radius: 4px; overflow: hidden; }
 .scale-track span { height: 100%; }
-.scale-labels { position: absolute; left: 0; right: 0; bottom: 0; display: flex; font-size: .82rem; color: var(--ink-soft); }
+/* Category edges run through all three lanes. */
+.scale-track span + span { box-shadow: inset 1px 0 0 var(--control); }
+.lanes { display: grid; grid-auto-rows: var(--lane); row-gap: .35rem; }
+.lane { position: relative; }
+.lane::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: var(--rule); }
+.marker { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; transition: left .25s ease; }
+.marker .glyph { display: block; width: 16px; height: 16px; }
+.scale-labels { position: relative; display: flex; margin-top: .45rem; font-size: .82rem; color: var(--ink-soft); }
 /* Segment and label widths are set by predictor.js from the category edges in models.js. */
 /* The first label starts at 0%; the others are centred on their segments, so a narrow first
    segment's label can extend into the next segment without running into its label. */
@@ -233,15 +271,30 @@ input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: va
 .scale-labels [data-band="Low"] { width: var(--w-Low); }
 .scale-labels [data-band="Moderate"] { width: var(--w-Moderate); }
 .scale-labels [data-band="High"] { width: var(--w-High); }
-.marker {
-  position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center;
-  font-size: .78rem; font-weight: 700; line-height: 1; white-space: nowrap; transition: left .25s ease;
+/* When the labels would touch, the middle one drops to a second row (predictor.js measures them). */
+.scale-labels.two-rows { padding-bottom: 1.65em; }
+.scale-labels.two-rows [data-band="Moderate"] { position: relative; top: 1.65em; }
+.scale-ends { display: flex; justify-content: space-between; font-size: .82rem; color: var(--ink-soft); }
+.coverage {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .1rem .6rem; align-items: start;
+  padding: .65rem .85rem; border: 1px dashed var(--control); border-radius: 8px; font-size: .92rem; color: var(--ink-soft);
 }
-/* Random Forest is marked above the scale and Logistic Regression below it, so the two labels
-   stay readable even when both models give the same estimate. */
-.marker::after { content: ""; width: 2px; height: 1.25rem; background: var(--ink); margin-top: .2rem; }
-.marker.lr { top: 1.55rem; flex-direction: column-reverse; }
-.marker.lr::after { margin: 0 0 .2rem; }
+.coverage[hidden] { display: none; }
+.coverage-icon { width: 20px; height: 20px; margin-top: .1rem; stroke: var(--ink-soft); fill: var(--ink-soft); }
+.coverage-icon circle:first-child { fill: none; }
+.coverage-body { min-width: 0; }
+.coverage h3 { font: 600 .95rem/1.35 var(--display); color: var(--ink); margin: 0; letter-spacing: 0; }
+.coverage p { margin: .1rem 0 0; max-width: none; overflow-wrap: anywhere; }
+.coverage summary { width: fit-content; padding: .3rem 0; cursor: pointer; color: var(--ink); font-weight: 600; }
+/* Collapsed details take no layout at all (some engines otherwise keep a hidden, stale-sized box). */
+.coverage details:not([open]) > :not(summary) { display: none; }
+.coverage-list { margin: .15rem 0 .35rem; padding-left: 1.1rem; }
+.coverage-list > li + li { margin-top: .35rem; }
+.coverage-label { display: block; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.coverage-detail { display: block; overflow-wrap: anywhere; }
+.coverage-bands { margin: .2rem 0 0; padding-left: 1rem; }
+.coverage-bands .coverage-label { font-weight: 400; }
+.coverage-disclaimer { font-size: .88rem; }
 .drivers { font-size: .95rem; color: var(--ink-soft); }
 .estimate-note { padding-top: 1.25rem; border-top: 1px solid var(--rule); font-size: .95rem; color: var(--ink-soft); }
 .estimate-note h3 { font: 600 1rem/1.3 var(--display); color: var(--ink); margin: 0 0 .4rem; letter-spacing: 0; }
@@ -258,20 +311,34 @@ input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: va
 }
 @media (max-width: 860px) {
   .block, .predict-grid { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .block > .cluster-list { grid-template-columns: minmax(0, 1fr); }
   .topbar { flex-wrap: wrap; row-gap: .25rem; padding-top: .5rem; padding-bottom: .5rem; }
   .theme-toggle { margin-left: auto; }
   /* Section links scroll sideways on narrow screens; the language switch leads the row so it is never scrolled out of view. */
-  .topbar nav { order: 3; flex-basis: 100%; margin-left: 0; overflow-x: auto; gap: 1.25rem; padding: .5rem 8px; margin: -.4rem -8px 0; }
+  .topbar nav { order: 3; flex-basis: 100%; margin-left: 0; overflow-x: auto; gap: 1.25rem; padding: .5rem 8px; margin: -.4rem -8px 0; scroll-padding-inline: 2.5rem; }
   .topbar nav a[hreflang] { order: -1; }
+  /* In the two-row header the project name shares the first row with the way back and the theme switch,
+     wrapping onto a second line if needed rather than pushing the theme switch onto a row of its own. */
+  .topbar .brand { flex: 1 1 0; min-width: 0; }
   html { scroll-padding-top: 8rem; }
 }
-/* The Greek section names are longer: from 861px to about 935px the one-row Greek header is wider than
-   the screen, so the Greek page moves to the same two-row header sooner (the rules above, scoped to Greek). */
-@media (min-width: 861px) and (max-width: 980px) {
+/* The one-row header needs room for the project name beside the section links. Below 920px (English) and
+   1120px (Greek, whose name and section names are longer) the name would wrap onto three or more lines, so
+   those widths use the same two-row header as the rules above. */
+@media (min-width: 861px) and (max-width: 920px) {
+  .topbar { flex-wrap: wrap; row-gap: .25rem; padding-top: .5rem; padding-bottom: .5rem; }
+  .theme-toggle { margin-left: auto; }
+  .topbar nav { order: 3; flex-basis: 100%; margin-left: 0; overflow-x: auto; gap: 1.25rem; padding: .5rem 8px; margin: -.4rem -8px 0; scroll-padding-inline: 2.5rem; }
+  .topbar nav a[hreflang] { order: -1; }
+  .topbar .brand { flex: 1 1 0; min-width: 0; }
+  html { scroll-padding-top: 8rem; }
+}
+@media (min-width: 921px) and (max-width: 1120px) {
   .topbar:lang(el) { flex-wrap: wrap; row-gap: .25rem; padding-top: .5rem; padding-bottom: .5rem; }
   .topbar:lang(el) .theme-toggle { margin-left: auto; }
-  .topbar:lang(el) nav { order: 3; flex-basis: 100%; margin-left: 0; overflow-x: auto; gap: 1.25rem; padding: .5rem 8px; margin: -.4rem -8px 0; }
+  .topbar:lang(el) nav { order: 3; flex-basis: 100%; margin-left: 0; overflow-x: auto; gap: 1.25rem; padding: .5rem 8px; margin: -.4rem -8px 0; scroll-padding-inline: 2.5rem; }
   .topbar:lang(el) nav a[hreflang] { order: -1; }
+  .topbar:lang(el) .brand { flex: 1 1 0; min-width: 0; }
   html:lang(el) { scroll-padding-top: 8rem; }
 }
 /* Small screens: the hero headline names the page, so the top bar keeps only the way back,
@@ -281,7 +348,113 @@ input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: va
   .home-link { padding-right: 0; border-right: 0; }
 }
 @media (max-width: 480px) {
-  .readouts, .confusions { grid-template-columns: minmax(0, 1fr); }
+  .confusions { grid-template-columns: minmax(0, 1fr); }
+  /* Phones: the name takes the first line, the estimate and category share the second. */
+  .readout { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "id id" "value band"; row-gap: .35rem; }
+  .readout-value { text-align: left; font-size: 2rem; }
   .hero-actions { flex-direction: column; align-items: flex-start; }
 }
+@media (max-width: 360px) {
+  .readout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "id" "value" "band"; padding: .7rem .8rem; }
+  .readout-value { font-size: 1.9rem; }
+  .scale { grid-template-columns: 3.1rem minmax(0, 1fr); }
+}
 .block-chart figure h2, .chart-stack figure h2 { font: 600 1rem/1.3 var(--display); margin: 0 0 .5rem; letter-spacing: 0; }
+
+/* ---------- three-model comparison (Phase D) ---------- */
+.compare { padding: 3.5rem 0; border-bottom: 1px solid var(--rule); }
+.compare-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 2.5rem; }
+.compare-charts { display: grid; gap: 2.25rem; align-content: start; min-width: 0; }
+.chart { margin: 0; min-width: 0; }
+.chart-heading { font: 600 1rem/1.3 var(--display); margin: 0 0 .5rem; letter-spacing: 0; color: var(--ink); }
+.chart figcaption { margin-top: .5rem; }
+.chart-frame svg { display: block; max-width: 100%; height: auto; overflow: visible; }
+/* Axis titles are text beside the plot: they wrap when space is short and never touch a tick label. */
+.axis-title { margin: 0; max-width: none; font-size: .85rem; line-height: 1.3; color: var(--ink-soft); }
+.axis-y { margin-bottom: .35rem; }
+.axis-x { text-align: center; margin-top: .15rem; }
+.nowrap { white-space: nowrap; }
+.model-key { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: .45rem; }
+.model-key li { display: flex; align-items: center; gap: .5rem; font-size: .95rem; }
+.model-abbr { font: 700 .74rem/1 var(--display); letter-spacing: .02em; padding: .22rem .38rem; border: 1.5px solid var(--ink-soft); border-radius: 4px; color: var(--ink); }
+.line-sample { flex: none; width: 28px; height: 8px; overflow: visible; }
+.line-sample.lr { stroke: var(--m-lr); }
+.line-sample.rf { stroke: var(--m-rf); }
+.line-sample.gam { stroke: var(--m-gam); stroke-linecap: round; }
+.model-head { display: inline-flex; align-items: center; gap: .35rem; }
+.metrics .direction { color: var(--ink-soft); }
+.compare-text .metrics thead th { white-space: nowrap; }
+.compare-text { container: metrics / inline-size; min-width: 0; }
+
+.analysis { margin-top: 2.5rem; border: 1px solid var(--rule); border-radius: 12px; background: var(--surface); }
+.analysis > summary { cursor: pointer; padding: 1rem 1.25rem; font: 600 1.05rem/1.35 var(--display); min-height: 44px; }
+.analysis:not([open]) > :not(summary) { display: none; }
+.analysis-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem 2.5rem; padding: .5rem 1.25rem 1.5rem; }
+.analysis-wide { grid-column: 1 / -1; min-width: 0; }
+.analysis-metrics { min-width: 0; }
+.analysis-notes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem 2.5rem; }
+.analysis-notes p { font-size: .95rem; }
+.definitions { margin: 0; display: grid; gap: .5rem; font-size: .95rem; }
+.definitions dt { font-weight: 600; }
+.definitions dd { margin: 0 0 .25rem; color: var(--ink-soft); }
+.metrics.full { margin-top: .25rem; }
+.metrics.full tbody tr.group th { font-weight: 600; background: var(--surface-2); text-align: left; }
+.metrics.full tbody tr:last-child > * { border-bottom: 1px solid var(--rule); }
+.metrics.full tbody:last-child tr:last-child > * { border-bottom: 0; }
+.metrics.full td { white-space: nowrap; }
+
+/* Confusion matrices: one table per model; class names wrap only when their column is too narrow. */
+.confusions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.cm { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: .9rem; }
+.cm caption { caption-side: top; text-align: left; margin-bottom: .35rem; }
+.cm-title { display: inline-flex; align-items: center; gap: .45rem; font: 600 .95rem/1.3 var(--display); }
+.cm th { font-weight: 600; text-align: center; padding: .25rem .35rem; hyphens: none; overflow-wrap: normal; }
+.cm th[scope="row"] { text-align: left; }
+.cm .cm-axis { color: var(--ink-soft); font-weight: 400; font-size: .85rem; }
+.cm .cm-actual { text-align: left; }
+.cm td { text-align: center; padding: .55rem .3rem; border-radius: 6px; line-height: 1.25; }
+.cm-count { display: block; font: 700 1.1rem/1.2 var(--display); }
+.cm-share { display: block; font-size: .85rem; }
+
+/* ---------- sensitivity ---------- */
+.sensitivity { padding: 3.5rem 0; border-bottom: 1px solid var(--rule); }
+.sens-head h2:focus { outline: none; }
+.sens-head h2:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.sens-controls { margin: 1rem 0 .75rem; }
+.sens-held { max-width: 80ch; }
+.sens-figure { margin-top: 1rem; }
+.sens-legend-items { gap: .5rem 1.1rem; align-items: center; }
+.legend-item { display: inline-flex; align-items: center; gap: .4rem; }
+.key-box.gap { width: 18px; height: 12px; fill: var(--ink-soft); fill-opacity: .16; }
+.key-tick { width: 6px; height: 12px; stroke: var(--ink); }
+.key-iso { width: 12px; height: 12px; stroke: var(--ink); fill: var(--surface); }
+.sens-data { margin-top: 1rem; }
+.sens-data > summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; width: fit-content; }
+.sens-data:not([open]) > :not(summary) { display: none; }
+.sens-table { margin-top: .5rem; }
+.sens-table th[scope="col"] { white-space: nowrap; }
+.sens-table th[scope="col"] .glyph { vertical-align: -.15em; margin-right: .25rem; }
+.sens-link { margin: 0; }
+
+@media (max-width: 860px) {
+  .compare-grid, .analysis-body, .analysis-notes { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
+  .analysis-body { padding: .25rem 1rem 1.25rem; }
+}
+/* Narrow columns: each model's shape sits above its abbreviation, so the three columns stay narrow. */
+@container metrics (max-width: 440px) {
+  .compare-text .metrics thead th { white-space: normal; }
+  .compare-text .model-head { flex-direction: column; gap: .25rem; }
+}
+@media (max-width: 400px) {
+  .metrics.full th, .metrics.full td { padding: .5rem .4rem; }
+  .metrics.full th:first-child, .metrics.full td:first-child { padding-left: .55rem; }
+  .metrics.full td:last-child, .metrics.full th:last-child { padding-right: .55rem; }
+}
+
+/* Phase D wording: key for the dotted diagonal reference of the ROC and calibration charts (K5, K6), and
+   the per-model methodological notes (K11, K12). */
+.ref-key { display: flex; align-items: center; gap: .5rem; margin: .35rem 0 0; color: var(--ink-soft); font-size: .9rem; }
+.ref-key::before { content: ''; flex: 0 0 22px; border-top: 1.5px dotted currentColor; }
+.model-note { margin: 0 0 1rem; }
+.model-note h4 { font: 600 .95rem/1.3 var(--display); margin: 0 0 .35rem; color: var(--ink); }
+.model-note p { margin: 0 0 .5rem; }

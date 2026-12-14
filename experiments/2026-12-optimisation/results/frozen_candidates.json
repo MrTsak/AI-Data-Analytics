@@ -1,0 +1,118 @@
+{
+ "selection_rules_sha256": "cf3df7005f00bb63d22a0bfeee86287170dfdd84bea19d04515884f9489a7fd8",
+ "picked": {
+  "rf": [
+   "mf=1.0 leaf=40 depth=10 n=150",
+   [
+    "mf=1.0 leaf=80 depth=None n=150",
+    "mf=1.0 leaf=40 depth=None n=150",
+    "mf=0.67 leaf=40 depth=None n=150",
+    "mf=0.83 leaf=80 depth=None n=150",
+    "mf=1.0 leaf=20 depth=10 n=150",
+    "mf=0.83 leaf=40 depth=None n=150",
+    "mf=1.0 leaf=40 depth=10 n=150",
+    "mf=1.0 leaf=10 depth=10 n=150"
+   ]
+  ],
+  "hgb_A": [
+   "hgbA lr=0.1 leaves=15 msl=100 l2=1.0",
+   [
+    "hgbA lr=0.05 leaves=15 msl=100 l2=0.0",
+    "hgbA lr=0.1 leaves=15 msl=100 l2=1.0",
+    "hgbA lr=0.05 leaves=15 msl=20 l2=1.0"
+   ]
+  ],
+  "hgb_B": [
+   "hgbB lr=0.05 leaves=15 msl=100 l2=1.0",
+   [
+    "hgbB lr=0.05 leaves=15 msl=100 l2=0.0",
+    "hgbB lr=0.05 leaves=15 msl=20 l2=1.0",
+    "hgbB lr=0.05 leaves=15 msl=100 l2=1.0"
+   ]
+  ],
+  "ramp_gam": [
+   "rampgam lam=1e-05",
+   [
+    "rampgam lam=3e-06",
+    "rampgam lam=1e-05"
+   ]
+  ],
+  "spline_gam": [
+   "splinegam lam=0.3",
+   [
+    "splinegam lam=0.3",
+    "splinegam lam=1.0"
+   ]
+  ]
+ },
+ "candidates": {
+  "lr_prod": {
+   "label": "Logistic Regression (production)",
+   "family": "LR",
+   "config": {
+    "C": 0.1
+   }
+  },
+  "rf_prod": {
+   "label": "Random Forest (production)",
+   "family": "RF",
+   "config": {
+    "max_features": "sqrt",
+    "min_samples_leaf": 1,
+    "max_depth": 7
+   }
+  },
+  "rf_report": {
+   "label": "Random Forest (report: mf 0.5, leaf 20, depth 7)",
+   "family": "RF",
+   "config": {
+    "max_features": 0.5,
+    "min_samples_leaf": 20,
+    "max_depth": 7
+   }
+  },
+  "rf_opt": {
+   "label": "Random Forest (optimised)",
+   "family": "RF",
+   "config": {
+    "max_features": 1.0,
+    "min_samples_leaf": 40,
+    "max_depth": 10
+   }
+  },
+  "hgb_mono2": {
+   "label": "Monotone HistGB (glucose, HbA1c)",
+   "family": "HGB",
+   "config": {
+    "lr": 0.1,
+    "leaves": 15,
+    "msl": 100,
+    "l2": 1.0
+   }
+  },
+  "hgb_mono6": {
+   "label": "Monotone HistGB (6 features)",
+   "family": "HGB",
+   "config": {
+    "lr": 0.05,
+    "leaves": 15,
+    "msl": 100,
+    "l2": 1.0
+   }
+  },
+  "gam_ramp": {
+   "label": "Monotone piecewise-linear GAM",
+   "family": "GAM",
+   "config": {
+    "lam": 1e-05
+   }
+  },
+  "gam_spline": {
+   "label": "Monotone cubic-spline GAM (pyGAM)",
+   "family": "GAM",
+   "config": {
+    "lam": 0.3
+   }
+  }
+ }
+}

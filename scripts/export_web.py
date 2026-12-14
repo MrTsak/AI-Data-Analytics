@@ -1,9 +1,21 @@
 """Run the analysis pipeline and export everything the browser dashboard needs to web/data/.
 
 Usage:  python scripts/export_web.py [out_dir]
+
+With the original dataset (identified by its SHA-256 in config/pipeline.json):
+
+* model_lr.json is the frozen, published Logistic Regression, copied byte for byte. It is never refitted
+  or rewritten; its metrics come from that published model.
+* model_rf.json and model_gam.json are refitted with the frozen configuration, and the export stops with
+  an error unless both are byte-identical to the frozen experimental exports.
+* Writing to web/data also writes reproducibility/manifest.json (hashes, sizes, schemas, versions).
+
+With any other dataset (a replacement or the synthetic test data) all three models are fitted with the
+same settings and nothing is compared with the frozen record.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -15,11 +27,17 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from analysis.clustering import cluster_patients  # noqa: E402
-from analysis.data import FEATURES, NUMERIC, SMOKING_LABELS, SMOKING_LEVELS, Dataset, load_dataset  # noqa: E402
-from analysis.models import ModelResults, train_models  # noqa: E402
+from analysis.config import FrozenConfigError, load_config, sha256_file  # noqa: E402
+from analysis.coverage import build_coverage  # noqa: E402
+from analysis.data import FEATURES, NUMERIC, SMOKING_LABELS, SMOKING_LEVELS, Dataset, encode_patient, load_dataset  # noqa: E402
+from analysis.evaluation import bootstrap, sensitivity  # noqa: E402
+from analysis.exported import predict_rf_one  # noqa: E402
+from analysis.models import ALL_MODELS, GAM_NAME, LR_NAME, MODEL_KEYS, RF_NAME, ModelResults, train_models  # noqa: E402
 
 FILES = ["summary.json", "explore.json", "clusters.json", "models.json", "model_lr.json",
-         "model_rf.json", "form.json", "parity.json"]
+         "model_rf.json", "model_gam.json", "form.json", "parity.json", "coverage.json"]
+PUBLISHED = ROOT / "web" / "data"
+MANIFEST = ROOT / "reproducibility" / "manifest.json"
 CONTINUOUS = ["age", "bmi", "HbA1c_level", "blood_glucose_level"]
 BINS = 30
 SCATTER = 3000
@@ -31,6 +49,8 @@ def _r(x, nd=4):
 
 
 def export_summary(ds: Dataset, res: ModelResults) -> dict:
+    # "best" and "best_auc" are compatibility fields kept in the frozen exports; the web application does
+    # not read them. They are computed over MODEL_NAMES only and make no claim about the GAM.
     return {
         "n_original": ds.n_original, "n_duplicates": ds.n_duplicates,
         "n_other_gender": ds.n_other_gender, "n_rows": len(ds.raw),
@@ -90,14 +110,76 @@ def export_clusters(ds: Dataset) -> dict:
     }
 
 
-def export_models(res: ModelResults) -> dict:
+METRIC_DECIMALS = 6
+SCALARS = ("accuracy", "precision", "recall", "f1", "auc", "pr_auc", "brier", "log_loss", "ece", "mce")
+# Synthetic profiles for the sensitivity summaries (no dataset record): the two reported scenarios and
+# the base profile of tests/fixtures/model_scenarios.json. Smoking "No Info" is the page default.
+SENSITIVITY_PROFILES = {
+    "Scenario A": dict(gender="Female", age=42.0, bmi=27.3, hypertension=0, heart_disease=0,
+                       smoking_history="No Info", HbA1c_level=5.5, blood_glucose_level=210.0),
+    "Scenario B": dict(gender="Female", age=51.0, bmi=31.9, hypertension=0, heart_disease=0,
+                       smoking_history="No Info", HbA1c_level=6.7, blood_glucose_level=210.0),
+    "Audit fixture": dict(gender="Female", age=52.0, bmi=33.3, hypertension=0, heart_disease=0,
+                          smoking_history="No Info", HbA1c_level=6.0, blood_glucose_level=210.0),
+}
+# The website's input grid for the two lab values.
+SENSITIVITY_GRIDS = {"blood_glucose_level": np.arange(80, 300.001, 1.0),
+                     "HbA1c_level": np.round(np.arange(3.5, 9.0001, 0.1), 1)}
+
+
+def _round(v, nd=METRIC_DECIMALS):
+    if isinstance(v, float):
+        return round(v, nd)
+    if isinstance(v, dict):
+        return {k: _round(x, nd) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_round(x, nd) for x in v]
+    return v
+
+
+def _predictor(model):
+    return lambda Z: model.predict_proba(pd.DataFrame(np.asarray(Z, float), columns=FEATURES))[:, 1]
+
+
+def export_sensitivity(res: ModelResults) -> dict:
+    out = {"profiles": SENSITIVITY_PROFILES,
+           "grids": {f: [float(g[0]), float(g[-1]), round(float(g[1] - g[0]), 4)] for f, g in SENSITIVITY_GRIDS.items()},
+           "results": {}}
+    for name, model in res.models().items():
+        out["results"][name] = {}
+        for pname, patient in SENSITIVITY_PROFILES.items():
+            base = encode_patient(patient).astype(float).to_numpy()[0]
+            out["results"][name][pname] = {
+                f: sensitivity(_predictor(model), base, FEATURES.index(f), grid,
+                               observed=np.sort(res.X_train[f].unique()))
+                for f, grid in SENSITIVITY_GRIDS.items()}
+    return _round(out, 4)
+
+
+def export_models(res: ModelResults, cfg: dict) -> dict:
     clf = res.lr.named_steps["clf"]
-    metrics = {n: {k: (round(v, 4) if isinstance(v, float) else v) for k, v in m.items()}
-               for n, m in res.metrics.items()}
+    names = [n for n in ALL_MODELS if n in res.metrics]
+    ev = cfg["evaluation"]
+    boot = bootstrap(res.y_test, {n: res.probs[n] for n in names}, ev["bootstrap"]["resamples"], ev["bootstrap"]["seed"])
     return {
-        "metrics": metrics, "best": res.best,
+        "schema": cfg["export_schemas"]["models.json"],
+        "models": names,
+        "keys": {n: MODEL_KEYS[n] for n in names},
+        "metrics": {n: _round(m) for n, m in res.metrics.items()},
+        "bootstrap": _round(boot),
+        "evaluation": {
+            "partition": ev["partition"], "test_records": int(len(res.y_test)),
+            "test_positives": int(res.y_test.sum()), "threshold": ev["threshold"],
+            "log_loss_clip": ev["log_loss_clip"], "ece_bins": ev["ece_bins"], "ece_strategy": ev["ece_strategy"],
+            "lower_is_better": ["brier", "log_loss", "ece", "mce"],
+            "lr_source": "published model_lr.json (not refitted)" if res.lr_frozen else "fitted on this dataset",
+        },
+        # Compatibility field (not read by the web application); computed over Random Forest and Logistic Regression only.
+        "best": res.best,
         "importances": dict(zip(FEATURES, _r(res.rf.feature_importances_))),
+        "importance_method": "Random Forest mean decrease in impurity (training partition)",
         "lr_coefs": dict(zip(FEATURES, _r(clf.coef_[0]))),
+        "sensitivity": export_sensitivity(res),
     }
 
 
@@ -126,16 +208,8 @@ def export_rf(res: ModelResults) -> dict:
 
 
 def rf_predict_from_json(model: dict, x) -> float:
-    """Reference walker mirroring web/js/models.js predictRF."""
-    # sklearn casts X to float32, then compares against the float64 threshold.
-    x32 = np.asarray(x, dtype=np.float32).astype(np.float64).tolist()
-    total = 0.0
-    for tr in model["trees"]:
-        n = 0
-        while tr["f"][n] != -1:
-            n = tr["l"][n] if x32[tr["f"][n]] <= tr["t"][n] else tr["r"][n]
-        total += tr["v"][n]
-    return total / len(model["trees"])
+    """Reference walker mirroring web/js/models.js predictRF (see analysis/exported.py)."""
+    return predict_rf_one(model, x)
 
 
 def export_form(ds: Dataset) -> dict:
@@ -177,33 +251,105 @@ def export_parity(ds: Dataset, res: ModelResults) -> list:
         row.iloc[tree.feature[0]] = float(np.float32(tree.threshold[0]))
         X.loc[len(X)] = row
     X = X[FEATURES].astype(float)
-    lr_p = res.lr.predict_proba(X)[:, 1]
-    rf_p = res.rf.predict_proba(X)[:, 1]
-    return [{"input": dict(zip(FEATURES, row)), "lr": float(a), "rf": float(b)}
-            for row, a, b in zip(X.to_numpy().tolist(), lr_p, rf_p)]
+    preds = {MODEL_KEYS[n]: m.predict_proba(X)[:, 1] for n, m in res.models().items()}
+    keys = [k for k in ("lr", "rf", "gam") if k in preds]
+    return [{"input": dict(zip(FEATURES, row)), **{k: float(preds[k][i]) for k in keys}}
+            for i, row in enumerate(X.to_numpy().tolist())]
 
 
-def main(out_dir: str | Path = ROOT / "web" / "data", data_path: str | Path | None = None) -> ModelResults:
+def export_gam(res: ModelResults) -> dict:
+    return res.gam.export()
+
+
+def _dump(data) -> str:
+    return json.dumps(data, separators=(",", ":"))
+
+
+def dataset_is_frozen(path: Path, cfg: dict) -> bool:
+    return sha256_file(path) == cfg["dataset"]["sha256"]
+
+
+def main(out_dir: str | Path = PUBLISHED, data_path: str | Path | None = None,
+         manifest: str | Path | None = None) -> ModelResults:
+    cfg = load_config()
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    ds = load_dataset(data_path) if data_path else load_dataset()
-    res = train_models(ds)
+    path = Path(data_path) if data_path else ROOT / cfg["dataset"]["file"]
+    ds = load_dataset(path)
+    frozen = dataset_is_frozen(path, cfg)
+    lr_bytes = (PUBLISHED / "model_lr.json").read_bytes() if frozen else None
+    if frozen and sha256_file(PUBLISHED / "model_lr.json") != cfg["models"]["lr"]["export_sha256"]:
+        raise FrozenConfigError("web/data/model_lr.json is not the frozen published model")
+    res = train_models(ds, include_gam=True, lr_export=json.loads(lr_bytes) if frozen else None, cfg=cfg)
+    form = export_form(ds)
     payloads = {
         "summary.json": export_summary(ds, res),
         "explore.json": export_explore(ds),
         "clusters.json": export_clusters(ds),
-        "models.json": export_models(res),
-        "model_lr.json": export_lr(res),
+        "models.json": export_models(res, cfg),
         "model_rf.json": export_rf(res),
-        "form.json": export_form(ds),
+        "model_gam.json": export_gam(res),
+        "form.json": form,
         "parity.json": export_parity(ds, res),
+        "coverage.json": build_coverage(res.X_train, res.y_train, cfg["coverage"], form["numeric"]),
     }
-    for name, data in payloads.items():
-        (out / name).write_text(json.dumps(data, separators=(",", ":")))
+    texts = {name: _dump(data) for name, data in payloads.items()}
+    texts["model_lr.json"] = lr_bytes.decode() if frozen else _dump(export_lr(res))
+    if frozen:
+        for key, name in (("rf", "model_rf.json"), ("gam", "model_gam.json")):
+            got = hashlib.sha256(texts[name].encode()).hexdigest()
+            if got != cfg["models"][key]["export_sha256"]:
+                raise FrozenConfigError(f"{name} does not reproduce the frozen export ({got} != "
+                                        f"{cfg['models'][key]['export_sha256']}); nothing was written")
+    for name in FILES:
+        target = out / name
+        if name == "model_lr.json" and frozen and target.exists() and target.read_bytes() == lr_bytes:
+            continue  # the frozen model is already there, byte for byte
+        target.write_text(texts[name])
+    if manifest:
+        write_manifest(Path(manifest), out, path, cfg, frozen)
     return res
 
 
+def _versions() -> dict:
+    import platform
+
+    import scipy
+    import sklearn
+
+    return {"python": platform.python_version(), "numpy": np.__version__, "pandas": pd.__version__,
+            "scikit-learn": sklearn.__version__, "scipy": scipy.__version__}
+
+
+def write_manifest(path: Path, out: Path, data_path: Path, cfg: dict, frozen: bool) -> None:
+    """Hashes, sizes and schema versions of the exports, and what produced them. No data."""
+    files = {}
+    for name in FILES:
+        b = (out / name).read_bytes()
+        files[name] = {"sha256": hashlib.sha256(b).hexdigest(), "bytes": len(b),
+                       "schema": cfg["export_schemas"].get(name, "unversioned")}
+    manifest = {
+        "about": "Generated by scripts/export_web.py. Hashes of the published exports and of the inputs that "
+                 "produced them. Checked by tests/test_reproducibility.py without the dataset.",
+        "config_sha256": sha256_file(ROOT / "config" / "pipeline.json"),
+        "dataset_sha256": sha256_file(data_path) if frozen else None,
+        "frozen_dataset": frozen,
+        "split": {k: cfg["split"][k] for k in ("test_size", "random_state", "stratify")},
+        "cross_validation": {k: cfg["cross_validation"][k] for k in ("n_splits", "n_repeats", "random_state", "folds_sha256")},
+        "seeds": {"split": cfg["split"]["random_state"], "random_forest": cfg["models"]["rf"]["params"]["random_state"],
+                  "logistic_regression": cfg["models"]["lr"]["params"]["random_state"],
+                  "cross_validation": cfg["cross_validation"]["random_state"],
+                  "bootstrap": cfg["evaluation"]["bootstrap"]["seed"], "parity_and_clusters": SEED},
+        "models": {k: {"params": m["params"], "export": m["export"], "export_sha256": m["export_sha256"]}
+                   for k, m in cfg["models"].items()},
+        "versions": _versions(),
+        "files": files,
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(manifest, indent=1) + "\n")
+
+
 if __name__ == "__main__":
-    target = sys.argv[1] if len(sys.argv) > 1 else ROOT / "web" / "data"
-    main(target)
+    target = Path(sys.argv[1]) if len(sys.argv) > 1 else PUBLISHED
+    main(target, manifest=MANIFEST if target.resolve() == PUBLISHED.resolve() else None)
     print(f"Wrote {len(FILES)} files to {target}")
