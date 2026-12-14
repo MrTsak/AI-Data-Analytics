@@ -273,12 +273,30 @@ function setupTheme() {
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { label(); renderCharts(); });
 }
 
+// Narrow screens: the section links scroll sideways. A fade at an edge shows that more links lie that
+// way and disappears once that end is reached. Scrolling stays native, and keyboard focus is unaffected
+// (scroll-padding in styles.css keeps a focused link clear of the fade).
+function setupNavCue() {
+  const nav = $('.topbar nav');
+  if (!nav) return;
+  const update = () => {
+    const max = nav.scrollWidth - nav.clientWidth;
+    nav.classList.toggle('more-start', max > 1 && nav.scrollLeft > 1);
+    nav.classList.toggle('more-end', max > 1 && nav.scrollLeft < max - 1);
+  };
+  nav.addEventListener('scroll', update, { passive: true });
+  addEventListener('resize', update);
+  document.fonts?.ready.then(update);
+  update();
+}
+
 function debounce(fn, ms) {
   let timer;
   return (...a) => { clearTimeout(timer); timer = setTimeout(() => fn(...a), ms); };
 }
 
 async function init() {
+  setupNavCue();
   try {
     state.data = await loadData();
   } catch (err) {
