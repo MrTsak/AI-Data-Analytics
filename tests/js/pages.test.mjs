@@ -44,6 +44,28 @@ test('languages, canonical URLs and alternates point at each other', () => {
   assert.equal(meta(el, 'og:locale'), 'el_GR');
 });
 
+test('the approved project name is the page title, preview title and top-bar brand in each language', () => {
+  const NAME = { en: 'Diabetes Prediction &amp; Data Analytics', el: 'Πρόβλεψη Διαβήτη και Ανάλυση Δεδομένων' };
+  for (const [lang, html] of [['en', en], ['el', el]]) {
+    assert.equal((html.match(/<title>([^<]*)<\/title>/) || [])[1], NAME[lang], `${lang}: <title>`);
+    assert.equal(meta(html, 'og:title'), NAME[lang], `${lang}: og:title`);
+    assert.equal((html.match(/<a class="brand" href="#top">([^<]*)<\/a>/) || [])[1], NAME[lang], `${lang}: brand`);
+    assert.doesNotMatch(html, /Diabetes Data Analysis|Ανάλυση δεδομένων διαβήτη/, `${lang}: previous name`);
+  }
+});
+
+test('each language uses its own 2400 × 1260 preview image with the current cache-busting suffix', () => {
+  const expected = { en: 'og-image.png', el: 'og-image-el.png' };
+  for (const [lang, html] of [['en', en], ['el', el]]) {
+    assert.equal(meta(html, 'og:image'), `https://tsakioan.com/projects/diabetes/${expected[lang]}?v=5`, `${lang}: og:image`);
+    assert.equal(meta(html, 'og:image:width'), '2400', `${lang}: og:image:width`);
+    assert.equal(meta(html, 'og:image:height'), '1260', `${lang}: og:image:height`);
+    const png = readFileSync(`${web}${expected[lang]}`);
+    assert.equal(png.toString('ascii', 12, 16), 'IHDR', `${lang}: PNG header`);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [2400, 1260], `${lang}: image dimensions`);
+  }
+});
+
 test('link-preview images and the favicon exist', () => {
   for (const html of [en, el]) {
     const image = meta(html, 'og:image');

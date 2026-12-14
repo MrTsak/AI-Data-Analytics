@@ -42,4 +42,6 @@ Blood-glucose sensitivity chart on a mobile device.
 
 Expanded training-data coverage notice on a mobile device, displayed in the dark theme.
 
-<!-- G11, the Greek interface in the dark theme, is added after the Phase G rename: see screenshots/pending-assets.md. -->
+<img src="screenshots/gallery/11-greek-interface-dark.png" alt="The Greek interface in the dark theme.">
+
+The Greek interface in the dark theme.

@@ -38,14 +38,14 @@ spec.loader.exec_module(desktop)
 URL_LINE = re.compile(r"running locally at (http://127\.0\.0\.1:(\d+)/)")
 
 # The approved console wording (Phase E2).
-STARTED = "Diabetes Data Analysis is running locally at {url}"
+STARTED = "Diabetes Prediction & Data Analytics is running locally at {url}"
 HOW_TO_STOP = "Press Ctrl+C to stop the local server."
 STOPPED = "Local server stopped."
 NO_BROWSER = "Could not open your browser automatically. Open this address manually: {url}"
 MISSING = "Required application files are missing from {dir}:"
 UNREADABLE = "Could not read the application files in {dir}: {error}"
 NO_SERVER = "Could not start the local server on 127.0.0.1: {error}"
-HELP_DESCRIPTION = "Launch Diabetes Data Analysis locally, without an internet connection or the original dataset."
+HELP_DESCRIPTION = "Launch Diabetes Prediction & Data Analytics locally, without an internet connection or the original dataset."
 HELP_NO_BROWSER = "Start the local server without opening a browser automatically."
 HELP_EPILOG = "Press Ctrl+C to stop the local server."
 
@@ -635,7 +635,7 @@ real_print, real_shutdown, real_signal = builtins.print, socketserver.BaseServer
 
 def hooked_print(*args, **kwargs):
     real_print(*args, **kwargs)
-    if args and str(args[0]).startswith("Diabetes Data Analysis is running locally at"):
+    if args and str(args[0]).startswith("Diabetes Prediction & Data Analytics is running locally at"):
         state["announced"] = True
         if where == "ready":
             pause()
