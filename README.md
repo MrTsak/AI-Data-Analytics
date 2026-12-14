@@ -50,7 +50,13 @@ No single model is presented as the best: the Random Forest and the GAM perform 
 
 The hosted application runs entirely in the browser. No installation is required.
 
-<!-- Screenshots of the current three-model application are to be added in a later documentation phase. -->
+<!-- The overview screenshot is added after the Phase G rename: see docs/screenshots/pending-assets.md. -->
+
+<img src="docs/screenshots/predictor-coverage-dark.png" width="560" alt="The model-predictions section in the dark theme for a synthetic profile with HbA1c 6.7% and blood glucose 170 mg/dL. Logistic Regression estimates 10.88%, Random Forest 2.08% and the Generalised Additive Model 30.91%. A training-data coverage notice explains that both input values fall in ranges with no training observations.">
+
+<img src="docs/screenshots/predictor-mobile-el.png" width="390" alt="The Greek interface on a phone, showing the three model estimates and their positions on a low-to-high scale for the default synthetic profile.">
+
+[Application gallery](docs/gallery.md)
 
 ## Getting started
 
@@ -72,6 +78,8 @@ On Windows, `py desktop.py` also works. The launcher prints a local address such
 |---|---|
 | `--no-browser` | Start the local server and print its address without opening a browser |
 | `-h`, `--help` | Show the available options |
+
+<!-- The offline launcher composite is added after the Phase G rename: see docs/screenshots/pending-assets.md. -->
 
 ### Available workflows
 
@@ -178,6 +186,8 @@ These describe this dataset and these models only.
 - **Observed concentrations.** A BMI of exactly 27.32 occurs in 22.5% of records and an age of 80 in 5.1%.
   These may reflect filled-in or capped values in the source data, but this cannot be confirmed.
 
+<img src="docs/screenshots/sensitivity-glucose-light.png" alt="Line chart of each model's estimate as blood glucose varies from 80 to 300 mg/dL with all other inputs fixed. Shaded bands mark ranges with no training observations. The Random Forest changes in steps, and the Generalised Additive Model rises steeply between 200 and 220 mg/dL.">
+
 ## Model performance
 
 Held-out test partition: 19,226 records, of which 1,696 (8.82%) are labelled as having diabetes.
@@ -200,6 +210,8 @@ The Random Forest and GAM Brier scores are equal only after rounding: unrounded,
 has 6 effective bins.
 
 Random Forest and the Generalised Additive Model achieved similar overall performance on the held-out test partition. GAM achieved slightly higher ROC-AUC, average precision and recall, while Random Forest achieved higher precision and accuracy. Neither model led on every evaluation metric.
+
+<img src="docs/screenshots/model-comparison-light.png" alt="Model comparison section showing ROC-AUC, recall, precision, Brier score and log loss for Logistic Regression, Random Forest and the Generalised Additive Model, alongside their ROC curves and calibration plots on the held-out test set.">
 
 | Confusion matrix | True negatives | False positives | False negatives | True positives |
 |---|---:|---:|---:|---:|
@@ -541,6 +553,10 @@ purposes and differs from the current three-model application:
 - its estimate categories use fixed probability thresholds (High from 0.7, Moderate from 0.4) instead of
   the current application's categories relative to the dataset rate;
 - it identifies a "best model" by comparing only its two models.
+
+<img src="docs/screenshots/history/customtkinter-2026-synthetic.png" alt="Historical CustomTkinter application — corrected 2026 version, running with a synthetic dataset.">
+
+*Historical CustomTkinter application — corrected 2026 version, running with a synthetic dataset. This screenshot illustrates the earlier desktop-based workflow, not the current application or the original 2025 submission.*
 
 The original 2025 application code is preserved by the annotated tag
 [`original-customtkinter-2025`](https://github.com/MrTsak/AI-Data-Analytics/tree/original-customtkinter-2025), which points to commit
