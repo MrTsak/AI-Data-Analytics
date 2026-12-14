@@ -61,7 +61,7 @@ for (const name of PAGES) {
   test(`${name}: CSP and referrer meta tags come before anything that runs or loads`, () => {
     const head = page.slice(0, page.indexOf('</head>'));
     const csp = head.indexOf('<meta http-equiv="Content-Security-Policy"');
-    const referrer = head.indexOf('<meta name="referrer" content="strict-origin-when-cross-origin">');
+    const referrer = head.indexOf('<meta name="referrer" content="no-referrer">');
     assert.ok(csp > 0, 'CSP meta in <head>');
     assert.ok(referrer > 0, 'referrer meta in <head>');
     assert.ok(head.indexOf('<meta charset="utf-8">') < csp, 'charset declared first');

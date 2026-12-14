@@ -31,17 +31,32 @@ object-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'
 - **Styles.** `style-src` allows the stylesheet and the one `<style>` element that Observable Plot adds when
   it draws a chart, by its hash. Inline `style="…"` attributes are blocked, so scripts set styles through
   `element.style`, which the policy allows.
-- **Referrer.** `<meta name="referrer" content="strict-origin-when-cross-origin">` sets what the browser
-  sends in the `Referer` header:
-  - **Same-origin requests** (the application's own files) carry the full page address.
-  - **Cross-origin requests** carry only the origin (scheme, host and port), without the path or query.
-    The application makes no cross-origin requests; this applies only to links the user follows to other
-    sites.
-  - **HTTPS-to-HTTP downgrades** carry no referrer at all.
+- **Referrer.** `<meta name="referrer" content="no-referrer">`: the browser sends no `Referer` header and
+  leaves `document.referrer` empty. This covers the application's own requests and every link the user
+  follows to another site: the portfolio, GitHub, the dataset page and the NIDDK sources, which open in a
+  new tab with `rel="noopener"`. No part of the application or the launcher reads referrer information.
+  - **Offline launcher.** It also sends `Referrer-Policy: no-referrer` with every response
+    (`SECURITY_HEADERS` in `desktop.py`), so both policies agree. The header matters on its own for
+    requests that a stylesheet makes, such as fonts loaded through `url()`. In Chromium and Firefox those
+    requests follow the stylesheet's own response header rather than the page's `<meta>` tag.
+  - **Host without the header** (GitHub Pages, the live site). Requests that the stylesheet makes fall
+    back to the browser default, `strict-origin-when-cross-origin`. In Chromium and Firefox, the one such
+    request (the Greek font subset loaded on the English page) carries the stylesheet's own address
+    (`…/styles.css`) to the same host. WebKit sends nothing. No request carries the page address, and
+    nothing is sent to another site. A host that can send `Referrer-Policy: no-referrer` would remove this
+    remaining case.
+  - **Why the policy changed.** Until Phase F the `<meta>` tag was `strict-origin-when-cross-origin`. In
+    Chromium, Firefox and WebKit alike, it replaced the launcher's header for the page's own requests, so
+    links followed from the launcher sent `http://127.0.0.1:<port>/` to other sites. A `<meta>` policy
+    applies to requests the document makes after the tag is parsed, which is why the tag sits directly
+    after `<meta charset>` and the CSP.
+  - **Tests.** `tests/js/referrer.test.mjs` checks, against the real launcher and a static host without the
+    header, the `Referer` actually sent by Chromium, Firefox and WebKit for:
+    - document, script, stylesheet, data, font and module requests;
+    - the language switch;
+    - every external link, answered by a local stub so that nothing leaves the machine.
 
-  The offline launcher also sends `Referrer-Policy: no-referrer` with every response. In Chromium, the
-  `<meta>` tag replaces that policy once the page is parsed, so the page's own requests follow
-  `strict-origin-when-cross-origin`.
+    `tests/js/csp.test.mjs` checks that the tag is present and placed before anything that loads.
 - **Meta-tag limits.** A policy in a `<meta>` tag cannot set `frame-ancestors`, violation reporting or
   `sandbox`, and it cannot replace headers such as HSTS. The offline launcher sends
   `frame-ancestors 'none'` and its other security headers itself (`SECURITY_HEADERS` in `desktop.py`).
