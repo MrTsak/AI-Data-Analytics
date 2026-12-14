@@ -81,7 +81,7 @@ On Windows, `py desktop.py` also works. The launcher prints a local address such
 | Local offline application | `python desktop.py`: the same web application served from this computer | None (standard library, Python 3.11+) | Not needed |
 | Python research and reproducibility pipeline | Training, evaluation, export and verification in `analysis/` and `scripts/` | `requirements.txt` | Required |
 | Preserved historical application | `python -m legacy.customtkinter.main`: the corrected 2026 version of the original CustomTkinter desktop application | `requirements-desktop.txt` and Tkinter | Required |
-| Original 2025 archival version | The original application code at commit [`9fe8198`](https://github.com/MrTsak/AI-Data-Analytics/tree/9fe8198cfeeab8c1d4d9ab12794cd9fafa30c171) (run there with `python main.py`) | As listed in that commit | Required |
+| Original 2025 archival version | The original application code at the tag [`original-customtkinter-2025`](https://github.com/MrTsak/AI-Data-Analytics/tree/original-customtkinter-2025) (commit `9fe8198`; run there with `python main.py`) | As listed in that version | Required |
 
 ### Set up the Python environment
 
@@ -359,41 +359,51 @@ hardware. The method, raw values and limitations are in
 ## Architecture and technology stack
 
 ```mermaid
-flowchart TD
-    subgraph pipeline["Python research pipeline"]
-        D[("Locally obtained dataset")] --> P["Preprocessing and analysis"]
-        P --> T["Model training and evaluation<br/>LR · RF · GAM"]
+flowchart TB
+    subgraph L1["1 · Python research and model development"]
+        direction LR
+        DS[("Dataset<br/>obtained locally")] --> PRE["Preprocessing<br/>and analysis"] --> TRN["Training and evaluation<br/>LR · RF · GAM"]
     end
 
-    P --> J[("Frozen JSON exports<br/>web/data/")]
-    T --> J
-    J --> W["Static web application<br/>web/: HTML, CSS, JavaScript"]
-
-    W --> H["Hosted static website"]
-    W --> L["Local launcher: desktop.py<br/>Python standard library<br/>serves static files on 127.0.0.1"]
-
-    subgraph browser["User's browser"]
-        A["Same web application"] --> I["Client-side JavaScript inference"]
-        A --> V["Interactive visualisations"]
-        U(["User interaction"]) --> A
+    subgraph L2["2 · Artifacts and distribution"]
+        direction LR
+        ART[("Frozen JSON<br/>web/data/")] --> WEB["Static web app<br/>web/"]
+        WEB --> HOST["Hosted website"]
+        WEB --> LAUNCH["Offline launcher<br/>desktop.py<br/>serves files only"]
     end
 
-    H --> A
-    L --> A
-
-    subgraph legacy["Historical workflow"]
-        C["CustomTkinter application<br/>legacy/customtkinter/<br/>retrains two models"]
+    subgraph L3["3 · Browser runtime"]
+        direction LR
+        IN(["User input"]) --> INF["JavaScript inference<br/>LR · RF · GAM"] --> OUT["Estimates and<br/>visualisations"]
     end
-    D -.-> C
+
+    subgraph LEG["Historical workflow"]
+        direction LR
+        CTK["CustomTkinter app<br/>legacy/customtkinter/<br/>reads the dataset<br/>retrains LR and RF"]
+    end
+
+    L1 -- "exported once" --> L2
+    L2 -- "same files, hosted or local" --> L3
+    L3 ~~~ LEG
+
+    style LEG stroke-dasharray: 5 4
+    classDef legacy stroke-dasharray: 5 4
+    class CTK legacy
 ```
 
-- Training and evaluation happen offline in Python. The results are frozen as JSON files: model
-  parameters, metrics, curves, importance, coverage metadata and aggregate statistics, never individual
-  records.
-- The hosted and offline versions share the same web files and the same JavaScript inference. The
-  launcher only serves static files; it performs no inference and no training.
-- The historical CustomTkinter application is a separate workflow with its own models. It is not the
-  front end of the current offline application.
+1. **Python research and model development.** Preprocessing, training and evaluation run in Python and
+   need the dataset. They run only when the models are developed or verified, not when the application is
+   used.
+2. **Frozen artifacts and distribution.** The results are frozen as JSON files in `web/data/`: model
+   parameters, metrics, curves, importance, coverage metadata and aggregate statistics, never individual
+   records. The same static web application, with the same files, is published as the hosted website and
+   served locally by the offline launcher. The launcher only serves files; it performs no inference and no
+   training.
+3. **Browser runtime.** All three models are evaluated in JavaScript in the user's browser, which also
+   draws the estimates and charts.
+
+The historical CustomTkinter application (dashed) is a separate, secondary workflow with its own models. It
+is not the front end of the current offline application.
 
 | Area | Technologies |
 |---|---|
@@ -408,7 +418,7 @@ flowchart TD
 
 ### Test suites
 
-Results for this version (commit `5d331d3`):
+Results recorded at commit `ee44088`:
 
 | Suite | Result |
 |---|---|
@@ -477,7 +487,9 @@ are skipped.
   SciPy 1.18.1. Other platforms or numerical libraries could change the GAM's coefficients in the last
   digits, which the verification script would report.
 
-Details: [docs/three-model-pipeline.md](docs/three-model-pipeline.md#reproducibility).
+Details: [docs/three-model-pipeline.md](docs/three-model-pipeline.md#reproducibility). Maintenance of the
+security policy, dependencies, bilingual content and frozen artifacts is described in
+[docs/maintenance.md](docs/maintenance.md).
 
 ## Repository structure
 
@@ -495,7 +507,7 @@ AI-Data-Analytics/
 ├── experiments/                Archived model-selection experiment and report
 ├── tests/                      Python tests, fixtures, and JavaScript and browser tests (tests/js/)
 ├── legacy/customtkinter/       Preserved historical desktop application
-├── docs/                       Technical documentation and benchmark results
+├── docs/                       Technical, maintenance and benchmark documentation
 ├── requirements*.txt           Python dependencies for each workflow
 ├── constraints.txt             Exact versions verified on Python 3.12 (Linux x86-64)
 └── .github/workflows/          Continuous integration
@@ -530,9 +542,9 @@ purposes and differs from the current three-model application:
   the current application's categories relative to the dataset rate;
 - it identifies a "best model" by comparing only its two models.
 
-The original 2025 application code is preserved in commit
-[`9fe8198`](https://github.com/MrTsak/AI-Data-Analytics/tree/9fe8198cfeeab8c1d4d9ab12794cd9fafa30c171).
-Its application code is identical to the final May 2025 version and remained unchanged until the
+The original 2025 application code is preserved by the annotated tag
+[`original-customtkinter-2025`](https://github.com/MrTsak/AI-Data-Analytics/tree/original-customtkinter-2025), which points to commit
+`9fe8198cfeeab8c1d4d9ab12794cd9fafa30c171`. Its application code is identical to the final May 2025 version and remained unchanged until the
 November 2026 rebuild. The exact Gatehouse Awards submission commit has not been independently established.
 
 ## Limitations and responsible use
