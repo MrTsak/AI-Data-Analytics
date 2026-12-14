@@ -50,9 +50,9 @@ No single model is presented as the best: the Random Forest and the GAM perform 
 
 The hosted application runs entirely in the browser. No installation is required.
 
-<!-- The overview screenshot is added after the Phase G rename: see docs/screenshots/pending-assets.md. -->
+<img src="docs/screenshots/overview-light.png" alt="The application's opening section in the light theme, with navigation links, the question &quot;What does the data show about diabetes?&quot;, a summary of the three predictive models and a disclaimer that the project is not intended for medical use.">
 
-<img src="docs/screenshots/predictor-coverage-dark.png" width="560" alt="The model-predictions section in the dark theme for a synthetic profile with HbA1c 6.7% and blood glucose 170 mg/dL. Logistic Regression estimates 10.88%, Random Forest 2.08% and the Generalised Additive Model 30.91%. A training-data coverage notice explains that both input values fall in ranges with no training observations.">
+<img src="docs/screenshots/predictor-coverage-dark.png" width="560" alt="The model-estimate results and training-data coverage notice in the dark theme for a synthetic profile with HbA1c 6.7% and blood glucose 170 mg/dL. Logistic Regression estimates 10.88%, Random Forest 2.08% and the Generalised Additive Model 30.91%. The notice explains that both input values fall in ranges with no training observations.">
 
 <img src="docs/screenshots/predictor-mobile-el.png" width="390" alt="The Greek interface on a phone, showing the three model estimates and their positions on a low-to-high scale for the default synthetic profile.">
 
@@ -79,7 +79,9 @@ On Windows, `py desktop.py` also works. The launcher prints a local address such
 | `--no-browser` | Start the local server and print its address without opening a browser |
 | `-h`, `--help` | Show the available options |
 
-<!-- The offline launcher composite is added after the Phase G rename: see docs/screenshots/pending-assets.md. -->
+<img src="docs/screenshots/offline-launcher.png" alt="Composite image: terminal output of python desktop.py --no-browser reporting the local address, above the application page served from that address.">
+
+*Composite illustration showing the offline launcher's actual terminal output and the application served locally. Model inference runs entirely in the browser.*
 
 ### Available workflows
 
@@ -519,7 +521,7 @@ AI-Data-Analytics/
 ├── experiments/                Archived model-selection experiment and report
 ├── tests/                      Python tests, fixtures, and JavaScript and browser tests (tests/js/)
 ├── legacy/customtkinter/       Preserved historical desktop application
-├── docs/                       Technical, maintenance and benchmark documentation
+├── docs/                       Technical documentation, maintenance guides, benchmarks, screenshots and application gallery
 ├── requirements*.txt           Python dependencies for each workflow
 ├── constraints.txt             Exact versions verified on Python 3.12 (Linux x86-64)
 └── .github/workflows/          Continuous integration

@@ -46,18 +46,22 @@ test('numbers in the static model and methods text match the frozen configuratio
   assert.ok(read('web/js/content.js').includes('[10⁻⁷, 1 − 10⁻⁷]'));
 });
 
-test('page-description metadata carries the approved M1 text; the preview image and its alt text are deferred', () => {
+test('page-description and preview-image metadata carry the approved M1 and M2 text', () => {
   const M1 = {
     en: 'An educational machine learning project: explore diabetes data, compare three predictive models and interactively examine how their estimates change.',
     el: 'Εκπαιδευτικό έργο μηχανικής μάθησης: εξερευνήστε δεδομένα διαβήτη, συγκρίνετε τρία μοντέλα πρόβλεψης και δείτε πώς μεταβάλλονται οι εκτιμήσεις τους.',
+  };
+  const M2 = {
+    en: 'Preview of Diabetes Prediction &amp; Data Analytics, showing an interactive comparison of estimates from Logistic Regression, Random Forest and a Generalised Additive Model for a synthetic input profile.',
+    el: 'Προεπισκόπηση του έργου «Πρόβλεψη Διαβήτη και Ανάλυση Δεδομένων», με διαδραστική σύγκριση των εκτιμήσεων της Λογιστικής Παλινδρόμησης, του Random Forest και του Γενικευμένου Προσθετικού Μοντέλου για ένα συνθετικό προφίλ εισόδου.',
   };
   for (const [lang, html] of Object.entries(pages)) {
     const descriptions = [...html.matchAll(/<meta (?:name|property)="([^"]*description)" content="([^"]*)"/g)];
     assert.deepEqual(descriptions.map((m) => m[1]).sort(), ['description', 'og:description'], `${lang}: description metadata`);
     for (const [, name, content] of descriptions) assert.equal(content, M1[lang], `${lang} ${name}`);
-    // Everything outside the preview image's alt text (M2, deferred with the image) is free of two-model wording.
-    const rest = html.replace(/<meta property="og:image:alt" content="[^"]*">/, '');
-    assert.doesNotMatch(rest, /two models|both models|neither model|δύο μοντέλα|και τα δύο μοντέλα/i, `${lang}: two-model wording`);
+    const alt = [...html.matchAll(/<meta property="og:image:alt" content="([^"]*)">/g)].map((m) => m[1]);
+    assert.deepEqual(alt, [M2[lang]], `${lang}: og:image:alt`);
+    assert.doesNotMatch(html, /two models|both models|neither model|δύο μοντέλα|και τα δύο μοντέλα/i, `${lang}: two-model wording`);
     assert.ok(!html.includes('‹'), `${lang}: no placeholder in the static page`);
   }
 });

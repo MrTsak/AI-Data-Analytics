@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline launcher for the Diabetes Data Analysis application.
+"""Offline launcher for the Diabetes Prediction & Data Analytics application.
 
 Run ``python desktop.py``. The launcher serves the published web application (the ``web/`` directory
 next to this file) from a local server on 127.0.0.1 and opens it in the default browser. Everything the
@@ -318,7 +318,7 @@ def _restore_handlers(previous: dict) -> None:
 
 def main(argv: list[str] | None = None, web_dir: Path = WEB_DIR, *, restore_signals: bool = True) -> int:
     parser = argparse.ArgumentParser(
-        description="Launch Diabetes Data Analysis locally, without an internet connection or the original dataset.",
+        description="Launch Diabetes Prediction & Data Analytics locally, without an internet connection or the original dataset.",
         epilog="Press Ctrl+C to stop the local server.",
     )
     parser.add_argument("--no-browser", action="store_true", help="Start the local server without opening a browser automatically.")
@@ -356,7 +356,7 @@ def _run(args: argparse.Namespace, web_dir: Path, requested: list[bool]) -> int:
     thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.2}, daemon=True)
     thread.start()
     try:
-        print(f"Diabetes Data Analysis is running locally at {server.url}", flush=True)
+        print(f"Diabetes Prediction & Data Analytics is running locally at {server.url}", flush=True)
         print("Press Ctrl+C to stop the local server.", flush=True)
         if not args.no_browser:
             open_browser(server.url)
