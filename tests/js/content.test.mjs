@@ -36,7 +36,7 @@ test('numbers in the static model and methods text match the frozen configuratio
       `minimum of ${p.min_samples_leaf} training records`, `${cv.n_splits * cv.n_repeats} fixed cross-validation folds`,
       `${ev.bootstrap.resamples.toLocaleString('en-US')} bootstrap resamples`, `threshold of ${ev.threshold}`, '30 repetitions'],
     el: [`${p.n_estimators} δένδρα απόφασης`, `μέγιστο βάθος ${p.max_depth}`, `τουλάχιστον ${p.min_samples_leaf} εγγραφές εκπαίδευσης ανά φύλλο`,
-      `και οι ${rf.features.length} κωδικοποιημένες μεταβλητές`, `(λ = ${lam})`, `${p.n_estimators} δένδρα με μέγιστο βάθος ${p.max_depth}`,
+      `και οι ${rf.features.length} κωδικοποιημένες μεταβλητές`, `(regularisation, λ = ${lam})`, `${p.n_estimators} δένδρα αποφάσεων με μέγιστο βάθος ${p.max_depth}`,
       `${cv.n_splits * cv.n_repeats} προκαθορισμένες πτυχές`, `${ev.bootstrap.resamples.toLocaleString('el-GR')} επαναδειγματοληψίες bootstrap`,
       `όριο ταξινόμησης ${String(ev.threshold).replace('.', ',')}`, '30 επαναλήψεις'],
   };
@@ -53,7 +53,7 @@ test('page-description and preview-image metadata carry the approved M1 and M2 t
   };
   const M2 = {
     en: 'Preview of Diabetes Prediction &amp; Data Analytics, showing an interactive comparison of estimates from Logistic Regression, Random Forest and a Generalised Additive Model for a synthetic input profile.',
-    el: 'Προεπισκόπηση του έργου «Πρόβλεψη Διαβήτη και Ανάλυση Δεδομένων», με διαδραστική σύγκριση των εκτιμήσεων της Λογιστικής Παλινδρόμησης, του Random Forest και του Γενικευμένου Προσθετικού Μοντέλου για ένα συνθετικό προφίλ εισόδου.',
+    el: 'Προεπισκόπηση του έργου «Πρόβλεψη Διαβήτη και Ανάλυση Δεδομένων», με διαδραστική σύγκριση των εκτιμήσεων των μοντέλων Logistic Regression, Random Forest και Generalised Additive Model για ένα συνθετικό προφίλ εισόδου.',
   };
   for (const [lang, html] of Object.entries(pages)) {
     const descriptions = [...html.matchAll(/<meta (?:name|property)="([^"]*description)" content="([^"]*)"/g)];
@@ -61,7 +61,9 @@ test('page-description and preview-image metadata carry the approved M1 and M2 t
     for (const [, name, content] of descriptions) assert.equal(content, M1[lang], `${lang} ${name}`);
     const alt = [...html.matchAll(/<meta property="og:image:alt" content="([^"]*)">/g)].map((m) => m[1]);
     assert.deepEqual(alt, [M2[lang]], `${lang}: og:image:alt`);
-    assert.doesNotMatch(html, /two models|both models|neither model|δύο μοντέλα|και τα δύο μοντέλα/i, `${lang}: two-model wording`);
+    // Legacy wording from the two-model page. The approved I5A note compares one model with "the other two
+    // models" ("των άλλων δύο μοντέλων"), which is three-model wording and allowed.
+    assert.doesNotMatch(html, /(?<!other )two models|both models|neither model|(?<!άλλων )δύο μοντέλα|και τα δύο μοντέλα/i, `${lang}: two-model wording`);
     assert.ok(!html.includes('‹'), `${lang}: no placeholder in the static page`);
   }
 });
@@ -124,23 +126,25 @@ test('the sensitivity section shows the approved wording with the data in both l
   const W = {
     en: {
       h: 'Exploring model sensitivity', link: 'Explore model sensitivity', group: 'Input to vary',
-      legend: ['Transition gap', 'Recorded training value', 'Isolated recorded value', 'Current input value'],
+      legend: ['Current input value', 'Inspection value'],
+      coverage: ['Recorded laboratory pair', 'Unrecorded interval', 'Data gap with a marked model transition', 'Isolated recorded value'],
       y: 'Model estimate (%)', x: ['Blood glucose (mg/dL)', 'HbA1c (%)'], summary: 'View sensitivity values',
       head: 'Input value', rows: ['Current value', 'Gap start', 'Gap end'], step: 'Largest step change',
-      held: /^Fixed inputs: /, iso: 'Recorded value with an unusual observed positive proportion compared with neighbouring values.',
-      label: /^Model sensitivity to blood glucose, ranging from 80 mg\/dL to 300 mg\/dL, with 2 transition gaps in the training data\. At the current input value of 140 mg\/dL, the estimates are Logistic Regression: [\d.]+%; Random Forest: [\d.]+%; Generalised Additive Model: [\d.]+%\.$/,
+      held: /^Fixed laboratory value: HbA1c 5\.7%$/, iso: 'Recorded value with an unusual observed positive proportion compared with neighbouring values.',
+      label: /^Model sensitivity to blood glucose, ranging from 80 mg\/dL to 300 mg\/dL, with 2 transition gaps in the training data\. At the current input value of 140 mg\/dL, the estimates are Logistic Regression: [\d.]+%; Random Forest: [\d.]+%; Generalised Additive Model: [\d.]+%\. Training observations exist only at the marked laboratory values\. No observations exist between consecutive recorded values\. 18 of 18 recorded values occur with HbA1c 5\.7% in the training data\. A recorded pair does not establish coverage of the entire input profile\.$/,
       short: /^[\d.]+ → [\d.]+: [+−-][\d.]+ pp$/, long: /^From [\d.]+ (mg\/dL|%) to [\d.]+ (mg\/dL|%), a change of [+−-][\d.]+ percentage points\.$/,
-      caption: /The curves describe the behaviour of the trained models, not established medical relationships\./,
+      caption: /The curves show model behaviour for hypothetical inputs, not established medical relationships\./,
     },
     el: {
       h: 'Διερεύνηση ευαισθησίας των μοντέλων', link: 'Δείτε την ευαισθησία των μοντέλων', group: 'Μεταβλητή προς διερεύνηση',
-      legend: ['Κενό δεδομένων με απότομη μετάβαση', 'Καταγεγραμμένη τιμή εκπαίδευσης', 'Μεμονωμένη καταγεγραμμένη τιμή', 'Τρέχουσα τιμή εισόδου'],
+      legend: ['Τρέχουσα τιμή εισόδου', 'Τιμή προς διερεύνηση'],
+      coverage: ['Καταγεγραμμένος συνδυασμός τιμών', 'Διάστημα χωρίς καταγεγραμμένες τιμές', 'Κενό δεδομένων με έντονη μεταβολή των μοντέλων', 'Απομονωμένη καταγεγραμμένη τιμή'],
       y: 'Εκτίμηση μοντέλου (%)', x: ['Γλυκόζη αίματος (mg/dL)', 'HbA1c (%)'], summary: 'Προβολή τιμών ευαισθησίας',
       head: 'Τιμή εισόδου', rows: ['Τρέχουσα τιμή', 'Αρχή κενού', 'Τέλος κενού'], step: 'Μέγιστη μεταβολή',
-      held: /^Σταθερές τιμές εισόδου: /, iso: 'Καταγεγραμμένη τιμή με ασυνήθιστο ποσοστό θετικών περιπτώσεων σε σχέση με τις γειτονικές τιμές.',
-      label: /^Ευαισθησία των μοντέλων ως προς τη μεταβλητή Γλυκόζη αίματος, με εύρος τιμών από 80 mg\/dL έως 300 mg\/dL και 2 κενά απότομης μετάβασης στα δεδομένα εκπαίδευσης\. Για την τρέχουσα τιμή εισόδου 140 mg\/dL, οι εκτιμήσεις είναι Λογιστική Παλινδρόμηση: [\d,]+% · Random Forest: [\d,]+% · [^:]+: [\d,]+%\.$/,
+      held: /^Σταθερή εργαστηριακή τιμή: HbA1c 5,7%$/, iso: 'Καταγεγραμμένη τιμή με ασυνήθιστο ποσοστό θετικών περιπτώσεων σε σχέση με τις γειτονικές τιμές.',
+      label: /^Ευαισθησία των μοντέλων ως προς τη μεταβλητή Γλυκόζη αίματος, με εύρος τιμών από 80 mg\/dL έως 300 mg\/dL και 2 κενά απότομης μετάβασης στα δεδομένα εκπαίδευσης\. Για την τρέχουσα τιμή εισόδου 140 mg\/dL, οι εκτιμήσεις είναι Logistic Regression: [\d,]+% · Random Forest: [\d,]+% · [^:]+: [\d,]+%\. Παρατηρήσεις στα δεδομένα εκπαίδευσης υπάρχουν μόνο στις επισημασμένες εργαστηριακές τιμές\. Μεταξύ διαδοχικών καταγεγραμμένων τιμών δεν υπάρχουν παρατηρήσεις\. Στα δεδομένα εκπαίδευσης, 18 από τις 18 καταγεγραμμένες τιμές συνυπάρχουν με HbA1c 5,7%\. Η καταγραφή ενός συνδυασμού τιμών δεν συνεπάγεται κάλυψη όλων των τιμών εισόδου\.$/,
       short: /^[\d,]+ → [\d,]+: [+−-][\d,]+ π\.μ\.$/, long: /^Από [\d,]+ (mg\/dL|%) σε [\d,]+ (mg\/dL|%), μεταβολή [+−-][\d,]+ ποσοστιαίων μονάδων\.$/,
-      caption: /Οι καμπύλες περιγράφουν τη συμπεριφορά των εκπαιδευμένων μοντέλων και όχι τεκμηριωμένες ιατρικές σχέσεις\./,
+      caption: /Οι καμπύλες απεικονίζουν τη συμπεριφορά των μοντέλων για υποθετικές τιμές εισόδου και όχι τεκμηριωμένες ιατρικές σχέσεις\./,
     },
   };
   try {
@@ -158,6 +162,7 @@ test('the sensitivity section shows the approved wording with the data in both l
           link: document.querySelector('.sens-link a').textContent,
           group: document.querySelector('#sens-controls [role="radiogroup"]')?.getAttribute('aria-label') ?? document.querySelector('#sens-controls legend')?.textContent,
           legend: [...document.querySelectorAll('#sens-legend .legend-item[data-mark]')].map((e) => e.textContent.trim()),
+          coverage: [...document.querySelectorAll('#sens-coverage-legend .legend-item')].map((e) => e.textContent.trim()),
           axes: [...document.querySelectorAll('#sens-chart .axis-title')].map((t) => t.textContent),
           label: document.querySelector('#sens-chart svg').getAttribute('aria-label'),
           iso: document.querySelector('#sens-chart g.mark-isolated title')?.textContent ?? null,
@@ -166,7 +171,7 @@ test('the sensitivity section shows the approved wording with the data in both l
           rows: [...document.querySelectorAll('#sens-table tbody th[scope="row"]')].map((t) => t.textContent),
           short: [...document.querySelectorAll('#sens-table .steps td span[aria-hidden="true"]')].map((t) => t.textContent),
           long: [...document.querySelectorAll('#sens-table .steps td span.sr-only')].map((t) => t.textContent),
-          held: document.getElementById('sens-held').textContent,
+          held: document.getElementById('sens-held-lab').textContent,
           text: sec.textContent,
           all: document.body.textContent + [...document.querySelectorAll('[aria-label],[title]')].map((e) => (e.getAttribute('aria-label') ?? '') + (e.getAttribute('title') ?? '')).join(' '),
         };
@@ -176,6 +181,7 @@ test('the sensitivity section shows the approved wording with the data in both l
       assert.equal(s.link, w.link);
       assert.equal(s.group, w.group, `${lang} S2 group label`);
       assert.deepEqual(s.legend, w.legend, `${lang} S3`);
+      assert.deepEqual(s.coverage, w.coverage, `${lang} coverage legend`);
       assert.ok(s.axes.includes(w.y) && s.axes.includes(w.x[0]), `${lang} S4 axes`);
       assert.match(s.label, w.label, `${lang} S9: ${s.label}`);
       assert.equal(s.iso, w.iso, `${lang} S8`);
@@ -260,7 +266,7 @@ test('generated sentences use the data and the page language', { skip: !playwrig
       assert.equal(s.baseline, lang === 'en' ? `Positive share: ${prevalence}` : `Θετικές: ${prevalence}`);
       // K20 precision-recall and confusion descriptions
       const ap = NAMES.map((nm) => n(json('web/data/curves.json').models[nm].average_precision, 3));
-      assert.ok(s.prDesc.startsWith(lang === 'en' ? `Precision–recall curves with a positive-class reference of ${prevalence}. ` : `Καμπύλες ακρίβειας–ανάκλησης με ποσοστό αναφοράς θετικής κλάσης ${prevalence}. `), s.prDesc);
+      assert.ok(s.prDesc.startsWith(lang === 'en' ? `Precision–recall curves with a positive-class reference of ${prevalence}. ` : `Καμπύλες ορθότητας θετικών προβλέψεων–ανάκλησης με ποσοστό αναφοράς θετικής κλάσης ${prevalence}. `), s.prDesc);
       ap.forEach((v) => assert.ok(s.prDesc.includes(`: AP ${v}`), `${lang} PR AP ${v}`));
       assert.ok(s.prDesc.endsWith('.'));
       NAMES.forEach((nm, i) => {

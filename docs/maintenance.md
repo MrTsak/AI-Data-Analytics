@@ -9,6 +9,7 @@ Instructions for maintaining Diabetes Prediction & Data Analytics. For the analy
 - [Trusted Types](#trusted-types)
 - [Python dependencies](#python-dependencies)
 - [English and Greek content](#english-and-greek-content)
+- [Application start-up and failure states](#application-start-up-and-failure-states)
 - [Frozen artifacts](#frozen-artifacts)
 - [Offline launcher file list](#offline-launcher-file-list)
 - [Publishing to the portfolio site](#publishing-to-the-portfolio-site)
@@ -149,6 +150,43 @@ Dependabot proposes grouped Python and GitHub Actions updates once a month.
   - `tests/js/content.test.mjs` checks that every number in the approved wording matches its source, in both languages.
 - **CSP hashes.** If a change touches the inline theme script, the CSP hash must be updated in both pages
   (see above).
+
+## Application start-up and failure states
+
+- **Two module entry points.** Each page loads `web/js/shell.js` and then `web/js/app.js` as separate
+  `<script type="module">` entries. `shell.js` is the page shell: the theme toggle, the section-link
+  overflow cue, the loading status and the failure notice. It imports only `i18n.js` and needs no data, no
+  vendored library and no other application module, so the theme toggle works and a failure can be shown
+  even when the rest of the application cannot load. `app.js` loads the data, draws the charts and sets up
+  the predictor and sensitivity sections; it imports the same `shell.js` instance to report how
+  initialisation ended.
+- **Start-up sequence.** `app.js` calls `markStarted()` as soon as it runs. Inside one `try`, it then checks
+  that D3 and Observable Plot are present, loads the required data and initialises every section. On
+  success it calls `markReady()`, which removes the loading status. Any exception calls
+  `showFailure(error)`. If `app.js` or one of its imports cannot load at all, it never calls
+  `markStarted()`, and `shell.js` shows the failure notice at the window's `load` event.
+- **Loading status.** `#load-status` is a `role="status"` paragraph at the start of `<main>`. Its text is
+  in its `data-text` attribute in each page. `shell.js` writes it once and removes the element when
+  initialisation ends, whether it succeeds or fails. It is positioned so that removing it does not move
+  the page.
+- **Failure notice.** `showFailure()` logs the error to the console, adds the `app-failed` class to
+  `<html>`, and fills `#load-error` from the page's `<template id="load-error-content">` (heading,
+  description and a native reload button), giving it `role="alert"` only at that point. Visitors see no
+  technical detail. `coverage.json` is optional: if it fails to load, the predictor shows coverage as
+  unavailable and the page is not treated as failed.
+- **The `data-requires-js` convention.** Mark every element that is empty or meaningless without the
+  application (charts, controls, generated tables, generated text) with `data-requires-js`. In the failure
+  state, `.app-failed [data-requires-js]` hides them, so no empty chart, inert control or partly
+  initialised estimate is shown. Static explanatory text, Methods, limitations and the footer are not
+  marked and stay visible. When you add an interactive element, add the attribute in both pages.
+- **No JavaScript.** Each page links `web/noscript.css` inside a `<noscript>` element in `<head>`. It hides
+  `[data-requires-js]` and the theme toggle. A `<noscript>` notice at the start of `<main>` explains that
+  the charts and estimates need JavaScript. Using a stylesheet file instead of an inline `<style>` keeps the
+  Content Security Policy unchanged.
+- **Files and tests.** `shell.js` and `noscript.css` are in the offline launcher's `REQUIRED` list (see
+  below). `tests/js/app-states.test.mjs` covers the loading status, the failure cases (required data,
+  vendored libraries, a rendering error, an application module that cannot load), the reload button, the
+  non-fatal coverage failure and the no-JavaScript state.
 
 ## Frozen artifacts
 

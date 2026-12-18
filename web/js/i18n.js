@@ -1,5 +1,7 @@
 // Greek text for the project page's scripts: charts, generated sentences and the predictor.
 // web/el/index.html sets lang="el" and holds the page's own Greek text; the English page is unchanged.
+import { estimateParts, disagreementParts } from './models.js';
+
 export const isGreek = document.documentElement.lang === 'el';
 export const locale = isGreek ? 'el-GR' : 'en-US';
 
@@ -43,7 +45,6 @@ const GREEK = {
   'Model prediction': 'Πρόβλεψη μοντέλου',
   'Actual class': 'Πραγματική κατηγορία',
   'Random Forest': 'Random Forest',
-  'Logistic Regression': 'Λογιστική Παλινδρόμηση', // K2 (approved Phase D wording)
   // Theme button
   Dark: 'Σκούρο θέμα',
   Light: 'Φωτεινό θέμα',
@@ -64,9 +65,6 @@ const GREEK = {
   'F1 score': 'F1',
   Accuracy: 'Ποσοστό σωστών προβλέψεων (accuracy)',
   // Predictor
-  Low: 'Χαμηλή',
-  Moderate: 'Μέτρια',
-  High: 'Υψηλή',
   'Model estimate scale': 'Κλίμακα εκτίμησης του μοντέλου',
 };
 
@@ -77,15 +75,27 @@ export const t = (text) => (isGreek && GREEK[text]) || text;
 export const featureLabel = (key, labels) => t(labels[key] ?? key);
 
 // Display names that differ from the name in the generated metadata (models.json keeps the full
-// technical name, "Monotone piecewise-linear GAM"). Approved wording, content inventory P1.
-const DISPLAY_NAMES = { 'Monotone piecewise-linear GAM': pick('Generalised Additive Model', 'Γενικευμένο Προσθετικό Μοντέλο') };
+// technical name, "Monotone piecewise-linear GAM").
+const DISPLAY_NAMES = { 'Monotone piecewise-linear GAM': 'Generalised Additive Model' };
 
-/** Model names as displayed on this page. */
-export const modelName = (name) => DISPLAY_NAMES[name] ?? t(name);
+/** Model names as displayed, on both pages: the English names (Logistic Regression, Random Forest,
+ *  Generalised Additive Model) are approved for the English and Greek interfaces (I5B, U1). Every caller
+ *  uses the name as a stand-alone label, a legend or table entry, a "name: value" item or in apposition
+ *  ("το μοντέλο …"), so no Greek sentence grammar changes. Greek prose that names a model is unchanged
+ *  and awaits approved wording (phase-i5b-greek-wording-inventory.md). */
+export const modelName = (name) => DISPLAY_NAMES[name] ?? name;
+export const englishModelName = modelName;
 
 /** Format a number with the page's decimal separator. */
 export const num = (x, digits = 0) =>
   x.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+/** A model estimate as shown on this page (estimateParts in models.js), with the page's decimal separator:
+ *  "0%", "<0,01%", "17,64%", ">99,99%", "100%". */
+export const estimatePercent = (p) => { const e = estimateParts(p); return `${e.prefix}${num(e.percent, e.digits)}%`; };
+
+/** A model disagreement in percentage points, with the page's decimal separator: "0,00", "<0,01", "91,77". */
+export const disagreementNumber = (gap) => { const d = disagreementParts(gap); return `${d.prefix}${num(d.value, 2)}`; };
 
 /** Format a fraction (0.123) as a percentage with the page's separator. */
 export const pct = (fraction, digits = 1) => `${num(fraction * 100, digits)}%`;

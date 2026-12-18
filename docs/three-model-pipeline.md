@@ -142,6 +142,16 @@ Computed from the training partition only. Statuses, rules and the cell layout a
 The export holds recorded values, gap statuses, runs of grid values that are not supported, and the ids of
 well-represented cells. It never holds a record, a rate, or a count of records in a cell.
 
+**Exact laboratory pairs (`pairs`, added in phase I5B).** An additive section of coverage-v1 (the schema
+identifier and every existing field are unchanged). `pairs.counts` maps each exact HbA1c × blood-glucose pair
+that occurs in the training partition to its number of training records, keyed `"<HbA1c>|<glucose>"` with each
+value's shortest round-trip decimal string (`analysis.coverage.canonical_value`; JavaScript's `String(x)`).
+Lookups are exact: an input is never rounded or moved to a nearby recorded value. The individual laboratory lookup (`lab_status` / `labStatus`) uses the same exact-value membership since the I5B corrections (it previously accepted values within 1e-9 of a recorded value); any other value inside the recorded range is reported in the gap between its two neighbouring recorded values. Counts from 1 to 9 would be
+exported as `"<10"`; none occurs (the smallest is 27). No outcome count or rate is exported for a pair. The
+training partition holds 269 of the 324 pairs of recorded values; the other 55 are the boundary-conflict pairs
+found in phase I3. `python -m scripts.export_coverage` regenerates `coverage.json` alone, without training a
+model, and updates only its entry in `reproducibility/manifest.json`.
+
 ### Transition rule and the minimum-support condition
 
 A gap is a transition only if all three conditions hold:
@@ -205,7 +215,7 @@ inputs.
 ## Coverage notice
 
 `web/js/coverage.js` is a direct port of `analysis/coverage.py`; `tests/fixtures/coverage_cases.json`
-(built by `scripts/build_coverage_cases.py` from the published metadata only, no records) holds 2,242
+(built by `scripts/build_coverage_cases.py` from the published metadata only, no records) holds 2,310
 synthetic profiles whose Python results the JavaScript evaluator must match exactly. The predictor turns
 the statuses into a list of limitations:
 

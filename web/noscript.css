@@ -1,0 +1,3 @@
+/* Loaded only when JavaScript is disabled (a <noscript> link in each page's head). The interactive controls and
+   the chart containers that JavaScript fills are hidden; the static explanatory text stays readable. */
+[data-requires-js], .theme-toggle { display: none !important; }

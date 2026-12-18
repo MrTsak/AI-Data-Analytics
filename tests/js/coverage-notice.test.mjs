@@ -13,8 +13,8 @@ import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_PROFILE, predictLR, predictRF, predictGAM, vectorize, displayPercent } from '../../web/js/models.js';
-import { limitations } from '../../web/js/coverage.js';
+import { DEFAULT_PROFILE, predictLR, predictRF, predictGAM, vectorize, estimateParts } from '../../web/js/models.js';
+import { limitations, pairStatus } from '../../web/js/coverage.js';
 
 const require = createRequire(import.meta.url);
 let playwright;
@@ -47,7 +47,6 @@ function serve() {
 const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url)));
 const MODEL = { lr: json('../../web/data/model_lr.json'), rf: json('../../web/data/model_rf.json'), gam: json('../../web/data/model_gam.json') };
 const COVERAGE = json('../../web/data/coverage.json');
-const prior = json('../../web/data/summary.json').positive_rate;
 const PREDICT = { lr: predictLR, rf: predictRF, gam: predictGAM };
 const KEYS = ['lr', 'rf', 'gam'];
 
@@ -72,7 +71,14 @@ const TEXT = {
     unsupported: 'Insufficient training observations near this value.',
     isolated: 'The observed diabetes rate differs sharply from those at neighbouring recorded values.',
     combination: 'Few or no training observations share these ranges and conditions.',
-    disclaimer: 'This indicator describes training data coverage, not prediction confidence or medical reliability. It does not change your inputs or the model estimates.',
+    // I5B: the coverage disclaimer approved for the panel supersedes the earlier one.
+    disclaimer: 'This information describes training data coverage, not prediction confidence or medical reliability. It does not change your inputs or the model estimates.',
+    pair: { label: 'Laboratory combination', recorded: 'Recorded', notRecorded: 'Not recorded', together: 'Recorded together', notTogether: 'Not recorded together',
+      recordedNote: 'This exact combination of HbA1c and blood glucose appears in the training data.',
+      jointNote: 'Both laboratory values appear individually in the training data, but no training record contains this exact combination.',
+      valueNote: 'At least one laboratory value is absent from the training data. This exact combination has therefore not been observed during training.',
+      records: 'Training records with this combination',
+      limitation: 'A recorded laboratory combination does not establish that the complete input profile is represented in the training data.' },
     show: 'Show details',
     hide: 'Hide details',
     name: { age: 'Age', bmi: 'BMI', HbA1c_level: 'HbA1c', blood_glucose_level: 'Blood glucose', hypertension: 'Hypertension', heart_disease: 'Heart disease' },
@@ -100,7 +106,13 @@ const TEXT = {
     unsupported: 'Ανεπαρκείς παρατηρήσεις εκπαίδευσης κοντά σε αυτή την τιμή.',
     isolated: 'Το παρατηρούμενο ποσοστό διαβήτη διαφέρει σημαντικά από εκείνα των γειτονικών καταγεγραμμένων τιμών.',
     combination: 'Λίγες ή καθόλου παρατηρήσεις εκπαίδευσης αντιστοιχούν σε αυτά τα εύρη τιμών και τις παθήσεις.',
-    disclaimer: 'Η ένδειξη αυτή αφορά την κάλυψη των δεδομένων εκπαίδευσης και όχι τη βεβαιότητα των εκτιμήσεων ή την ιατρική αξιοπιστία τους. Δεν μεταβάλλει τις τιμές εισόδου ούτε τις εκτιμήσεις των μοντέλων.',
+    disclaimer: 'Οι πληροφορίες αυτές περιγράφουν την κάλυψη των δεδομένων εκπαίδευσης και όχι τη βεβαιότητα των προβλέψεων ή την ιατρική αξιοπιστία τους. Δεν μεταβάλλουν τις τιμές που έχεις εισαγάγει ούτε τις εκτιμήσεις των μοντέλων.',
+    pair: { label: 'Συνδυασμός εργαστηριακών τιμών', recorded: 'Καταγεγραμμένη τιμή', notRecorded: 'Μη καταγεγραμμένη τιμή', together: 'Καταγεγραμμένος συνδυασμός', notTogether: 'Μη καταγεγραμμένος συνδυασμός',
+      recordedNote: 'Ο συγκεκριμένος συνδυασμός HbA1c και γλυκόζης αίματος υπάρχει στα δεδομένα εκπαίδευσης.',
+      jointNote: 'Και οι δύο εργαστηριακές τιμές εμφανίζονται μεμονωμένα στα δεδομένα εκπαίδευσης, αλλά καμία εγγραφή δεν περιέχει τον συγκεκριμένο συνδυασμό.',
+      valueNote: 'Τουλάχιστον μία από τις εργαστηριακές τιμές απουσιάζει από τα δεδομένα εκπαίδευσης. Επομένως, ο συγκεκριμένος συνδυασμός δεν έχει παρατηρηθεί κατά την εκπαίδευση των μοντέλων.',
+      records: 'Εγγραφές εκπαίδευσης με αυτόν τον συνδυασμό',
+      limitation: 'Η παρουσία ενός συνδυασμού εργαστηριακών τιμών δεν συνεπάγεται ότι το σύνολο των χαρακτηριστικών που έχουν εισαχθεί εκπροσωπείται στα δεδομένα εκπαίδευσης.' },
     show: 'Εμφάνιση λεπτομερειών',
     hide: 'Απόκρυψη λεπτομερειών',
     name: { age: 'Ηλικία', bmi: 'BMI', HbA1c_level: 'HbA1c', blood_glucose_level: 'Γλυκόζη αίματος', hypertension: 'Υπέρταση', heart_disease: 'Καρδιοπάθεια' },
@@ -195,12 +207,20 @@ async function setProfile(page, changes) {
   return p;
 }
 
-// The notice as shown: visibility, state, texts and list items (each item's text with spaces normalised).
+// The panel as shown: visibility, state, texts and list items (each item's text with spaces normalised).
 const NOTICE = () => {
   const n = document.querySelector('.coverage');
   const d = n.querySelector('details');
   return {
-    hidden: n.hidden || getComputedStyle(n).display === 'none',
+    // I5B: the panel is shown for every valid input; `hidden` is whether the earlier limitation notice
+    // (summary sentence and details) is absent.
+    panelHidden: n.hidden || getComputedStyle(n).display === 'none',
+    hidden: n.querySelector('.coverage-summary').hidden || getComputedStyle(n.querySelector('.coverage-summary')).display === 'none',
+    pair: n.dataset.pair ?? null,
+    rows: [...n.querySelectorAll('.coverage-row')].filter((r) => !r.hidden && r.getClientRects().length).map((r) => [r.querySelector('dt').textContent, r.querySelector('dd').textContent]),
+    pairNote: n.querySelector('.coverage-pair-note').hidden ? null : n.querySelector('.coverage-pair-note').textContent,
+    pairLimit: n.querySelector('.coverage-pair-limit').hidden ? null : n.querySelector('.coverage-pair-limit').textContent,
+    disclaimerShown: !n.querySelector('.coverage-disclaimer').hidden && n.querySelector('.coverage-disclaimer').getClientRects().length > 0,
     state: n.dataset.state,
     kinds: n.dataset.kinds ?? '',
     heading: n.querySelector('h3').textContent,
@@ -214,10 +234,29 @@ const NOTICE = () => {
   };
 };
 
+// I5B: the always-visible panel for profile p: HbA1c, glucose and joint support (exact lookup), the matching
+// explanation, the record count and the limitation for a recorded pair, and the disclaimer. Plain text only.
+function checkPanel(n, L, p, where) {
+  const s = pairStatus(COVERAGE, p.HbA1c_level, p.blood_glucose_level);
+  assert.ok(!n.panelHidden, `${where}: panel hidden`);
+  assert.equal(n.heading, L.heading, `${where}: heading`);
+  const rows = [[L.name.HbA1c_level, s.hba1c_recorded ? L.pair.recorded : L.pair.notRecorded],
+    [L.name.blood_glucose_level, s.glucose_recorded ? L.pair.recorded : L.pair.notRecorded],
+    [L.pair.label, s.recorded_together ? L.pair.together : L.pair.notTogether]];
+  if (s.recorded_together) rows.push([L.pair.records, String(s.records)]);
+  assert.deepEqual(n.rows, rows, `${where}: laboratory summary`);
+  const state = s.recorded_together ? 'recorded' : s.hba1c_recorded && s.glucose_recorded ? 'not-recorded' : 'value-not-recorded';
+  assert.equal(n.pair, state, `${where}: pair state`);
+  assert.equal(n.pairNote, { recorded: L.pair.recordedNote, 'not-recorded': L.pair.jointNote, 'value-not-recorded': L.pair.valueNote }[state], `${where}: pair explanation`);
+  assert.equal(n.pairLimit, s.recorded_together ? L.pair.limitation : null, `${where}: recorded-pair limitation`);
+  assert.ok(n.disclaimerShown && n.disclaimer === L.disclaimer, `${where}: disclaimer`);
+  return s;
+}
+
 const estimates = (p) => Object.fromEntries(KEYS.map((k) => [k, PREDICT[k](MODEL[k], vectorize(MODEL[k].features, p))]));
 const shown = (prob, lang) => {
-  const { prefix, hundredths } = displayPercent(prob, prior);
-  return TEXT[lang].dec(`${prefix}${(hundredths / 100).toFixed(2)}%`);
+  const e = estimateParts(prob);
+  return TEXT[lang].dec(`${e.prefix}${e.percent.toFixed(e.digits)}%`);
 };
 const readValues = (page) => page.$$eval('.readout', (rows) => Object.fromEntries(rows.map((r) => [r.dataset.key, r.querySelector('.readout-value').textContent])));
 
@@ -265,8 +304,10 @@ test('the approved default profile on first render, and the fallback when a box 
     const want = estimates(DEFAULT_PROFILE);
     assert.deepEqual(await readValues(page), Object.fromEntries(KEYS.map((k) => [k, shown(want[k], lang)])), `${where}: default estimates`);
     const n = await page.evaluate(NOTICE);
-    assert.ok(n.hidden, `${where}: no notice for the default profile`);
+    assert.ok(n.hidden, `${where}: no limitation notice for the default profile`);
     assert.equal(n.state, 'none', `${where}: state`);
+    // The panel itself is always shown: the default pair (5.7, 140) is recorded together in 489 training records.
+    assert.equal(checkPanel(n, TEXT[lang], DEFAULT_PROFILE, where).records, 489);
     // The live summary describes the estimates only: no reassuring coverage message.
     await page.waitForFunction(() => document.getElementById('predict-summary').textContent.length > 0);
     const live = await page.textContent('#predict-summary');
@@ -308,6 +349,7 @@ test('gap boundaries, recorded endpoints, isolated, sparse, unsupported, combina
       // Estimates are the models' own, whatever the coverage.
       const want = estimates(p);
       assert.deepEqual(await readValues(page), Object.fromEntries(KEYS.map((k) => [k, shown(want[k], lang)])), `${where}: estimates`);
+      checkPanel(n, L, p, where);
       if (!kinds.length) {
         assert.ok(n.hidden, `${where}: notice shown without a limitation`);
         assert.equal(n.state, 'none', `${where}: state`);
@@ -335,6 +377,76 @@ test('gap boundaries, recorded endpoints, isolated, sparse, unsupported, combina
     assert.deepEqual({ ...after, open: before.open }, before, `${name} ${lang}: gender and smoking`);
     assert.deepEqual(await page.evaluate(() => window.__csp), [], `${name} ${lang}: CSP violations`);
     assert.deepEqual(problems, [], `${name} ${lang}: errors`);
+    await ctx.close();
+  }
+}));
+
+// I5B scenarios. The expected states and record counts were derived from the training partition
+// (phase I5B coverage-generation report), not from model outputs.
+const I5B_SCENARIOS = [
+  ['default profile', {}, 'recorded', 489, ''],
+  ['motivating profile', { gender: 'Male', age: 36, bmi: 29.7, hypertension: 1, heart_disease: 1, HbA1c_level: 6.7, blood_glucose_level: 168 }, 'value-not-recorded', null, 'between transition combination'],
+  ['RF exactly 0%', { HbA1c_level: 4.0, blood_glucose_level: 90 }, 'recorded', 446, ''],
+  ['RF exactly 100%', { HbA1c_level: 7.0, blood_glucose_level: 140 }, 'recorded', 42, ''],
+  ['unrecorded glucose 180', { blood_glucose_level: 180 }, 'value-not-recorded', null, 'between'],
+  ['jointly unrecorded 7.0/90', { HbA1c_level: 7.0, blood_glucose_level: 90 }, 'not-recorded', null, 'combination'],
+  ['jointly unrecorded 7.0/158', { HbA1c_level: 7.0, blood_glucose_level: 158 }, 'not-recorded', null, 'isolated'],
+  ['near saturation 9.0/280', { HbA1c_level: 9.0, blood_glucose_level: 280 }, 'recorded', 47, ''],
+  ['recorded pair 6.6/140', { HbA1c_level: 6.6, blood_glucose_level: 140 }, 'recorded', 501, ''],
+  ['recorded pair, poorly represented demographics', { age: 6, bmi: 17, hypertension: 1, heart_disease: 1, HbA1c_level: 5.8, blood_glucose_level: 145 }, 'recorded', 556, 'combination'],
+  // I5B correction U3: typed values within the former 1e-9 tolerance of a recorded value are not recorded.
+  // The rows, the pair explanation and the limitation details all treat them as values in the gap beside
+  // the recorded value (never "isolated" or recorded), and the input is never rounded.
+  ['typed just above recorded glucose 158', { blood_glucose_level: 158.0000000001 }, 'value-not-recorded', null, 'between'],
+  ['typed just below recorded HbA1c 6.6', { HbA1c_level: 6.5999999999, blood_glucose_level: 140 }, 'value-not-recorded', null, 'between'],
+  ['typed just above recorded glucose 140 with HbA1c 6.6', { HbA1c_level: 6.6, blood_glucose_level: 140.0000000005 }, 'value-not-recorded', null, 'between'],
+];
+
+test('I5B scenarios: laboratory support, record counts and the earlier limitations (Node)', () => {
+  for (const [what, changes, state, records, kinds] of I5B_SCENARIOS) {
+    const p = { ...DEFAULT_PROFILE, ...changes };
+    const s = pairStatus(COVERAGE, p.HbA1c_level, p.blood_glucose_level);
+    assert.equal(s.recorded_together ? 'recorded' : s.hba1c_recorded && s.glucose_recorded ? 'not-recorded' : 'value-not-recorded', state, what);
+    assert.equal(s.records, records, what);
+    assert.equal(limitations(COVERAGE, p).map((l) => l.kind).join(' '), kinds, what);
+  }
+  // The details for the typed near-recorded values name the gap beside the recorded value.
+  const gaps = (changes) => limitations(COVERAGE, { ...DEFAULT_PROFILE, ...changes }).map((l) => [l.feature, l.lo, l.hi]);
+  assert.deepEqual(gaps({ blood_glucose_level: 158.0000000001 }), [['blood_glucose_level', 158, 159]]);
+  assert.deepEqual(gaps({ HbA1c_level: 6.5999999999 }), [['HbA1c_level', 6.5, 6.6]]);
+  assert.deepEqual(gaps({ HbA1c_level: 6.6, blood_glucose_level: 140.0000000005 }), [['blood_glucose_level', 140, 145]]);
+});
+
+test('I5B scenarios in the browser: the panel for every profile, both languages, light and dark, 320 to 1440 px', { skip, timeout: 600000 }, withBrowsers(async (browser, base, name) => {
+  for (const lang of ['en', 'el']) for (const theme of ['light', 'dark']) {
+    const L = TEXT[lang];
+    const { ctx, page, problems } = await open(browser, base, { lang, theme });
+    for (const width of theme === 'light' ? [1440, 360, 320] : [320]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const [what, changes, state, records, kinds] of I5B_SCENARIOS) {
+        await setProfile(page, {});
+        const p = await setProfile(page, changes);
+        const where = `${name} ${lang} ${theme} ${width}px ${what}`;
+        const n = await page.evaluate(NOTICE);
+        checkPanel(n, L, p, where);
+        assert.equal(n.pair, state, `${where}: state`);
+        assert.equal(n.kinds, kinds, `${where}: limitations`);
+        assert.equal(n.hidden, !kinds, `${where}: limitation notice`);
+        // A recorded pair never reads as support for the complete profile: the limitation sentence is shown.
+        if (records !== null) assert.ok(n.rows.some(([, v]) => v === String(records)) && n.pairLimit === L.pair.limitation, `${where}: count and limitation`);
+        // No badge, icon or colour signals a status: statuses are the text colour of the panel, never a status colour.
+        const look = await page.evaluate(() => {
+          const c = document.querySelector('.coverage');
+          const dd = [...c.querySelectorAll('.coverage-row dd')].map((e) => getComputedStyle(e).color);
+          return { dd: new Set(dd).size, icons: c.querySelectorAll('svg').length, wide: document.documentElement.scrollWidth };
+        });
+        assert.equal(look.dd, 1, `${where}: one neutral colour for every status`);
+        assert.equal(look.icons, 1, `${where}: only the decorative information icon`);
+        assert.equal(look.wide, width, `${where}: horizontal scroll`);
+      }
+    }
+    assert.deepEqual(await page.evaluate(() => window.__csp), [], `${name} ${lang} ${theme}: CSP violations`);
+    assert.deepEqual(problems, [], `${name} ${lang} ${theme}: errors`);
     await ctx.close();
   }
 }));
@@ -442,6 +554,8 @@ test('a coverage file that fails to load: estimates still shown, inputs never pr
         assert.equal(n.heading, TEXT[lang].heading, `${where}: heading`);
         assert.equal(n.summary, UNAVAILABLE[lang], `${where}: summary`);
         assert.ok(n.detailsHidden, `${where}: no details`);
+        // Without the metadata nothing is presented as recorded: no laboratory summary, explanation or count.
+        assert.deepEqual([n.rows, n.pairNote, n.pairLimit, n.pair], [[], null, null, null], `${where}: no laboratory summary`);
       }
       // The failure is only logged (by the page's handler, and by the browser for an HTTP error); nothing throws.
       assert.ok(problems.length >= 1 && problems.every((p) => p.startsWith('console:')), `${where}: ${problems}`);

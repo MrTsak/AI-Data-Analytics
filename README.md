@@ -188,7 +188,7 @@ These describe this dataset and these models only.
 - **Observed concentrations.** A BMI of exactly 27.32 occurs in 22.5% of records and an age of 80 in 5.1%.
   These may reflect filled-in or capped values in the source data, but this cannot be confirmed.
 
-<img src="docs/screenshots/sensitivity-glucose-light.png" alt="Line chart of each model's estimate as blood glucose varies from 80 to 300 mg/dL with all other inputs fixed. Shaded bands mark ranges with no training observations. The Random Forest changes in steps, and the Generalised Additive Model rises steeply between 200 and 220 mg/dL.">
+<img src="docs/screenshots/sensitivity-glucose-light.png" alt="Line chart of each model's estimate as blood glucose varies from 80 to 300 mg/dL with all other inputs fixed. Shaded bands mark ranges with no training observations. The Random Forest changes in steps, and the Generalised Additive Model rises steeply between 200 and 220 mg/dL. Below the chart, the inspector lists the three estimates and the training-data coverage at a chosen value.">
 
 ## Model performance
 
@@ -329,7 +329,7 @@ The full methodology, including the coverage rules and their validation, is in
 estimates: the browser loads the same files as the hosted version and runs the same JavaScript inference.
 
 - Uses the Python standard library only, and needs Python 3.11 or later.
-- Reads the 35 application files it serves into memory at start-up and answers from that copy.
+- Reads the 37 application files it serves into memory at start-up and answers from that copy.
 - Exits with code 0 when stopped, 2 if application files are missing or unreadable, and 3 if the server
   cannot start.
 
@@ -339,7 +339,7 @@ estimates: the browser loads the same files as the hosted version and runs the s
 |---|---|
 | Loopback only | Listens on 127.0.0.1, on a port chosen by the operating system |
 | Host validation | Each request must carry exactly one `Host` header naming this server, which blocks DNS rebinding from other websites |
-| Explicit allowlist | Only 35 listed files are served. Other files in `web/`, the repository, the dataset and Git metadata cannot be reached. Symbolic links and Windows junctions are refused. |
+| Explicit allowlist | Only 37 listed files are served. Other files in `web/`, the repository, the dataset and Git metadata cannot be reached. Symbolic links and Windows junctions are refused. |
 | Request methods | Only GET and HEAD are answered |
 | Response headers | `nosniff`, no referrer, no framing, same-origin opener and resource policies |
 | Content Security Policy | Each page permits scripts, styles, fonts and data from its own origin only, with no `unsafe-inline` or `unsafe-eval` |
@@ -432,20 +432,25 @@ is not the front end of the current offline application.
 
 ### Test suites
 
-Results recorded at commit `ee44088`:
+Local results were recorded at commit `76fc514`. Continuous-integration results were recorded at commit
+`ddf469a`, which differs from `76fc514` only in the browser job's time limit in
+`.github/workflows/tests.yml`.
 
-| Suite | Result |
-|---|---|
-| Python tests, run locally with the original dataset | 244 passed |
-| Historical desktop application tests, run locally with the dataset, under Xvfb | 8 passed |
-| Offline launcher tests, Python 3.12 and 3.13 | 78 passed on each |
-| JavaScript and browser tests | 107 passed |
-| Frozen-artifact verification (`scripts/verify_frozen.py`) | 27 of 27 checks passed |
-| Continuous integration | 14 of 14 jobs passed |
+| Suite | Commit | Result |
+|---|---|---|
+| Python tests, run locally with the original dataset | `76fc514` | 251 passed |
+| Historical desktop application tests, run locally with the dataset, under Xvfb | `76fc514` | 8 passed |
+| Offline launcher tests, run locally, Python 3.12 and 3.13 | `76fc514` | 78 passed on each |
+| Frozen-artifact verification (`scripts/verify_frozen.py`), run locally with the dataset | `76fc514` | 27 of 27 checks passed |
+| JavaScript and browser tests, in continuous integration | `ddf469a` | 174 passed |
+| Continuous integration | `ddf469a` | 14 of 14 jobs passed |
 
 The suites overlap in what they check and are counted in different units (tests, checks and jobs), so
-their counts should not be added together. In continuous integration, which has no access to the dataset,
-the tests that need it are skipped.
+their counts should not be added together. Some tests are skipped in continuous integration because of
+the environment, not because they fail: the dataset is not available there, so each Python job skips the
+23 tests that need it and the desktop job skips 4; on Windows, the 4 launcher tests that rely on POSIX
+signal delivery are skipped; and on macOS and Windows, 1 launcher test is skipped because the browser
+opener falls back to the system browser.
 
 ### Continuous integration
 
@@ -476,7 +481,7 @@ are skipped.
   are much smaller: about 7e-16 (LR), 6e-10 (RF, whose leaf values are exported to eight decimals) and
   2e-15 (GAM). Parity shows that the browser reproduces the trained models; it says nothing about their
   medical accuracy.
-- **Training-data coverage.** 2,242 synthetic coverage cases (`tests/fixtures/coverage_cases.json`) check
+- **Training-data coverage.** 2,310 synthetic coverage cases (`tests/fixtures/coverage_cases.json`) check
   that the JavaScript coverage evaluator matches its Python reference exactly. They are not
   probability-parity cases.
 - **Responsive layout.** A viewport sweep loads every width from 320 to 1440 px, in 1 px steps, in

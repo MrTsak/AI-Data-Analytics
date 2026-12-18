@@ -15,7 +15,7 @@ export const CONTENT = {
   // H1: hero lede. {n_duplicates}, {n_rows} are formatted numbers.
   H1: (nDuplicates, nRows) => pick(
     `After removing ${nDuplicates} duplicate records and completing data preparation, ${nRows} records were used to develop and evaluate three predictive models: Logistic Regression, Random Forest and a Generalised Additive Model. Their performance, limitations and responses to different inputs are explored through interactive visualisations.`,
-    `Μετά την αφαίρεση ${nDuplicates} διπλότυπων εγγραφών και την ολοκλήρωση της προεπεξεργασίας, χρησιμοποιήθηκαν ${nRows} εγγραφές για την ανάπτυξη και αξιολόγηση τριών μοντέλων πρόβλεψης: Λογιστική Παλινδρόμηση, Random Forest και Γενικευμένο Προσθετικό Μοντέλο. Η απόδοση, οι περιορισμοί και η συμπεριφορά τους για διαφορετικές τιμές εισόδου παρουσιάζονται μέσα από διαδραστικές οπτικοποιήσεις.`,
+    `Μετά την αφαίρεση ${nDuplicates} διπλότυπων εγγραφών και την ολοκλήρωση της προεπεξεργασίας, χρησιμοποιήθηκαν ${nRows} εγγραφές για την ανάπτυξη και αξιολόγηση τριών μοντέλων πρόβλεψης: Logistic Regression, Random Forest και Generalised Additive Model. Η απόδοση, οι περιορισμοί και η συμπεριφορά των μοντέλων για διαφορετικές τιμές εισόδου παρουσιάζονται μέσα από διαδραστικές οπτικοποιήσεις.`,
   ),
 
   // Comparison section (K1, K4, K10 and the other static paragraphs are in the HTML of each page).
@@ -24,10 +24,10 @@ export const CONTENT = {
   // K3 metric labels (tables)
   brier: () => pick('Brier score', 'Δείκτης Brier'),
   logLoss: () => pick('Log loss', 'Λογ. απώλεια'),
-  averagePrecision: () => pick('Avg. precision', 'Μέση ακρίβεια'),
+  averagePrecision: () => pick('Avg. precision', 'Μέση ορθότητα θετικών προβλέψεων (AP)'),
   ece: () => 'ECE',
   // K3 full terms (definitions)
-  averagePrecisionFull: () => pick('Average precision (AP)', 'Μέση ακρίβεια (AP)'),
+  averagePrecisionFull: () => pick('Average precision (AP)', 'Μέση ορθότητα θετικών προβλέψεων (AP)'),
   eceFull: () => pick('Expected calibration error (ECE)', 'Αναμενόμενο σφάλμα βαθμονόμησης (ECE)'),
   logLossFull: () => pick('Log loss', 'Λογαριθμική απώλεια'),
   // K5, K6 diagonal references
@@ -52,10 +52,10 @@ export const CONTENT = {
   // K19 definitions
   definitions: {
     auc: () => pick('Measures how well the model ranks positive records above negative records across classification thresholds.', 'Μετρά την ικανότητα του μοντέλου να κατατάσσει τις θετικές εγγραφές υψηλότερα από τις αρνητικές.'),
-    average_precision: () => pick('Summarises precision across recall levels, weighting each precision value by the corresponding increase in recall.', 'Συνοψίζει την ακρίβεια σε διαφορετικά επίπεδα ανάκλησης, σταθμίζοντάς την βάσει της αντίστοιχης αύξησης της ανάκλησης.'),
+    average_precision: () => pick('Summarises precision across recall levels, weighting each precision value by the corresponding increase in recall.', 'Συνοψίζει την ορθότητα θετικών προβλέψεων σε διαφορετικά επίπεδα ανάκλησης, σταθμίζοντάς την βάσει της αντίστοιχης αύξησης της ανάκλησης.'),
     recall: () => pick('The proportion of actual positive records correctly classified as positive.', 'Το ποσοστό των πραγματικά θετικών εγγραφών που ταξινομούνται σωστά ως θετικές.'),
     precision: () => pick('The proportion of predicted positive records that are actually positive.', 'Το ποσοστό των εγγραφών που προβλέπονται ως θετικές και είναι πράγματι θετικές.'),
-    f1: () => pick('The harmonic mean of precision and recall.', 'Ο αρμονικός μέσος της ακρίβειας και της ανάκλησης.'),
+    f1: () => pick('The harmonic mean of precision and recall.', 'Ο αρμονικός μέσος της ορθότητας θετικών προβλέψεων και της ανάκλησης.'),
     accuracy: () => pick('The proportion of all records classified correctly.', 'Το ποσοστό του συνόλου των εγγραφών που ταξινομούνται σωστά.'),
     brier: () => pick('The mean squared difference between predicted probabilities and observed binary outcomes.', 'Η μέση τετραγωνική διαφορά μεταξύ των εκτιμώμενων πιθανοτήτων και των πραγματικών δυαδικών αποτελεσμάτων.'),
     log_loss: () => pick('Measures probability-estimation error, penalising confident incorrect estimates more heavily.', 'Μετρά το σφάλμα εκτίμησης πιθανοτήτων, επιβαρύνοντας περισσότερο τις λανθασμένες εκτιμήσεις υψηλής βεβαιότητας.'),
@@ -86,7 +86,7 @@ export const CONTENT = {
   // {prevalence} is a formatted percentage (with its % sign).
   descPr: (prevalence, summaries) => pick(
     `Precision–recall curves with a positive-class reference of ${prevalence}. ${summaries}.`,
-    `Καμπύλες ακρίβειας–ανάκλησης με ποσοστό αναφοράς θετικής κλάσης ${prevalence}. ${summaries}.`,
+    `Καμπύλες ορθότητας θετικών προβλέψεων–ανάκλησης με ποσοστό αναφοράς θετικής κλάσης ${prevalence}. ${summaries}.`,
   ),
   descPrModel: (name, ap) => `${name}: AP ${ap}`,
   descConf: (name, tn, fp, fn, tp) => pick(
@@ -101,29 +101,73 @@ export const CONTENT = {
   ),
   findingModels: (lr, rf, gam) => pick(
     `Logistic Regression, Random Forest and GAM achieve ROC-AUC values of ${lr}, ${rf} and ${gam}, respectively. GAM achieves the highest measured ROC-AUC and average precision on this test partition, while the results of Random Forest and GAM remain close and vary by evaluation metric.`,
-    `Η Λογιστική Παλινδρόμηση, το Random Forest και το GAM επιτυγχάνουν τιμές ROC-AUC ίσες με ${lr}, ${rf} και ${gam}, αντίστοιχα. Το GAM καταγράφει τις υψηλότερες τιμές ROC-AUC και μέσης ακρίβειας στο συγκεκριμένο σύνολο ελέγχου, ενώ οι επιδόσεις του Random Forest και του GAM παραμένουν κοντά και διαφοροποιούνται ανάλογα με τη μετρική αξιολόγησης.`,
+    `Τα μοντέλα Logistic Regression, Random Forest και GAM επιτυγχάνουν τιμές ROC-AUC ίσες με ${lr}, ${rf} και ${gam}, αντίστοιχα. Το GAM καταγράφει τις υψηλότερες τιμές ROC-AUC και μέσης ορθότητας θετικών προβλέψεων (Average Precision) στο συγκεκριμένο σύνολο ελέγχου. Ωστόσο, οι επιδόσεις του Random Forest και του GAM παραμένουν κοντά και διαφοροποιούνται ανάλογα με τη μετρική αξιολόγησης.`,
   ),
   // K16 methods: implementation checks; counts and tolerances from web/js/checks.js (the values the tests use).
   methodChecks: (published, extended, lr, rf, gam) => pick(
     `The Python and browser implementations were compared using ${published} published test cases and ${extended} additional synthetic inputs. The extended numerical parity checks use tolerances of ${lr} for Logistic Regression, ${rf} for Random Forest and ${gam} for GAM.`,
-    `Οι υλοποιήσεις σε Python και JavaScript συγκρίθηκαν με ${published} δημοσιευμένες περιπτώσεις ελέγχου και ${extended} πρόσθετες συνθετικές εισόδους. Οι εκτεταμένοι έλεγχοι αριθμητικής συμφωνίας χρησιμοποιούν όρια ανοχής ${lr} για τη Λογιστική Παλινδρόμηση, ${rf} για το Random Forest και ${gam} για το GAM.`,
+    `Οι υλοποιήσεις σε Python και JavaScript συγκρίθηκαν με ${published} δημοσιευμένες περιπτώσεις ελέγχου και ${extended} πρόσθετες συνθετικές εισόδους. Στους εκτεταμένους ελέγχους αριθμητικής συμφωνίας χρησιμοποιούνται όρια ανοχής ${lr} για το Logistic Regression, ${rf} για το Random Forest και ${gam} για το GAM.`,
   ),
 
   // P8: predictor link to the sensitivity section
   P8: () => pick('Explore model sensitivity', 'Δείτε την ευαισθησία των μοντέλων'),
-  // Sensitivity section (S1 heading and intro, S5 caption, S6 summary and S10 note are in the HTML)
+  // Sensitivity section (S1 heading and intro, the short qualifications, the inspector's static text, the
+  // model-behaviour disclosure with the complete explanations, the S6 summary and the S10 note are in the HTML)
   S2: () => pick('Input to vary', 'Μεταβλητή προς διερεύνηση'),
-  S3gap: () => pick('Transition gap', 'Κενό δεδομένων με απότομη μετάβαση'),
-  S3recorded: () => pick('Recorded training value', 'Καταγεγραμμένη τιμή εκπαίδευσης'),
-  S3isolated: () => pick('Isolated recorded value', 'Μεμονωμένη καταγεγραμμένη τιμή'),
+  // S3gap (I5C-3B-1, replaces SN-07): the transition gaps are not the only unrecorded intervals.
+  S3gap: () => pick('Data gap with a marked model transition', 'Κενό δεδομένων με έντονη μεταβολή των μοντέλων'),
+  // Coverage rail (I5C-3B-1, W-A5): title and legend. The three head symbols (I5C-3B-2 terminology
+  // correction): filled circle, hollow circle and diamond, each with its own label.
+  S3coverage: () => pick('Training data coverage', 'Κάλυψη δεδομένων εκπαίδευσης'),
+  S3pair: () => pick('Recorded laboratory pair', 'Καταγεγραμμένος συνδυασμός τιμών'),
+  S3single: () => pick('Recorded value without matching pair', 'Καταγεγραμμένη τιμή χωρίς αντίστοιχο συνδυασμό'),
+  S3unrecorded: () => pick('Unrecorded interval', 'Διάστημα χωρίς καταγεγραμμένες τιμές'),
+  S3isolated: () => pick('Isolated recorded value', 'Απομονωμένη καταγεγραμμένη τιμή'),
   S3current: () => pick('Current input value', 'Τρέχουσα τιμή εισόδου'),
+  // The inspection guide in the model legend (I5C-3B-2).
+  S3inspect: () => pick('Inspection value', 'Τιμή προς διερεύνηση'),
   S4y: () => pick('Model estimate (%)', 'Εκτίμηση μοντέλου (%)'),
   S6value: () => pick('Input value', 'Τιμή εισόδου'),
   S6current: () => pick('Current value', 'Τρέχουσα τιμή'),
   S6gapStart: () => pick('Gap start', 'Αρχή κενού'),
   S6gapEnd: () => pick('Gap end', 'Τέλος κενού'),
-  // S7: {held_inputs} is the list of fixed inputs with their localised labels, values and units.
-  S7: (held) => pick(`Fixed inputs: ${held}`, `Σταθερές τιμές εισόδου: ${held}`),
+  // S7 (I5C-3B-1, W-B6): the held laboratory value; the other fixed inputs are in a disclosure whose
+  // summary is in the HTML ("Other fixed inputs").
+  S7label: () => pick('Fixed laboratory value', 'Σταθερή εργαστηριακή τιμή'),
+  // Joint coverage (I5C-3B-2 feature-specific templates): {count} of {total} recorded values of the varied
+  // input occur with the held laboratory value ({value} includes its unit); a dedicated sentence when none
+  // does; the full-profile qualification is always shown with it.
+  jointHbA1c: (count, total, value) => pick(
+    `${count} of ${total} recorded values occur with HbA1c ${value} in the training data.`,
+    `Στα δεδομένα εκπαίδευσης, ${count} από τις ${total} καταγεγραμμένες τιμές συνυπάρχουν με HbA1c ${value}.`,
+  ),
+  jointGlucose: (count, total, value) => pick(
+    `${count} of ${total} recorded values occur with blood glucose ${value} in the training data.`,
+    `Στα δεδομένα εκπαίδευσης, ${count} από τις ${total} καταγεγραμμένες τιμές συνυπάρχουν με γλυκόζη αίματος ${value}.`,
+  ),
+  jointNoneHbA1c: (value) => pick(
+    `No recorded values occur with HbA1c ${value} in the training data.`,
+    `Καμία καταγεγραμμένη τιμή δεν συνυπάρχει με HbA1c ${value} στα δεδομένα εκπαίδευσης.`,
+  ),
+  jointNoneGlucose: (value) => pick(
+    `No recorded values occur with blood glucose ${value} in the training data.`,
+    `Καμία καταγεγραμμένη τιμή δεν συνυπάρχει με γλυκόζη αίματος ${value} στα δεδομένα εκπαίδευσης.`,
+  ),
+  jointNote: () => pick(
+    'A recorded pair does not establish coverage of the entire input profile.',
+    'Η καταγραφή ενός συνδυασμού τιμών δεν συνεπάγεται κάλυψη όλων των τιμών εισόδου.',
+  ),
+  // The inspector (I5C-3B-2): heading of the outputs (also the live announcement's prefix), the inspected
+  // value's training coverage, and the exact-output labels (strict equality with 0 or 1).
+  Iestimates: () => pick('Model estimates', 'Εκτιμήσεις μοντέλων'),
+  Irecorded: () => pick('Recorded training value', 'Καταγεγραμμένη τιμή στα δεδομένα εκπαίδευσης'),
+  Iunrecorded: () => pick('Value not recorded in training data', 'Τιμή που δεν καταγράφεται στα δεδομένα εκπαίδευσης'),
+  Ipair: () => pick('Laboratory pair recorded in training data', 'Ο συνδυασμός εργαστηριακών τιμών καταγράφεται στα δεδομένα εκπαίδευσης'),
+  Inopair: () => pick('Laboratory pair not recorded in training data', 'Ο συνδυασμός εργαστηριακών τιμών δεν καταγράφεται στα δεδομένα εκπαίδευσης'),
+  Igap: () => pick('Inside a marked transition gap', 'Εντός κενού δεδομένων με έντονη μεταβολή των μοντέλων'),
+  Iunavailable: () => pick('Training data coverage information is unavailable.', 'Οι πληροφορίες κάλυψης των δεδομένων εκπαίδευσης δεν είναι διαθέσιμες.'),
+  Iexact0: () => pick('Exact model output: 0%', 'Ακριβής έξοδος μοντέλου: 0%'),
+  Iexact1: () => pick('Exact model output: 100%', 'Ακριβής έξοδος μοντέλου: 100%'),
   // S8: tooltip and accessible description of the isolated recorded value marker.
   S8: () => pick(
     'Recorded value with an unusual observed positive proportion compared with neighbouring values.',
@@ -135,8 +179,15 @@ export const CONTENT = {
     `Ευαισθησία των μοντέλων ως προς τη μεταβλητή ${feature}, με εύρος τιμών από ${min} έως ${max} και ${gapCount} κενά απότομης μετάβασης στα δεδομένα εκπαίδευσης. Για την τρέχουσα τιμή εισόδου ${current}, οι εκτιμήσεις είναι ${summaries}.`,
   ),
   S9model: (name, estimate) => `${name}: ${estimate}`,
+  // S9 addition (I5C-3B-1, W-A4); the chart description then adds the joint-coverage sentence and jointNote (W-B7).
+  S9coverage: () => pick(
+    'Training observations exist only at the marked laboratory values. No observations exist between consecutive recorded values.',
+    'Παρατηρήσεις στα δεδομένα εκπαίδευσης υπάρχουν μόνο στις επισημασμένες εργαστηριακές τιμές. Μεταξύ διαδοχικών καταγεγραμμένων τιμών δεν υπάρχουν παρατηρήσεις.',
+  ),
   // S10: largest one-step change (the predictor's increment: 1 mg/dL, 0.1 percentage points of HbA1c).
   S10label: () => pick('Largest step change', 'Μέγιστη μεταβολή'),
+  // S10constant (I5C-3B-1, W-A3): only when every evaluator output on the selectable grid is equal.
+  S10constant: () => pick('No change across selectable values', 'Καμία μεταβολή μεταξύ των επιλέξιμων τιμών'),
   S10value: (from, to, change) => pick(`${from} → ${to}: ${change} pp`, `${from} → ${to}: ${change} π.μ.`),
   S10long: (from, to, change) => pick(
     `From ${from} to ${to}, a change of ${change} percentage points.`,

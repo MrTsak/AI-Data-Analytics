@@ -210,8 +210,9 @@ test('pages work in every browser with zero CSP violations and only the hashed P
             assert.equal(await page.locator('#metrics-table thead th[scope="col"]').count(), 4, `${where}: metrics header (metric + three models)`);
             // No model is marked as the winner (Phase D: no universal superiority).
             assert.equal(await page.locator('#metrics-table .best, #full-metrics .best').count(), 0, `${where}: no best-value highlighting`);
-            assert.ok(await page.$$eval('.scale span[style*="width"]', (els) => els.length === 3 &&
-              els.every((e) => e.getBoundingClientRect().width > 0)), `${where}: prediction scale bands`);
+            // The scale's quarter lines, reference line and tick labels are placed through element.style.
+            assert.ok(await page.$$eval('.scale [style*="left"]:not(.marker)', (els) => els.length === 9 &&
+              els.every((e) => e.getClientRects().length > 0)), `${where}: prediction scale lines and ticks placed`);
             await ctx.close();
           }
         }

@@ -27,6 +27,7 @@
   <link rel="preload" href="vendor/fonts/dmsans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="vendor/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
+  <noscript><link rel="stylesheet" href="noscript.css"></noscript>
   <script src="vendor/d3.min.js" defer></script>
   <script src="vendor/plot.umd.min.js" defer></script>
   <script>
@@ -43,12 +44,21 @@
       <a href="#clusters">Record groups</a>
       <a href="#models">Models</a>
       <a href="#predict">Model predictions</a>
+      <a href="#sensitivity">Sensitivity</a>
       <a href="el/" hreflang="el" lang="el">Ελληνικά</a>
     </nav>
     <button class="theme-toggle" type="button" aria-label="Dark theme">Dark</button>
   </header>
 
   <main id="main">
+    <p class="load-status" id="load-status" role="status" data-text="Loading data and interactive visualisations…"></p>
+    <div class="app-error" id="load-error" hidden></div>
+    <template id="load-error-content">
+      <h2 class="app-error-h">Interactive content unavailable</h2>
+      <p>The data or interactive components could not be loaded. Please refresh the page to try again.</p>
+      <button type="button" class="button app-reload">Reload page</button>
+    </template>
+    <noscript><p class="noscript-note">JavaScript is required to display the interactive charts and model estimates. The explanatory content remains available below.</p></noscript>
     <section class="hero" id="top">
       <h1>What does the data show about diabetes?</h1>
       <p class="lede" data-bind="hero-lede">After removing 3,854 duplicate records and completing data preparation, 96,128 records were used to develop and evaluate three predictive models: Logistic Regression, Random Forest and a Generalised Additive Model. Their performance, limitations and responses to different inputs are explored through interactive visualisations.</p>
@@ -63,23 +73,23 @@
       <div class="block-text">
         <h2 id="explore-h">Explore the data</h2>
         <p>Choose a variable to compare records with and without diabetes. For numeric variables, the chart shows percentages within each group, so the distributions can be compared even though the groups differ in size.</p>
-        <label class="field">
+        <label class="field" data-requires-js>
           <span>Variable</span>
           <select id="feature-picker"></select>
         </label>
-        <p class="note" id="feature-note"></p>
+        <p class="note" id="feature-note" data-requires-js></p>
       </div>
-      <figure class="block-chart" id="explore-chart" aria-live="polite"></figure>
+      <figure class="block-chart" id="explore-chart" aria-live="polite" data-requires-js></figure>
     </section>
 
     <section class="block" aria-labelledby="corr-h">
       <div class="block-text">
         <h2 id="corr-h">Correlations between the variables</h2>
         <p>The chart shows the Pearson correlation coefficient for each pair of variables. The bottom row shows how each variable correlates with the presence of diabetes in the records.</p>
-        <p class="note hypotheses-lead">Background from published sources, not results from this dataset:</p>
-        <ul class="hypotheses" id="hypotheses"></ul>
+        <p class="note hypotheses-lead" data-requires-js>Background from published sources, not results from this dataset:</p>
+        <ul class="hypotheses" id="hypotheses" data-requires-js></ul>
       </div>
-      <figure class="block-chart" id="corr-chart"></figure>
+      <figure class="block-chart" id="corr-chart" data-requires-js></figure>
     </section>
 
     <section class="block" id="clusters" aria-labelledby="clusters-h">
@@ -87,8 +97,8 @@
         <h2 id="clusters-h">Grouping the records</h2>
         <p>The K-means algorithm splits the records into three groups based on age, body mass index (BMI) and HbA1c. Whether a record has diabetes is not used for the grouping. The proportion of records with diabetes is then calculated for each group.</p>
       </div>
-      <figure class="block-chart" id="cluster-chart"></figure>
-      <ol class="cluster-list" id="cluster-list" start="0"></ol>
+      <figure class="block-chart" id="cluster-chart" data-requires-js></figure>
+      <ol class="cluster-list" id="cluster-list" start="0" data-requires-js></ol>
     </section>
 
     <section class="compare" id="models" aria-labelledby="models-h">
@@ -96,11 +106,11 @@
         <div class="compare-text">
           <h2 id="models-h">Comparing the models</h2>
           <p>The three models are evaluated on the same test dataset, in which <span data-bind="positive_pct">8.8%</span> of records belong to the diabetes class. Accuracy alone is therefore insufficient for assessing performance. The comparison considers discrimination, classification performance at a threshold of 0.5, the accuracy of probability estimates and their calibration.</p>
-          <ul class="model-key" id="model-key"></ul>
-          <table class="metrics" id="metrics-table"></table>
-          <p class="note" id="metrics-note">↑ Higher is better · ↓ Lower is better</p>
+          <ul class="model-key" id="model-key" data-requires-js></ul>
+          <table class="metrics" id="metrics-table" data-requires-js></table>
+          <p class="note" id="metrics-note" data-requires-js>↑ Higher is better · ↓ Lower is better</p>
         </div>
-        <div class="compare-charts">
+        <div class="compare-charts" data-requires-js>
           <figure class="chart" id="roc-figure">
             <h3 class="chart-heading">ROC curves</h3>
             <div class="chart-body" id="roc-chart"></div>
@@ -122,24 +132,24 @@
       <details class="analysis" id="analysis">
         <summary>Detailed performance analysis</summary>
         <div class="analysis-body">
-          <figure class="chart" id="pr-figure">
+          <figure class="chart" id="pr-figure" data-requires-js>
             <h3 class="chart-heading">Precision–recall curves</h3>
             <div class="chart-body" id="pr-chart"></div>
             <figcaption class="note">The curves show the trade-off between precision and recall at different classification thresholds. The horizontal reference represents the proportion of positive records in the test dataset, while average precision summarises the step-wise curves.</figcaption>
           </figure>
-          <div class="analysis-metrics">
+          <div class="analysis-metrics" data-requires-js>
             <h3 class="chart-heading" id="full-metrics-h">Evaluation metrics and bootstrap intervals</h3>
             <div class="full-metrics" id="full-metrics" role="region" aria-labelledby="full-metrics-h"></div>
             <p class="note">The 95% bootstrap intervals are calculated from 1,000 resamples of the test records, using the same resamples for all models, and describe the sampling variability of the evaluation metrics. Overlapping intervals do not establish equality, and the absence of an established difference does not demonstrate equivalence.</p>
           </div>
-          <div class="analysis-wide">
+          <div class="analysis-wide" data-requires-js>
             <h3 class="chart-heading">Confusion matrices</h3>
             <p class="note">Shading: proportion within the actual class</p>
             <p class="note">Classification threshold: 0.5</p>
             <div class="confusions" id="confusion-charts"></div>
           </div>
           <div class="analysis-wide analysis-notes">
-            <div>
+            <div data-requires-js>
               <h3 class="chart-heading">Understanding the metrics</h3>
               <dl class="definitions" id="definitions"></dl>
             </div>
@@ -176,31 +186,72 @@
         <p>Change the values to see how each model’s estimate changes. The calculations run locally in your browser. The values you enter are not sent to a server or stored.</p>
       </div>
       <div class="predict-grid">
-        <form class="predict-form" id="predict-form" novalidate></form>
+        <form class="predict-form" id="predict-form" novalidate data-requires-js></form>
         <div class="predict-result" id="predict-result">
-          <div class="estimate-note">
-            <h3>Understanding the model estimates</h3>
-            <p>Random Forest estimates may change abruptly when an input crosses a learned decision threshold. The Generalised Additive Model assumes gradual transitions between recorded values, even where no training observations exist. These differences reflect the models' structure and the limitations of the training dataset, rather than sudden changes in medical risk. The displayed percentages and categories are educational model outputs, not clinically validated risk estimates.</p>
-          </div>
+          <details class="estimate-note">
+            <summary>Understanding the model estimates</summary>
+            <p>Logistic Regression provides an interpretable linear baseline, but its estimates performed worse than those of the other two models in the mixed-label region of this dataset. Random Forest can change abruptly at learned decision thresholds. The Generalised Additive Model assumes continuous, non-decreasing relationships for HbA1c and blood glucose, including between recorded values.</p>
+          </details>
         </div>
-        <p class="sr-only" id="predict-summary" role="status" aria-live="polite"></p>
+        <p class="sr-only" id="predict-summary" data-requires-js role="status" aria-live="polite"></p>
       </div>
-      <p class="disclaimer">The estimates come from models trained on this dataset only. They have not been clinically validated and do not measure anyone’s actual personal risk of diabetes. The project is for educational use only.</p>
+      <p class="disclaimer">These estimates describe patterns learned from the dataset. They are provided for educational comparison and are not clinically validated estimates of an individual's diabetes risk.</p>
     </section>
 
     <section class="sensitivity" id="sensitivity" aria-labelledby="sensitivity-h">
       <div class="sens-head">
         <h2 id="sensitivity-h" tabindex="-1">Exploring model sensitivity</h2>
-        <p>Explore how each model responds when a laboratory value changes while all other inputs remain fixed. The curves are calculated using the same models as the interactive predictor, revealing differences in their behaviour across the selected input range.</p>
+        <p>See how model estimates change when one laboratory value varies and all other inputs remain fixed.</p>
       </div>
-      <div class="sens-controls" id="sens-controls"></div>
-      <p class="note sens-held" id="sens-held"></p>
-      <figure class="chart sens-figure">
+      <div class="sens-bar" data-requires-js>
+        <div class="sens-controls" id="sens-controls"></div>
+        <div class="sens-held" id="sens-held">
+          <p class="sens-held-lab" id="sens-held-lab"></p>
+          <details class="sens-fixed" id="sens-fixed">
+            <summary>Other fixed inputs</summary>
+            <ul class="sens-fixed-list" id="sens-fixed-list"></ul>
+          </details>
+        </div>
+      </div>
+      <p class="sens-guide" id="sens-guide">The curves show model behaviour for hypothetical inputs, not established medical relationships.</p>
+      <figure class="chart sens-figure" data-requires-js>
         <div class="sens-legend" id="sens-legend"></div>
         <div class="chart-body" id="sens-chart"></div>
-        <figcaption class="note">The curves describe the behaviour of the trained models, not established medical relationships. Within shaded gaps, no training observations exist between the recorded endpoints, and each model's response reflects its own structure and assumptions. Random Forest produces discrete steps, while GAM assumes gradual changes between recorded laboratory values.</figcaption>
+        <div class="sens-inspect" id="sens-inspect" role="group" aria-labelledby="sens-inspect-h">
+          <h3 class="sens-inspect-h" id="sens-inspect-h">Inspect model estimates</h3>
+          <p class="note sens-inspect-intro">Explore the models at a different laboratory value without changing the predictor inputs.</p>
+          <div class="sens-inspect-row">
+            <label class="sens-inspect-label" for="sens-inspect-range">Inspection value</label>
+            <span class="sens-inspect-value" id="sens-inspect-value" aria-hidden="true"></span>
+            <button type="button" class="sens-inspect-reset" id="sens-inspect-reset">Reset to current input</button>
+          </div>
+          <input type="range" class="sens-range" id="sens-inspect-range">
+          <div class="sens-inspect-out">
+            <h4 class="sens-inspect-est-h" id="sens-inspect-est-h">Model estimates</h4>
+            <ul class="sens-inspect-est" id="sens-inspect-est" aria-labelledby="sens-inspect-est-h"></ul>
+            <ul class="sens-inspect-cov" id="sens-inspect-cov"></ul>
+            <p class="note sens-inspect-iso" id="sens-inspect-iso" hidden>At 158 mg/dL, the observed positive-label proportion differs markedly from those at neighbouring recorded glucose values.</p>
+            <p class="note sens-inspect-exact" id="sens-inspect-exact" hidden>Exact 0% or 100% outputs are properties of the models and do not establish medical certainty.</p>
+          </div>
+          <p class="sr-only" id="sens-inspect-live" aria-live="polite"></p>
+        </div>
+        <div class="sens-coverage" id="sens-coverage">
+          <div class="sens-coverage-legend" id="sens-coverage-legend"></div>
+          <p class="note">Only marked laboratory values occur in the training data.</p>
+          <p class="note sens-joint" id="sens-joint"></p>
+          <p class="note sens-joint-note" id="sens-joint-note"></p>
+        </div>
+        <p class="note sens-steps-note" id="sens-steps-note">Random Forest steps within data gaps reflect algorithmic split positions, not observed transition points.</p>
       </figure>
-      <details class="sens-data" id="sens-data">
+      <details class="sens-explain" id="sens-explain">
+        <summary>Understanding the curves</summary>
+        <p>Logistic Regression produces continuous estimates. Random Forest produces discrete steps, while GAM assumes continuous, non-decreasing relationships between laboratory values and model estimates.</p>
+        <p>Exact 0% or 100% outputs are properties of the models and do not establish medical certainty.</p>
+        <p>No training observations exist between consecutive recorded laboratory values. The coverage rail identifies the recorded values.</p>
+        <p>Random Forest step positions within unrecorded intervals reflect the tree-fitting algorithm, not observed transition points.</p>
+        <p class="sens-isolated" id="sens-isolated">At 158 mg/dL, the observed positive-label proportion differs markedly from those at neighbouring recorded glucose values.</p>
+      </details>
+      <details class="sens-data" id="sens-data" data-requires-js>
         <summary>View sensitivity values</summary>
         <div class="sens-table-wrap" id="sens-table"></div>
         <p class="note">The largest step change is the greatest absolute difference between estimates at two neighbouring selectable input values, expressed in percentage points.</p>
@@ -221,19 +272,23 @@
         </ul>
       </div>
     </section>
-    <section class="block findings" aria-labelledby="findings-h">
+    <section class="block findings" aria-labelledby="findings-h" data-requires-js>
       <div class="block-text">
         <h2 id="findings-h">Findings and limitations</h2>
       </div>
       <div class="block-chart">
         <ul class="findings-list" id="findings"></ul>
-        <p class="about">Built by <a href="https://tsakioan.com/">Ioannis Tsakalidis</a>. Originally a CustomTkinter desktop app for a Gatehouse Awards qualification, then rebuilt for the web. The Python pipeline, tests and the original desktop version are on <a href="https://github.com/MrTsak/AI-Data-Analytics">GitHub</a>.</p>
-        <p class="about">Data: the <a href="https://www.kaggle.com/datasets/iammustafatz/diabetes-prediction-dataset">Diabetes Prediction Dataset</a> by iammustafatz, published on Kaggle. Licence on Kaggle: “Data files © Original Authors”. The page shows only summary results and models trained on the data, not the records. The origin of the original data is not documented. The results are presented for educational purposes and should not be generalised to the population.</p>
       </div>
     </section>
   </main>
 
-  <p class="load-error" id="load-error" hidden>The analysis data didn't load. Check that the <code>data/</code> folder sits next to this page, then reload.</p>
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <p class="about">Built by <a href="https://tsakioan.com/">Ioannis Tsakalidis</a>. Originally a CustomTkinter desktop app for a Gatehouse Awards qualification, then rebuilt for the web. The Python pipeline, tests and the original desktop version are on <a href="https://github.com/MrTsak/AI-Data-Analytics">GitHub</a>.</p>
+      <p class="about">Data: the <a href="https://www.kaggle.com/datasets/iammustafatz/diabetes-prediction-dataset">Diabetes Prediction Dataset</a> by iammustafatz, published on Kaggle. Licence on Kaggle: “Data files © Original Authors”. The page shows only summary results and models trained on the data, not the records. The origin of the original data is not documented. The results are presented for educational purposes and should not be generalised to the population.</p>
+    </div>
+  </footer>
+  <script type="module" src="js/shell.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

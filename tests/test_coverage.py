@@ -114,11 +114,14 @@ def test_assess_distinguishes_every_status(cov):
     assert at(age=6, bmi=17, blood_glucose_level=280, HbA1c_level=5.8)["combination"] == "poorly represented"
 
 
-def test_published_metadata_holds_no_counts_or_records(cov):
-    text = json.dumps(cov)
-    for word in ('"n"', '"count"', '"records"', '"rate"', '"positives"'):
+def test_published_metadata_holds_no_records_rates_or_cell_counts(cov):
+    """Aggregates only. Record counts appear only for exact laboratory pairs (I5B); never an outcome count or rate."""
+    text = json.dumps({k: v for k, v in cov.items() if k != "pairs"})
+    for word in ('"n"', '"count"', '"counts"', '"records"', '"rate"', '"positives"'):
         assert word not in text
-    assert set(cov) == {"schema", "source", "rules", "lab", "dense", "combinations"}
+    assert set(cov) == {"schema", "source", "rules", "lab", "dense", "combinations", "pairs"}
+    assert set(cov["pairs"]) == {"key", "small_count", "counts"} and cov["pairs"]["small_count"] == "<10"
+    assert all((isinstance(n, int) and n >= 10) or n == "<10" for n in cov["pairs"]["counts"].values())
     assert set(cov["combinations"]) == {"layout", "cells", "well_represented"}
     ids = cov["combinations"]["well_represented"]
     assert ids == sorted(set(ids)) and all(0 <= i < cov["combinations"]["cells"] for i in ids)
@@ -157,3 +160,114 @@ def test_coverage_cases_fixture_is_current():
     from pathlib import Path
     from scripts.build_coverage_cases import OUT, build
     assert json.loads(Path(OUT).read_text()) == json.loads(json.dumps(build()))
+
+
+# ---------- I5B: exact laboratory pairs ----------
+
+def test_canonical_value_is_exact_and_matches_javascript_strings():
+    from analysis.coverage import canonical_value, pair_key
+    assert [canonical_value(v) for v in (140.0, 140, 6.6, 7.0, 3.5, 158.0000000001, 6.65)] == \
+        ["140", "140", "6.6", "7", "3.5", "158.0000000001", "6.65"]
+    assert pair_key(6.6, 140.0) == "6.6|140"
+    for bad in (float("nan"), float("inf"), 1e-7, 1e22):
+        with pytest.raises(ValueError):
+            canonical_value(bad)
+
+
+def test_published_pairs_match_the_i3_findings(cov):
+    from analysis.coverage import pair_key, pair_status
+    hv, gv = cov["lab"][HBA1C]["values"], cov["lab"][GLUCOSE]["values"]
+    counts = cov["pairs"]["counts"]
+    assert len(counts) == 269 and len(hv) * len(gv) - len(counts) == 55
+    assert sum(counts.values()) == 76902 and min(counts.values()) == 27
+    assert list(counts) == [pair_key(h, g) for h in hv for g in gv if pair_key(h, g) in counts]
+    assert pair_status(cov, 7.0, 90.0) == {"hba1c_recorded": True, "glucose_recorded": True, "recorded_together": False, "records": None}
+    assert pair_status(cov, 7.0, 158.0)["recorded_together"] is False
+    assert pair_status(cov, 6.7, 168.0) == {"hba1c_recorded": False, "glucose_recorded": False, "recorded_together": False, "records": None}
+    assert pair_status(cov, 5.7, 140.0)["records"] == 489 and pair_status(cov, 7.0, 140.0)["records"] == 42
+    # No snapping: values next to recorded ones are not recorded.
+    assert pair_status(cov, 6.65, 140.0)["hba1c_recorded"] is False
+    assert pair_status(cov, 6.6, 158.0000000001)["glucose_recorded"] is False
+
+
+def test_pair_counts_on_synthetic_data(synthetic_csv):
+    from analysis.coverage import pair_counts, pair_key
+    ds = load_dataset(synthetic_csv)
+    X_raw, _, y, _, fill = split(ds)
+    X = X_raw.fillna(fill)
+    got = pair_counts(X)
+    direct = X.groupby([HBA1C, GLUCOSE]).size()
+    for (h, g), n in direct.items():
+        assert got[pair_key(h, g)] == (int(n) if n >= 10 else "<10")
+    assert len(got) == len(direct)
+    form = {f: {"min": float(X[f].min()), "max": float(X[f].max())} for f in ("age", "bmi")}
+    assert build_coverage(X, y, RULES, form)["pairs"]["counts"] == got
+
+
+# ---------- I5B correction U3: exact-value membership for the individual laboratory lookup ----------
+
+FORMER_TOLERANCE = (1e-12, 1e-10, 5e-10, 9e-10, 9.9e-10)
+
+
+def _recorded(cov, f, x):
+    from analysis.coverage import lab_status
+    return lab_status(cov, f, x)["status"] in ("observed", "sparse value")
+
+
+def test_exactly_recorded_lab_values_are_recorded_in_both_lookups(cov):
+    from analysis.coverage import pair_status
+    for f, flag in ((HBA1C, "hba1c_recorded"), (GLUCOSE, "glucose_recorded")):
+        for v in cov["lab"][f]["values"]:
+            assert _recorded(cov, f, v), (f, v)
+            ps = pair_status(cov, v, 140.0) if f == HBA1C else pair_status(cov, 5.7, v)
+            assert ps[flag] is True, (f, v)
+
+
+def test_ordinary_unrecorded_lab_values_lie_in_the_gap_between_neighbours(cov):
+    from analysis.coverage import lab_status
+    for f, x, lo, hi in ((GLUCOSE, 156.0, 155.0, 158.0), (GLUCOSE, 180.0, 160.0, 200.0), (GLUCOSE, 140.4, 140.0, 145.0),
+                         (HBA1C, 6.65, 6.6, 6.8), (HBA1C, 5.75, 5.7, 5.8)):
+        s = lab_status(cov, f, x)
+        assert (s["lo"], s["hi"]) == (lo, hi) and not _recorded(cov, f, x), (f, x)
+
+
+def test_values_beside_recorded_values_and_within_the_former_tolerance_are_not_recorded(cov):
+    import math
+    from analysis.coverage import lab_status, pair_status
+    for f, flag in ((HBA1C, "hba1c_recorded"), (GLUCOSE, "glucose_recorded")):
+        values = cov["lab"][f]["values"]
+        for i, v in enumerate(values):
+            near = [math.nextafter(v, -math.inf), math.nextafter(v, math.inf)] + [v + s * d for d in FORMER_TOLERANCE for s in (-1, 1)]
+            for x in near:
+                assert x != v
+                s = lab_status(cov, f, x)
+                assert not _recorded(cov, f, x), (f, v, x)
+                if x < v:
+                    assert s == {"status": "outside"} if i == 0 else (s["lo"], s["hi"]) == (values[i - 1], v), (f, v, x)
+                else:
+                    assert s == {"status": "outside"} if i == len(values) - 1 else (s["lo"], s["hi"]) == (v, values[i + 1]), (f, v, x)
+                ps = pair_status(cov, x, 140.0) if f == HBA1C else pair_status(cov, 5.7, x)
+                assert ps[flag] is False and ps["recorded_together"] is False, (f, v, x)
+    assert lab_status(cov, GLUCOSE, 158.0000000001) == {"status": "beside isolated value", "lo": 158.0, "hi": 159.0}
+    assert lab_status(cov, GLUCOSE, 158.0) == {"status": "observed", "isolated": True}
+
+
+def test_individual_and_joint_lookups_agree_through_assess(cov):
+    """assess() on encoded profiles: the individual statuses and the pair flags never disagree, including on
+    every form value and on typed values beside recorded ones (inputs are never rounded)."""
+    base = dict(gender="Female", age=42.0, bmi=26.5, hypertension=0, heart_disease=0, smoking_history="No Info",
+                HbA1c_level=5.7, blood_glucose_level=140.0)
+    profiles = [{**base, HBA1C: round(3.5 + i / 10, 1)} for i in range(56)]
+    profiles += [{**base, GLUCOSE: float(g)} for g in range(80, 301)]
+    profiles += [{**base, GLUCOSE: 158.0 + s * d} for d in FORMER_TOLERANCE for s in (-1, 1)]
+    profiles += [{**base, HBA1C: 6.6 + s * d} for d in FORMER_TOLERANCE for s in (-1, 1)]
+    for p in profiles:
+        x = encode_patient(p)[FEATURES].to_numpy(float)[0]
+        a = assess(cov, x)
+        assert a[HBA1C]["status"] in ("observed", "sparse value") if a["pair"]["hba1c_recorded"] else "lo" in a[HBA1C] or a[HBA1C]["status"] == "outside", p
+        assert a[GLUCOSE]["status"] in ("observed", "sparse value") if a["pair"]["glucose_recorded"] else "lo" in a[GLUCOSE] or a[GLUCOSE]["status"] == "outside", p
+        assert _recorded(cov, HBA1C, p[HBA1C]) == a["pair"]["hba1c_recorded"], p
+        assert _recorded(cov, GLUCOSE, p[GLUCOSE]) == a["pair"]["glucose_recorded"], p
+    # The recorded form values are exactly the published recorded values.
+    assert [round(3.5 + i / 10, 1) for i in range(56) if _recorded(cov, HBA1C, round(3.5 + i / 10, 1))] == cov["lab"][HBA1C]["values"]
+    assert [float(g) for g in range(80, 301) if _recorded(cov, GLUCOSE, float(g))] == cov["lab"][GLUCOSE]["values"]

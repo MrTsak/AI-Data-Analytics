@@ -1,4 +1,5 @@
-// Training-data coverage of one input profile, from web/data/coverage.json (schema coverage-v1).
+// Training-data coverage of one input profile, from web/data/coverage.json (schema coverage-v1, plus the
+// exact laboratory pairs added in I5B).
 // Pure functions, no DOM: a direct port of the reference evaluator in analysis/coverage.py, checked
 // against it in tests/js/coverage.test.mjs. Coverage never changes an input or a model estimate.
 
@@ -10,14 +11,37 @@ export const HBA1C = 'HbA1c_level';
 export function labStatus(cov, feature, x) {
   const lab = cov.lab[feature];
   const v = lab.values;
+  // Exact-value membership (I5B correction U3): a value counts as recorded only when it equals a recorded
+  // training value, the same rule as pairStatus. No tolerance, no rounding: any other value inside the
+  // recorded range falls in the gap between its two neighbouring recorded values.
   for (const value of v) {
-    if (Math.abs(x - value) < 1e-9) {
+    if (x === value) {
       return { status: lab.sparse_values.includes(value) ? 'sparse value' : 'observed', isolated: lab.isolated_values.includes(value), value };
     }
   }
   if (x < v[0] || x > v.at(-1)) return { status: 'outside' };
   const gap = lab.gaps.find((g) => g.lo < x && x < g.hi);
   return { status: gap.status, lo: gap.lo, hi: gap.hi };
+}
+
+/** Canonical decimal string of a laboratory value: JavaScript's shortest round-trip String(x), the same
+ *  string as analysis.coverage.canonical_value. Never rounded; values with an exponent form are refused. */
+export function canonicalValue(x) {
+  if (typeof x !== 'number' || !Number.isFinite(x)) throw new RangeError(`not a finite laboratory value: ${x}`);
+  const s = String(Object.is(x, -0) ? 0 : x);
+  if (/e/i.test(s)) throw new RangeError(`laboratory value outside the canonical decimal range: ${s}`);
+  return s;
+}
+
+export const pairKey = (hba1c, glucose) => `${canonicalValue(hba1c)}|${canonicalValue(glucose)}`;
+
+/** Exact joint support of HbA1c and blood glucose: whether each value is a recorded training value,
+ *  whether the exact pair occurs in a training record, and in how many (a number, or "<10").
+ *  No tolerance and no rounding: an input is never moved to a nearby recorded value. */
+export function pairStatus(cov, hba1c, glucose) {
+  const recorded = (f, x) => cov.lab[f].values.some((v) => canonicalValue(v) === canonicalValue(x));
+  const records = Object.hasOwn(cov.pairs.counts, pairKey(hba1c, glucose)) ? cov.pairs.counts[pairKey(hba1c, glucose)] : null;
+  return { hba1c_recorded: recorded(HBA1C, hba1c), glucose_recorded: recorded(GLUCOSE, glucose), recorded_together: records !== null, records };
 }
 
 // Python's round(): halves go to the even neighbour (41.5 -> 42, 42.5 -> 42), unlike Math.round.
@@ -72,6 +96,7 @@ export function assess(cov, p) {
     age: denseStatus(cov, 'age', p.age),
     bmi: denseStatus(cov, 'bmi', p.bmi),
     combination: cov.combinations.well_represented.includes(cell) ? 'well represented' : 'poorly represented',
+    pair: pairStatus(cov, p[HBA1C], p[GLUCOSE]),
   };
 }
 
