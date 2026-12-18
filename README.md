@@ -432,20 +432,25 @@ is not the front end of the current offline application.
 
 ### Test suites
 
-Results recorded at commit `ee44088`:
+Local results were recorded at commit `76fc514`. Continuous-integration results were recorded at commit
+`ddf469a`, which differs from `76fc514` only in the browser job's time limit in
+`.github/workflows/tests.yml`.
 
-| Suite | Result |
-|---|---|
-| Python tests, run locally with the original dataset | 244 passed |
-| Historical desktop application tests, run locally with the dataset, under Xvfb | 8 passed |
-| Offline launcher tests, Python 3.12 and 3.13 | 78 passed on each |
-| JavaScript and browser tests | 107 passed |
-| Frozen-artifact verification (`scripts/verify_frozen.py`) | 27 of 27 checks passed |
-| Continuous integration | 14 of 14 jobs passed |
+| Suite | Commit | Result |
+|---|---|---|
+| Python tests, run locally with the original dataset | `76fc514` | 251 passed |
+| Historical desktop application tests, run locally with the dataset, under Xvfb | `76fc514` | 8 passed |
+| Offline launcher tests, run locally, Python 3.12 and 3.13 | `76fc514` | 78 passed on each |
+| Frozen-artifact verification (`scripts/verify_frozen.py`), run locally with the dataset | `76fc514` | 27 of 27 checks passed |
+| JavaScript and browser tests, in continuous integration | `ddf469a` | 174 passed |
+| Continuous integration | `ddf469a` | 14 of 14 jobs passed |
 
 The suites overlap in what they check and are counted in different units (tests, checks and jobs), so
-their counts should not be added together. In continuous integration, which has no access to the dataset,
-the tests that need it are skipped.
+their counts should not be added together. Some tests are skipped in continuous integration because of
+the environment, not because they fail: the dataset is not available there, so each Python job skips the
+23 tests that need it and the desktop job skips 4; on Windows, the 4 launcher tests that rely on POSIX
+signal delivery are skipped; and on macOS and Windows, 1 launcher test is skipped because the browser
+opener falls back to the system browser.
 
 ### Continuous integration
 
