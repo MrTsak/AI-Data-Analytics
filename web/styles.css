@@ -218,23 +218,35 @@ input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: va
 .checks input { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
 
 .predict-result { display: grid; gap: 1.75rem; align-content: start; }
-/* One row per model, all the same size: identity (shape, abbreviation, name) and category on the
-   left, the estimate on the right. The left border, figure and category share the category colour. */
+/* The comparison: a heading, the three model rows, the scale with its reference key, and the
+   disagreement figure. */
+.comparison { display: grid; gap: 1rem; }
+.comparison-h { font: 600 1.05rem/1.3 var(--display); color: var(--ink); margin: 0; letter-spacing: 0; }
+/* One row per model, all the same size: identity (shape, abbreviation, name) and the model's role on
+   the left, the estimate on the right. The left border is the model's own colour: it identifies the
+   model, never the size of its estimate. The estimate is in the neutral text colour. */
 .readouts { display: grid; gap: .7rem; }
 .readout {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id value" "band value";
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id value" "role value";
   column-gap: 1rem; row-gap: .15rem; align-items: center; padding: .75rem 1rem; background: var(--surface-2);
-  border: 1px solid var(--rule); border-left: 5px solid var(--band, var(--rule)); border-radius: 8px;
+  border: 1px solid var(--rule); border-left: 5px solid var(--rule); border-radius: 8px;
 }
+.readout[data-key="lr"] { border-left-color: var(--m-lr); }
+.readout[data-key="rf"] { border-left-color: var(--m-rf); }
+.readout[data-key="gam"] { border-left-color: var(--m-gam); }
 .readout-id { grid-area: id; display: flex; gap: .5rem; align-items: center; min-width: 0; margin: 0; color: var(--ink-soft); font-size: .95rem; line-height: 1.25; }
-.readout-abbr { flex: none; font: 700 .74rem/1 var(--display); letter-spacing: .02em; padding: .22rem .38rem; border: 1.5px solid var(--ink-soft); border-radius: 4px; color: var(--ink); }
+.readout-abbr, .strip-abbr { flex: none; font: 700 .74rem/1 var(--display); letter-spacing: .02em; padding: .22rem .38rem; border: 1.5px solid var(--ink-soft); border-radius: 4px; color: var(--ink); }
 /* Long names wrap onto more lines; they are never cut off. */
 .readout-name { min-width: 0; overflow-wrap: anywhere; }
 .readout-value {
-  grid-area: value; margin: 0; text-align: right; white-space: nowrap; color: var(--band);
+  grid-area: value; margin: 0; text-align: right; white-space: nowrap; color: var(--ink);
   font: 600 clamp(2rem, 3.6vw, 2.75rem)/1 var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums;
 }
-.readout-band { grid-area: band; margin: 0; font-weight: 600; color: var(--band); font-size: .95rem; }
+.readout-role { grid-area: role; margin: 0; color: var(--ink-soft); font-size: .92rem; overflow-wrap: anywhere; }
+/* Shown only for an exact 0% or 100%, on its own line across the row. */
+.readout-exact { grid-column: 1 / -1; margin: .1rem 0 0; color: var(--ink); font-size: .88rem; font-weight: 600; overflow-wrap: anywhere; }
+.readout-exact[hidden], .exact-note[hidden] { display: none; }
+.exact-note { margin: -.2rem 0 0; font-size: .9rem; color: var(--ink-soft); max-width: 66ch; }
 
 /* Model identity: a colour and, never colour alone, a shape and an abbreviation. */
 :root { --m-lr: #8a5a00; --m-rf: #1d5aa8; --m-gam: #00875f; }
@@ -245,36 +257,49 @@ input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: va
 .glyph.rf { fill: var(--m-rf); }
 .glyph.gam { fill: var(--m-gam); }
 
-/* Shared scale: lane names on the left, then one frame holding the category segments (drawn once,
-   behind all three lanes), the lanes with their markers, and the labels. The frame is inset by half a
-   marker on each side, so markers at exactly 0% and 100% are drawn whole. */
+/* Shared scale: lane names on the left, then one frame holding a neutral 0–100% track (drawn once,
+   behind all three lanes), the lanes with their markers, and the tick labels. The frame is inset by half
+   a marker on each side, so markers at exactly 0% and 100% are drawn whole. */
 .scale { --lane: 1.6rem; --half: 9px; display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); margin-top: .25rem; }
 .lane-ids { display: grid; grid-auto-rows: var(--lane); row-gap: .35rem; }
 .lane-id { display: flex; gap: .35rem; align-items: center; font: 700 .74rem/1 var(--display); color: var(--ink); }
 .lane-id .glyph { width: 12px; height: 12px; }
 .scale-plot { position: relative; min-width: 0; padding: 0 var(--half); }
-.scale-track { position: absolute; top: 0; left: var(--half); right: var(--half); height: calc(3 * var(--lane) + .7rem); display: flex; border-radius: 4px; overflow: hidden; }
-.scale-track span { height: 100%; }
-/* Category edges run through all three lanes. */
-.scale-track span + span { box-shadow: inset 1px 0 0 var(--control); }
+.scale-track {
+  position: absolute; top: 0; left: var(--half); right: var(--half); height: calc(3 * var(--lane) + .7rem);
+  background: var(--surface-2); box-shadow: 0 0 0 1px var(--rule); border-radius: 4px;
+}
+/* Quarter lines (25, 50, 75%) and the dataset reference line; positions set by predictor.js. */
+.scale-grid { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid var(--rule); }
+.scale-ref { position: absolute; top: -3px; bottom: -3px; width: 0; margin-left: -.75px; border-left: 1.5px dashed var(--ink-soft); }
 .lanes { display: grid; grid-auto-rows: var(--lane); row-gap: .35rem; }
 .lane { position: relative; }
 .lane::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: var(--rule); }
 .marker { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; transition: left .25s ease; }
 .marker .glyph { display: block; width: 16px; height: 16px; }
-.scale-labels { position: relative; display: flex; margin-top: .45rem; font-size: .82rem; color: var(--ink-soft); }
-/* Segment and label widths are set by predictor.js from the category edges in models.js. */
-/* The first label starts at 0%; the others are centred on their segments, so a narrow first
-   segment's label can extend into the next segment without running into its label. */
-.scale-labels span { text-align: center; white-space: nowrap; }
-.scale-labels span:first-child { text-align: left; }
-.scale-labels [data-band="Low"] { width: var(--w-Low); }
-.scale-labels [data-band="Moderate"] { width: var(--w-Moderate); }
-.scale-labels [data-band="High"] { width: var(--w-High); }
-/* When the labels would touch, the middle one drops to a second row (predictor.js measures them). */
-.scale-labels.two-rows { padding-bottom: 1.65em; }
-.scale-labels.two-rows [data-band="Moderate"] { position: relative; top: 1.65em; }
-.scale-ends { display: flex; justify-content: space-between; font-size: .82rem; color: var(--ink-soft); }
+/* Tick labels: centred on their tick, except the end labels, which line up with the scale's ends. */
+.scale-ticks { position: relative; height: 1.3em; margin-top: .5rem; font-size: .82rem; line-height: 1.3; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.scale-ticks span { position: absolute; top: 0; white-space: nowrap; transform: translateX(-50%); }
+/* The end labels may use the frame's inset (half a marker), so they stay inside the scale. */
+.scale-ticks span:first-child { transform: translateX(calc(-1 * var(--half))); }
+.scale-ticks span:last-child { transform: translateX(calc(-100% + var(--half))); }
+.scale-ticks span::before { content: ""; position: absolute; left: 50%; top: -.45rem; height: .3rem; border-left: 1px solid var(--control); }
+.scale-ticks span:first-child::before { left: var(--half); }
+.scale-ticks span:last-child::before { left: auto; right: var(--half); border-left: 0; border-right: 1px solid var(--control); }
+/* The reference line's key. */
+.scale-key { font-size: .9rem; color: var(--ink-soft); }
+.scale-key p { margin: 0; max-width: 66ch; overflow-wrap: anywhere; }
+.scale-key-label { display: flex; gap: .5rem; align-items: baseline; color: var(--ink); }
+.scale-key-line { flex: none; align-self: center; width: 0; height: 1.1em; border-left: 1.5px dashed var(--ink-soft); margin: 0 .4rem 0 .35rem; }
+.scale-key-value { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scale-key-note { margin-top: .15rem !important; padding-left: 1.25rem; }
+/* Model disagreement: a number in percentage points, no colour or category. */
+.disagreement { padding: .65rem .85rem; border: 1px solid var(--rule); border-radius: 8px; }
+.disagreement h4 { font: 600 .95rem/1.35 var(--display); color: var(--ink); margin: 0; letter-spacing: 0; }
+.disagreement p { margin: .1rem 0 0; max-width: 66ch; overflow-wrap: anywhere; }
+.disagreement-value { color: var(--ink); }
+.disagreement-number { font: 600 1.35rem/1.2 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.disagreement-note { font-size: .9rem; color: var(--ink-soft); }
 .coverage {
   display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .1rem .6rem; align-items: start;
   padding: .65rem .85rem; border: 1px dashed var(--control); border-radius: 8px; font-size: .92rem; color: var(--ink-soft);
@@ -295,15 +320,55 @@ input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: va
 .coverage-bands { margin: .2rem 0 0; padding-left: 1rem; }
 .coverage-bands .coverage-label { font-weight: 400; }
 .coverage-disclaimer { font-size: .88rem; }
+/* Compact laboratory summary (I5B): label and plain-text status on one line, wrapping on narrow screens. */
+.coverage [hidden] { display: none !important; }
+.coverage-lab { margin: .35rem 0 .1rem; display: grid; gap: .15rem; }
+.coverage-row { display: flex; flex-wrap: wrap; gap: 0 .5rem; align-items: baseline; }
+.coverage-row dt { color: var(--ink-soft); overflow-wrap: anywhere; }
+.coverage-row dt::after { content: ":"; }
+.coverage-row dd { margin: 0; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.coverage-pair-note, .coverage-pair-limit { color: var(--ink-soft); }
+.coverage-pair-note { margin-top: .35rem !important; }
+.coverage-disclaimer { margin-top: .35rem !important; }
 .drivers { font-size: .95rem; color: var(--ink-soft); }
+/* "Understanding the model estimates": a native disclosure (I5C-2B), closed by default. The summary keeps
+   the look of the former heading; the content is the driver sentence and the model explanation. */
 .estimate-note { padding-top: 1.25rem; border-top: 1px solid var(--rule); font-size: .95rem; color: var(--ink-soft); }
-.estimate-note h3 { font: 600 1rem/1.3 var(--display); color: var(--ink); margin: 0 0 .4rem; letter-spacing: 0; }
+.estimate-note > summary { width: fit-content; padding: .3rem 0; cursor: pointer; font: 600 1rem/1.3 var(--display); color: var(--ink); letter-spacing: 0; }
+/* Collapsed details take no layout at all (as for the coverage details). */
+.estimate-note:not([open]) > :not(summary) { display: none; }
+.estimate-note[open] > summary { margin-bottom: .4rem; }
 .estimate-note p { margin: 0; max-width: 66ch; }
+.estimate-note p + p { margin-top: .6rem; }
 
 .findings-list { padding-left: 1.2rem; margin: 0 0 1.5rem; }
 .findings-list li { margin-bottom: .6rem; max-width: 66ch; }
 .about { color: var(--ink-soft); }
-.load-error { max-width: 1160px; margin: 1rem auto; padding: 1rem 16px; color: var(--pos); font-weight: 700; }
+/* I5D page footer: the credits and data licence, outside main, on the page's width and tokens. The findings
+   section no longer ends the page with its own rule; the footer's rule separates the two. */
+main { padding-bottom: 0; }
+.findings { border-bottom: 0; }
+.site-footer { max-width: 1160px; margin: 0 auto; padding: 0 16px; }
+.site-footer-inner { border-top: 1px solid var(--rule); padding: 2.5rem 0 4rem; }
+.site-footer .about { max-width: 66ch; margin: 0 0 1rem; }
+.site-footer .about:last-child { margin-bottom: 0; }
+
+/* I5D loading status: written once by shell.js and removed when initialisation ends. It sits in the hero's
+   top padding, out of the flow, so the page does not move when it is removed. Empty without JavaScript. */
+.load-status { position: absolute; max-width: min(1128px, calc(100% - 32px)); margin: .5rem 0 0; font-size: .875rem; line-height: 1.4; color: var(--ink-soft); }
+.load-status:empty { display: none; }
+
+/* I5D failure notice: at the start of the main content, within the first screen. */
+.app-error { margin: 1.25rem 0 0; padding: 1rem 1.25rem; background: var(--surface-2); border: 1px solid var(--rule); border-left: 3px solid var(--pos); border-radius: 0 6px 6px 0; }
+.app-error-h { margin: 0 0 .4rem; font: 600 1.125rem/1.3 var(--display); letter-spacing: 0; }
+.app-error p { margin: 0 0 1rem; max-width: 66ch; }
+button.button { border: 0; font-family: inherit; cursor: pointer; }
+/* After a fatal failure the interactive controls, empty chart containers and any partial result are hidden;
+   the static text stays. Without JavaScript, noscript.css hides the same containers. */
+.app-failed [data-requires-js], .app-failed #predict-result > :not(.estimate-note) { display: none !important; }
+
+/* I5D JavaScript-disabled notice. */
+.noscript-note { margin: 1.25rem 0 0; padding: .7rem 1rem; font-size: .9375rem; color: var(--ink); background: var(--surface-2); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; }
 
 @media (max-width: 1000px) {
   .topbar, .topbar nav { gap: 1.25rem; }
@@ -322,10 +387,12 @@ input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: va
   .topbar .brand { flex: 1 1 0; min-width: 0; }
   html { scroll-padding-top: 8rem; }
 }
-/* The one-row header needs room for the project name beside the section links. Below 920px (English) and
-   1120px (Greek, whose name and section names are longer) the name would wrap onto three or more lines, so
-   those widths use the same two-row header as the rules above. */
-@media (min-width: 861px) and (max-width: 920px) {
+/* The one-row header needs room for the project name beside the section links. Below 1060px (English) the
+   name would wrap onto three or more lines, so those widths use the same two-row header as the rules above.
+   The Greek name and section names are longer: since the Sensitivity link was added (I5D) the Greek name
+   no longer fits beside them at any width (the bar's content is at most 1128px wide), so the Greek page
+   uses the two-row header at every width. */
+@media (min-width: 861px) and (max-width: 1060px) {
   .topbar { flex-wrap: wrap; row-gap: .25rem; padding-top: .5rem; padding-bottom: .5rem; }
   .theme-toggle { margin-left: auto; }
   .topbar nav { order: 3; flex-basis: 100%; margin-left: 0; overflow-x: auto; gap: 1.25rem; padding: .5rem 8px; margin: -.4rem -8px 0; scroll-padding-inline: 2.5rem; }
@@ -333,7 +400,7 @@ input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: va
   .topbar .brand { flex: 1 1 0; min-width: 0; }
   html { scroll-padding-top: 8rem; }
 }
-@media (min-width: 921px) and (max-width: 1120px) {
+@media (min-width: 861px) {
   .topbar:lang(el) { flex-wrap: wrap; row-gap: .25rem; padding-top: .5rem; padding-bottom: .5rem; }
   .topbar:lang(el) .theme-toggle { margin-left: auto; }
   .topbar:lang(el) nav { order: 3; flex-basis: 100%; margin-left: 0; overflow-x: auto; gap: 1.25rem; padding: .5rem 8px; margin: -.4rem -8px 0; scroll-padding-inline: 2.5rem; }
@@ -349,16 +416,84 @@ input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: va
 }
 @media (max-width: 480px) {
   .confusions { grid-template-columns: minmax(0, 1fr); }
-  /* Phones: the name takes the first line, the estimate and category share the second. */
-  .readout { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "id id" "value band"; row-gap: .35rem; }
-  .readout-value { text-align: left; font-size: 2rem; }
+  /* Phones: the model's role sits beneath its name, and the estimate keeps its own column on the right
+     (below 400px each card stacks instead; see the I5C-1 rules). */
+  .readout { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id value" "role role"; row-gap: .3rem; }
+  .readout-value { font-size: 2rem; }
+  /* Coverage summary: a label and its value share a line where they fit; the value moves to its own line
+     as a whole (and wraps there) when they do not (I5C-2B; the base rule is a wrapping flex row). */
+  .coverage-lab { gap: .4rem; }
   .hero-actions { flex-direction: column; align-items: flex-start; }
 }
 @media (max-width: 360px) {
-  .readout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "id" "value" "band"; padding: .7rem .8rem; }
+  .readout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "id" "value" "role"; padding: .7rem .8rem; }
   .readout-value { font-size: 1.9rem; }
   .scale { grid-template-columns: 3.1rem minmax(0, 1fr); }
+  .scale-ticks { font-size: .78rem; }
 }
+/* ---------- I5C-1: predictor layout ---------- */
+/* Side by side (above 860px): the form keeps its own height instead of stretching to the results column,
+   and stays in view beneath the sticky header while the results scroll. The offsets are the page's own
+   header offsets (scroll-padding-top); the minimum heights keep the whole form (about 38em) within the
+   viewport below the header, so no control is ever out of reach on a shorter screen. */
+@media (min-width: 861px) {
+  .predict-form { align-self: start; }
+}
+@media (min-width: 861px) and (min-height: 45em) {
+  .predict-form { position: sticky; top: 5.5rem; }
+}
+/* The two-row header (I5D: up to 1060px in English, at every width in Greek). */
+@media (min-width: 861px) and (max-width: 1060px) and (min-height: 45em) {
+  .predict-form { top: 8rem; }
+}
+@media (min-width: 861px) and (max-width: 1060px) and (max-height: 48em) {
+  .predict-form { position: static; }
+}
+@media (min-width: 1061px) and (min-height: 45em) {
+  .predict-form:lang(el) { top: 8rem; }
+}
+@media (min-width: 1061px) and (max-height: 48em) {
+  .predict-form:lang(el) { position: static; }
+}
+/* Below 400px the estimate beside the name would squeeze the longest model name onto three lines, so each
+   card stacks: identity, role beneath the name, then the estimate on its own line. */
+@media (max-width: 399px) {
+  .readout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "id" "role" "value"; }
+  .readout-value { text-align: left; }
+}
+/* Stacked (860px and below): a compact copy of the estimates beneath the laboratory inputs. Each model keeps
+   its colour, shape and abbreviation; the values are in the neutral text colour, as in the cards. */
+.result-strip { display: none; }
+@media (max-width: 860px) {
+  .result-strip {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem .6rem; padding: .6rem .7rem;
+    background: var(--surface-2); border: 1px solid var(--rule); border-radius: 8px;
+  }
+}
+.strip-model { display: grid; gap: .25rem; justify-items: start; min-width: 0; padding-left: .5rem; border-left: 4px solid var(--rule); }
+.strip-model[data-key="lr"] { border-left-color: var(--m-lr); }
+.strip-model[data-key="rf"] { border-left-color: var(--m-rf); }
+.strip-model[data-key="gam"] { border-left-color: var(--m-gam); }
+.strip-id { display: flex; align-items: center; gap: .35rem; }
+.strip-value { color: var(--ink); font: 600 1.2rem/1.1 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.strip-gap { grid-column: 1 / -1; margin: 0; max-width: none; color: var(--ink-soft); font-size: .9rem; line-height: 1.35; overflow-wrap: anywhere; }
+.strip-gap .strip-value { font-size: 1rem; }
+/* Shown only while a model gives exactly 0% or 100%: smaller and in the secondary ink, beneath the disagreement. */
+.strip-exact { grid-column: 1 / -1; margin: 0; max-width: none; color: var(--ink-soft); font-size: .82rem; line-height: 1.35; overflow-wrap: anywhere; }
+.strip-exact[hidden] { display: none; }
+@media (max-width: 360px) {
+  .result-strip { padding: .55rem .5rem; gap: .45rem .4rem; }
+  .strip-model { padding-left: .4rem; }
+  .strip-model .strip-value { font-size: 1.05rem; }
+}
+
+/* ---------- I5C-2B: predictor reading order ---------- */
+/* The supporting qualifications of the reference line, the disagreement, the coverage notice and the
+   model differences share one treatment: secondary ink, .9rem, the body line height. The educational
+   disclaimer keeps its own panel (.disclaimer). */
+.scale-key-note, .disagreement-note, .coverage-disclaimer, .differences-note { font-size: .9rem; color: var(--ink-soft); }
+.differences-note { margin: 0; max-width: 66ch; overflow-wrap: anywhere; }
+.comparison > .disclaimer { margin: 0; }
 .block-chart figure h2, .chart-stack figure h2 { font: 600 1rem/1.3 var(--display); margin: 0 0 .5rem; letter-spacing: 0; }
 
 /* ---------- three-model comparison (Phase D) ---------- */
@@ -387,7 +522,7 @@ input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: va
 .compare-text { container: metrics / inline-size; min-width: 0; }
 
 .analysis { margin-top: 2.5rem; border: 1px solid var(--rule); border-radius: 12px; background: var(--surface); }
-.analysis > summary { cursor: pointer; padding: 1rem 1.25rem; font: 600 1.05rem/1.35 var(--display); min-height: 44px; }
+.analysis > summary { cursor: pointer; padding: 1rem 1.25rem; font: 600 1rem/1.35 var(--display); min-height: 44px; }
 .analysis:not([open]) > :not(summary) { display: none; }
 .analysis-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem 2.5rem; padding: .5rem 1.25rem 1.5rem; }
 .analysis-wide { grid-column: 1 / -1; min-width: 0; }
@@ -421,20 +556,105 @@ input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: va
 .sens-head h2:focus { outline: none; }
 .sens-head h2:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
 .sens-controls { margin: 1rem 0 .75rem; }
-.sens-held { max-width: 80ch; }
+.sens-held { max-width: 80ch; margin: 0 0 1rem; }
 .sens-figure { margin-top: 1rem; }
 .sens-legend-items { gap: .5rem 1.1rem; align-items: center; }
 .legend-item { display: inline-flex; align-items: center; gap: .4rem; }
-.key-box.gap { width: 18px; height: 12px; fill: var(--ink-soft); fill-opacity: .16; }
+.key-box.gap { width: 18px; height: 12px; fill: var(--ink-soft); fill-opacity: .07; }
+/* I5C-3B-1: the gap key repeats the chart's hatching and solid edges; coverage-rail keys. */
+.key-box.gap .hatch { stroke: var(--ink-soft); stroke-width: 1; stroke-opacity: .45; }
+.key-box.gap .edge { stroke: var(--ink-soft); stroke-width: 1; stroke-opacity: .75; }
+.key-head { width: 12px; height: 12px; stroke: var(--ink); }
+.key-head.pair { fill: var(--ink); }
+.key-head.single { fill: var(--surface); }
+.key-rail { width: 22px; height: 12px; stroke: var(--ink-soft); }
 .key-tick { width: 6px; height: 12px; stroke: var(--ink); }
 .key-iso { width: 12px; height: 12px; stroke: var(--ink); fill: var(--surface); }
 .sens-data { margin-top: 1rem; }
-.sens-data > summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; width: fit-content; }
+/* I5C-3B-1: the section's three disclosures keep the native disclosure marker (as in the predictor); about 44px tall. */
+.sens-data > summary, .sens-fixed > summary, .sens-explain > summary { cursor: pointer; font: 600 1rem/1.3 var(--display); width: fit-content; padding: .62rem 0; }
 .sens-data:not([open]) > :not(summary) { display: none; }
 .sens-table { margin-top: .5rem; }
 .sens-table th[scope="col"] { white-space: nowrap; }
 .sens-table th[scope="col"] .glyph { vertical-align: -.15em; margin-right: .25rem; }
+/* I5C-3B-1: the constant-model text (W-A3) may wrap inside its cell, so the stacked table fits 320px. */
+.sens-table .step-none { white-space: normal; }
 .sens-link { margin: 0; }
+/* I5C-3B-1: compact fixed inputs, reading guidance, coverage notes and the model-behaviour disclosure.
+   No cards or extra borders: the chart stays the main element. */
+.sens-held-lab { margin: 0; }
+.sens-held-k { color: var(--ink-soft); }
+.sens-fixed:not([open]) > :not(summary), .sens-explain:not([open]) > :not(summary) { display: none; }
+.sens-fixed-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .15rem 1.25rem; color: var(--ink-soft); font-size: .95rem; }
+.sens-guide { max-width: 80ch; margin: 0 0 .25rem; }
+.sens-coverage { margin-top: .5rem; }
+.sens-coverage .note { margin: 0 0 .35rem; max-width: 80ch; }
+.sens-coverage-items { margin-bottom: .5rem; }
+.sens-steps-note { margin: 0 0 .35rem; max-width: 80ch; }
+.legend-title { font-weight: 600; color: var(--ink); }
+.sens-explain { margin-top: 1rem; max-width: 80ch; }
+.sens-explain > p { margin: 0 0 .5rem; }
+/* I5C-3B-2: the inspector, directly under the chart. The range track spans the plot's x range: with a
+   22px thumb, the thumb's centre lies over the chart's x position for the same value (chart margins 46px
+   left, 14px right). The input is 44px tall, so the whole row is the pointer target. */
+.key-inspect { width: 10px; height: 14px; stroke: var(--ink); }
+.key-inspect path { fill: var(--ink); stroke: none; }
+.sens-inspect { margin: .5rem 0 .75rem; }
+.sens-inspect-h { font: 600 1rem/1.3 var(--display); color: var(--ink); margin: 0 0 .15rem; letter-spacing: 0; }
+.sens-inspect-intro { margin: 0 0 .35rem; max-width: 80ch; }
+.sens-inspect-row { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; }
+.sens-inspect-label { font-weight: 600; }
+.sens-inspect-value { font-variant-numeric: tabular-nums; }
+.sens-inspect-reset {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; margin-left: auto;
+  background: var(--surface-2); border: 1px solid var(--control); border-radius: 6px;
+  color: var(--ink); font: 500 .875rem var(--font); cursor: pointer;
+}
+.sens-inspect-reset:hover { border-color: var(--accent); color: var(--accent); }
+.sens-inspect-reset:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+input[type="range"].sens-range {
+  -webkit-appearance: none; appearance: none; display: block; background: transparent;
+  height: 44px; min-height: 44px; margin: 0 0 0 calc(46px - 11px); width: calc(100% - 60px + 22px);
+}
+.sens-range:focus { outline: none; }
+.sens-range:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sens-range::-webkit-slider-runnable-track { height: 4px; background: var(--control); border-radius: 2px; }
+.sens-range::-moz-range-track { height: 4px; background: var(--control); border-radius: 2px; }
+.sens-range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; box-sizing: border-box; width: 22px; height: 22px; margin-top: -9px;
+  border-radius: 50%; background: var(--ink); border: 3px solid var(--surface);
+}
+.sens-range::-moz-range-thumb { box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); border: 3px solid var(--surface); }
+@media (forced-colors: active) {
+  .sens-range { forced-color-adjust: none; }
+  .sens-range::-webkit-slider-runnable-track { background: CanvasText; }
+  .sens-range::-moz-range-track { background: CanvasText; }
+  .sens-range::-webkit-slider-thumb { background: CanvasText; border-color: Canvas; }
+  .sens-range::-moz-range-thumb { background: CanvasText; border-color: Canvas; }
+  .sens-range:focus-visible { outline-color: Highlight; }
+}
+.sens-inspect-out { margin-top: .25rem; }
+.sens-inspect-est-h { font: 600 .95rem/1.3 var(--font); color: var(--ink); margin: 0 0 .2rem; }
+.sens-inspect-est, .sens-inspect-cov { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .2rem 1.25rem; }
+.sens-inspect-est li { display: inline-flex; align-items: center; gap: .4rem; }
+.sens-inspect-num { font-weight: 600; font-variant-numeric: tabular-nums; }
+.sens-inspect-endpoint { color: var(--ink-soft); font-size: .9rem; }
+.sens-inspect-cov { margin-top: .3rem; color: var(--ink-soft); font-size: .95rem; gap: .1rem 1.25rem; }
+.sens-inspect-out .note { margin: .3rem 0 0; max-width: 80ch; }
+/* Wide screens: the laboratory selector and the compact fixed-input summary side by side. */
+/* Flex margins do not collapse: the intro's bottom margin alone separates it from the controls. */
+.sens-bar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 2rem; }
+.sens-bar > .sens-controls { flex: 0 0 auto; margin: 0 0 .6rem; }
+.sens-bar > .sens-held { flex: 1 1 22rem; margin: 0 0 .75rem; }
+@media (min-width: 768px) {
+  .sens-bar > .sens-held { margin: .5rem 0 .5rem; }
+}
+/* Full model names in the legend and the inspector outputs on wider screens; screen-reader-only on narrow
+   ones (the abbreviation stays visible everywhere and matches the table). */
+@media (max-width: 767.98px) {
+  .sens-legend .model-name, .sens-inspect-est .model-name { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .sens-inspect-est { gap: .2rem 1rem; }
+}
 
 @media (max-width: 860px) {
   .compare-grid, .analysis-body, .analysis-notes { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }

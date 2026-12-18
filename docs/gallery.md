@@ -30,11 +30,11 @@ Confusion matrices for the three models at a classification threshold of 0.5.
 
 Evaluation metrics with 95% bootstrap intervals.
 
-<img src="screenshots/gallery/08-sensitivity-hba1c-dark.png" alt="Model estimates across HbA1c values with all other inputs fixed, displayed in the dark theme.">
+<img src="screenshots/gallery/08-sensitivity-hba1c-dark.png" alt="Model estimates across HbA1c values with all other inputs fixed, with the value inspector below the chart, displayed in the dark theme.">
 
 Model estimates across HbA1c values with all other inputs fixed, displayed in the dark theme.
 
-<img src="screenshots/gallery/09-sensitivity-glucose-mobile.png" width="390" alt="Blood-glucose sensitivity chart on a mobile device.">
+<img src="screenshots/gallery/09-sensitivity-glucose-mobile.png" width="390" alt="Blood-glucose sensitivity chart and value inspector on a mobile device.">
 
 Blood-glucose sensitivity chart on a mobile device.
 

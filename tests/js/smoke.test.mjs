@@ -79,7 +79,7 @@ test('dashboard renders under a sub-path and the predictor responds', { skip: !c
     // The legacy two-model comparison (which named a best model) is gone from the findings.
     const findings = await page.textContent('#findings');
     assert.doesNotMatch(findings, /slightly higher ROC-AUC than|neither is suitable/);
-    assert.match(await page.textContent('#predict'), /trained on this dataset only/);
+    assert.match(await page.textContent('#predict'), /not clinically validated estimates of an individual's diabetes risk/);
     await page.selectOption('#in-smoking', 'never');
     assert.doesNotMatch(await page.textContent('.drivers'), /smok/i);
     assert.match(await page.textContent('.drivers'), /^Logistic Regression/);
@@ -135,8 +135,10 @@ test('Greek page renders the same charts in Greek', { skip: !chromium && 'playwr
     assert.equal(await page.textContent('.theme-toggle'), 'Σκούρο θέμα');
 
     // The predictor responds in Greek too.
-    assert.match(await page.textContent('.readout[data-model="Random Forest"] .readout-band'), /εκτίμηση του μοντέλου/);
-    assert.match(await page.textContent('.drivers'), /^Λογιστική Παλινδρόμηση:/);
+    assert.equal(await page.textContent('.readout[data-model="Random Forest"] .readout-role'), 'Σύνολο δέντρων αποφάσεων');
+    assert.equal(await page.textContent('#comparison-h'), 'Εκπαιδευτική σύγκριση μοντέλων');
+    // I5B: the predictor keeps the English model names on the Greek page.
+    assert.match(await page.textContent('.drivers'), /^Logistic Regression:/);
     const rf = page.locator('.readout[data-model="Random Forest"] .readout-value');
     const before = await rf.textContent();
     await page.fill('#in-HbA1c_level', '9');

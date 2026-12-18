@@ -107,8 +107,8 @@
    "schema": "parity-v2"
   },
   "coverage.json": {
-   "sha256": "72720ca2941d7afa383d5fd5cbce61c6a909c36e9687a75073c6e34b21fd741e",
-   "bytes": 4278,
+   "sha256": "e6cdef482630d143f14f4e4614f29574960daec9bee9df1f930c757ac4dfcab6",
+   "bytes": 7878,
    "schema": "coverage-v1"
   }
  }

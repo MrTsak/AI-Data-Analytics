@@ -4,6 +4,11 @@ No screenshot assets are pending. The images that showed the application's previ
 overview, the offline launcher composite, the Greek interface in the dark theme) and the social-preview
 images were recaptured or replaced after the Phase G1 rename.
 
+The README and gallery screenshots were recaptured from the final application during release preparation,
+with the method below. Five of them (`model-comparison-light.png` and gallery images 01–04) came out
+identical to the previous captures. The historical CustomTkinter image in `history/` was not recaptured: it
+shows the corrected 2026 version of the earlier desktop application, not the current application.
+
 ## How the screenshots are made
 
 - The application is served by the offline launcher (`python desktop.py --no-browser`) and captured in

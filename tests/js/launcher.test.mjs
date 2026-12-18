@@ -12,7 +12,7 @@ import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_PROFILE, predictLR, predictRF, predictGAM, vectorize, displayPercent } from '../../web/js/models.js';
+import { DEFAULT_PROFILE, predictLR, predictRF, predictGAM, vectorize, estimateParts } from '../../web/js/models.js';
 
 const require = createRequire(import.meta.url);
 let playwright;
@@ -29,10 +29,9 @@ const PYTHON = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 
 const json = (p) => JSON.parse(readFileSync(new URL(p, WEB)));
 const MODEL = { lr: json('data/model_lr.json'), rf: json('data/model_rf.json'), gam: json('data/model_gam.json') };
 const PREDICT = { lr: predictLR, rf: predictRF, gam: predictGAM };
-const prior = json('data/summary.json').positive_rate;
 const shown = (p, lang) => {
-  const { prefix, hundredths } = displayPercent(p, prior);
-  const s = `${prefix}${(hundredths / 100).toFixed(2)}%`;
+  const e = estimateParts(p);
+  const s = `${e.prefix}${e.percent.toFixed(e.digits)}%`;
   return lang === 'el' ? s.replace('.', ',') : s;
 };
 

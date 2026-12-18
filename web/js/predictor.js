@@ -1,8 +1,8 @@
 // Model predictions: builds the form and updates all three models' estimates on every input.
-import { DEFAULT_PROFILE, predictLR, predictRF, predictGAM, vectorize, riskBand, bandSegments, displayPercent, clampInput, explainLR, stepAlign } from './models.js';
+import { DEFAULT_PROFILE, predictLR, predictRF, predictGAM, vectorize, disagreement, estimateParts, clampInput, explainLR, stepAlign } from './models.js';
 import { LABELS } from './charts.js';
-import { limitations, GLUCOSE, HBA1C } from './coverage.js';
-import { t, pick, num, modelName, locale } from './i18n.js';
+import { limitations, pairStatus, GLUCOSE, HBA1C } from './coverage.js';
+import { t, pick, num, englishModelName, locale, estimatePercent, disagreementNumber } from './i18n.js';
 import { CONTENT } from './content.js';
 
 const SLIDERS = ['age', 'bmi', 'HbA1c_level', 'blood_glucose_level'];
@@ -10,9 +10,6 @@ const UNITS = { age: 'years', bmi: 'kg/m²', HbA1c_level: '%', blood_glucose_lev
 const UNITS_EL = { age: 'έτη', bmi: 'kg/m²', HbA1c_level: '%', blood_glucose_level: 'mg/dL' };
 const SHORT = { age: 'Age', bmi: 'BMI', HbA1c_level: 'HbA1c', blood_glucose_level: 'Blood glucose' };
 const SHORT_EL = { age: 'Ηλικία', bmi: 'BMI', HbA1c_level: 'HbA1c', blood_glucose_level: 'Γλυκόζη αίματος' };
-const BAND_VAR = { Low: '--neg', Moderate: '--mid', High: '--pos' };
-// The segments sit behind all three lanes, so they are paler than on the old single track.
-const BAND_OPACITY = { Low: 0.16, Moderate: 0.2, High: 0.16 };
 const PREDICT = { lr: predictLR, rf: predictRF, gam: predictGAM };
 // Short identifiers shown with each model's shape (circle, square, triangle) in the rows and lanes.
 const ABBR = { lr: 'LR', rf: 'RF', gam: 'GAM' };
@@ -48,14 +45,61 @@ const COVERAGE = {
     combination: () => pick('Few or no training observations share these ranges and conditions.',
       'Λίγες ή καθόλου παρατηρήσεις εκπαίδευσης αντιστοιχούν σε αυτά τα εύρη τιμών και τις παθήσεις.'),
   },
-  disclaimer: () => pick('This indicator describes training data coverage, not prediction confidence or medical reliability. It does not change your inputs or the model estimates.',
-    'Η ένδειξη αυτή αφορά την κάλυψη των δεδομένων εκπαίδευσης και όχι τη βεβαιότητα των εκτιμήσεων ή την ιατρική αξιοπιστία τους. Δεν μεταβάλλει τις τιμές εισόδου ούτε τις εκτιμήσεις των μοντέλων.'),
+  // Approved I5B wording (exactly as supplied by the owner). The I5B coverage disclaimer supersedes the
+  // earlier one.
+  disclaimer: () => pick('This information describes training data coverage, not prediction confidence or medical reliability. It does not change your inputs or the model estimates.',
+    'Οι πληροφορίες αυτές περιγράφουν την κάλυψη των δεδομένων εκπαίδευσης και όχι τη βεβαιότητα των προβλέψεων ή την ιατρική αξιοπιστία τους. Δεν μεταβάλλουν τις τιμές που έχεις εισαγάγει ούτε τις εκτιμήσεις των μοντέλων.'),
+  pair: {
+    label: () => pick('Laboratory combination', 'Συνδυασμός εργαστηριακών τιμών'),
+    recorded: () => pick('Recorded', 'Καταγεγραμμένη τιμή'),
+    notRecorded: () => pick('Not recorded', 'Μη καταγεγραμμένη τιμή'),
+    together: () => pick('Recorded together', 'Καταγεγραμμένος συνδυασμός'),
+    notTogether: () => pick('Not recorded together', 'Μη καταγεγραμμένος συνδυασμός'),
+    explainTogether: () => pick('This exact combination of HbA1c and blood glucose appears in the training data.',
+      'Ο συγκεκριμένος συνδυασμός HbA1c και γλυκόζης αίματος υπάρχει στα δεδομένα εκπαίδευσης.'),
+    explainNotTogether: () => pick('Both laboratory values appear individually in the training data, but no training record contains this exact combination.',
+      'Και οι δύο εργαστηριακές τιμές εμφανίζονται μεμονωμένα στα δεδομένα εκπαίδευσης, αλλά καμία εγγραφή δεν περιέχει τον συγκεκριμένο συνδυασμό.'),
+    explainValueMissing: () => pick('At least one laboratory value is absent from the training data. This exact combination has therefore not been observed during training.',
+      'Τουλάχιστον μία από τις εργαστηριακές τιμές απουσιάζει από τα δεδομένα εκπαίδευσης. Επομένως, ο συγκεκριμένος συνδυασμός δεν έχει παρατηρηθεί κατά την εκπαίδευση των μοντέλων.'),
+    records: () => pick('Training records with this combination', 'Εγγραφές εκπαίδευσης με αυτόν τον συνδυασμό'),
+    limitation: () => pick('A recorded laboratory combination does not establish that the complete input profile is represented in the training data.',
+      'Η παρουσία ενός συνδυασμού εργαστηριακών τιμών δεν συνεπάγεται ότι το σύνολο των χαρακτηριστικών που έχουν εισαχθεί εκπροσωπείται στα δεδομένα εκπαίδευσης.'),
+  },
   show: () => pick('Show details', 'Εμφάνιση λεπτομερειών'),
   hide: () => pick('Hide details', 'Απόκρυψη λεπτομερειών'),
   // Shown if coverage.json fails to load (V9).
   unavailable: () => pick('Training data coverage is currently unavailable. Model estimates remain available, but coverage limitations cannot be assessed.',
     'Η ένδειξη κάλυψης των δεδομένων εκπαίδευσης δεν είναι προσωρινά διαθέσιμη. Οι εκτιμήσεις των μοντέλων παραμένουν διαθέσιμες, αλλά δεν είναι δυνατή η αξιολόγηση των περιορισμών κάλυψης.'),
 };
+// Approved I5A wording, exactly as supplied by the owner (EN and EL). Do not edit here without new
+// approved text.
+const COMPARISON = {
+  heading: () => pick('Educational model comparison', 'Εκπαιδευτική σύγκριση μοντέλων'),
+  role: {
+    lr: () => pick('Linear baseline', 'Γραμμικό μοντέλο αναφοράς'),
+    rf: () => pick('Tree ensemble', 'Σύνολο δέντρων αποφάσεων'),
+    gam: () => pick('Constrained additive model', 'Προσθετικό μοντέλο με περιορισμούς'),
+  },
+  exact: () => pick('Exact model output', 'Ακριβής τιμή εξόδου του μοντέλου'),
+  exactNote: () => pick('An exact 0% or 100% is a property of the model\'s output. It does not establish medical certainty.',
+    'Η ακριβής τιμή 0% ή 100% αποτελεί χαρακτηριστικό της εξόδου του μοντέλου και δεν συνεπάγεται ιατρική βεβαιότητα.'),
+  reference: () => pick('Dataset positive-label rate', 'Ποσοστό θετικών καταγραφών στο σύνολο δεδομένων'),
+  referenceNote: () => pick('The proportion of records labelled positive in the cleaned dataset. This is a descriptive reference, not a medical threshold or an estimate of population prevalence.',
+    'Το ποσοστό των εγγραφών που έχουν χαρακτηριστεί ως θετικές στο σύνολο δεδομένων μετά τον καθαρισμό του. Αποτελεί περιγραφικό σημείο αναφοράς και όχι ιατρικό όριο ή εκτίμηση του επιπολασμού στον γενικό πληθυσμό.'),
+  disagreement: () => pick('Model disagreement', 'Απόκλιση μεταξύ μοντέλων'),
+  unit: () => pick('percentage points', 'ποσοστιαίες μονάδες'),
+  disagreementNote: () => pick('The difference between the highest and lowest model estimates. This is not a measure of prediction uncertainty.',
+    'Η διαφορά μεταξύ της υψηλότερης και της χαμηλότερης εκτίμησης των μοντέλων. Δεν αποτελεί μέτρο της αβεβαιότητας των προβλέψεων.'),
+  // The compact results strip's note, shown only while a model gives exactly 0% or 100% (approved I5C-1 closure wording).
+  stripExactNote: () => pick('An exact 0% or 100% model output does not imply medical certainty.',
+    'Η ακριβής τιμή 0% ή 100% ενός μοντέλου δεν συνεπάγεται ιατρική βεβαιότητα.'),
+  // Always shown beneath the model disagreement (approved I5C-2B wording; replaces the last sentence of the
+  // "Understanding the model estimates" paragraph).
+  differences: () => pick('Differences between model estimates reflect model structure and dataset limitations, not established differences in medical risk.',
+    'Οι διαφορές μεταξύ των εκτιμήσεων οφείλονται στη δομή των μοντέλων και στους περιορισμούς του συνόλου δεδομένων και δεν τεκμηριώνουν διαφορές στον ιατρικό κίνδυνο.'),
+};
+// Scale ticks, as fractions of the 0–100% scale.
+const TICKS = [0, 0.25, 0.5, 0.75, 1];
 const STEP_DECIMALS = { age: 0, bmi: 1, HbA1c_level: 1, blood_glucose_level: 0 };
 
 // Names as shown on this page: English on the English page, Greek on the Greek page.
@@ -125,12 +169,6 @@ function sliderRow(feat, r, onChange) {
   return { node: el('div', { class: 'row' }, el('div', { class: 'row-head' }, label, number), range), number, range };
 }
 
-// Two decimals everywhere; displayPercent keeps the shown number in the category shown.
-function formatProb(p, base) {
-  const { prefix, hundredths } = displayPercent(p, base);
-  return `${prefix}${num(hundredths / 100, 2)}%`;
-}
-
 export function setupPredictor(data) {
   const form = document.getElementById('predict-form');
   const result = document.getElementById('predict-result');
@@ -170,7 +208,9 @@ export function setupPredictor(data) {
   form.append(el('label', { class: 'field', for: 'in-smoking' }, el('span', {}, t('Smoking history')), select));
   form.addEventListener('submit', (e) => e.preventDefault());
 
-  // Result area: one row per model, in a fixed order, all three always shown with equal weight.
+  // Result area: one row per model, in a fixed order, all three always shown with equal weight. Each
+  // card is identified by its model (colour, shape, abbreviation, name and a permanent role line); the
+  // estimate itself is shown in the neutral text colour, never coloured by its size.
   const models = data.models.models.map((name) => {
     const key = data.models.keys[name];
     return { name, key, abbr: ABBR[key], model: data[`model_${key}`], predict: PREDICT[key] };
@@ -178,27 +218,32 @@ export function setupPredictor(data) {
   const readouts = {};
   const readoutWrap = el('div', { class: 'readouts' });
   for (const m of models) {
-    const ids = ['name', 'value', 'band'].map((part) => `readout-${m.key}-${part}`);
+    const ids = ['name', 'value', 'role', 'exact'].map((part) => `readout-${m.key}-${part}`);
     const value = el('p', { class: 'readout-value', id: ids[1] }, '–');
-    const band = el('p', { class: 'readout-band', id: ids[2] }, '');
-    // The row's accessible name is its own visible text: model, estimate, category.
-    const card = el('div', { class: 'readout', 'data-model': m.name, 'data-key': m.key, role: 'group', 'aria-labelledby': ids.join(' ') },
+    const role = el('p', { class: 'readout-role', id: ids[2] }, COMPARISON.role[m.key]());
+    // Holds its text only while shown, so the page's text never carries a descriptor that does not apply.
+    const exact = el('p', { class: 'readout-exact', id: ids[3], hidden: '' });
+    // The row's accessible name is its own visible text: model, estimate, role (and, for an exact 0% or
+    // 100%, the exact-output descriptor; render() adds it only while it is shown).
+    const card = el('div', { class: 'readout', 'data-model': m.name, 'data-key': m.key, role: 'group', 'aria-labelledby': ids.slice(0, 3).join(' ') },
       el('p', { class: 'readout-id' }, glyph(m.key), el('span', { class: 'readout-abbr', 'aria-hidden': 'true' }, m.abbr),
-        el('span', { class: 'readout-name', id: ids[0] }, modelName(m.name))),
-      value, band);
-    readouts[m.name] = { card, value, band };
+        el('span', { class: 'readout-name', id: ids[0] }, englishModelName(m.name))),
+      value, role, exact);
+    readouts[m.name] = { card, value, exact, ids };
     readoutWrap.append(card);
   }
+  // Shown once, beneath the cards, while any model gives exactly 0% or 100%.
+  const exactNote = el('p', { class: 'exact-note', id: 'exact-note', hidden: '' });
 
-  // Shared scale: the category segments are drawn once, behind three aligned lanes (one per model).
-  // The segments, lanes and labels share one frame, so a marker sits at exactly its estimate's
-  // position, 0% and 100% included, and always inside the segment named in its row.
-  const prior = data.summary.positive_rate;
-  const segments = bandSegments(prior);
-  const width = ({ from, to }) => `width:${(to - from) * 100}%`;
+  // Shared scale: a neutral 0–100% track behind three aligned lanes (one per model), with ticks at 0, 25,
+  // 50, 75 and 100% and a dashed reference line at the dataset's positive-label rate (summary.json; not a
+  // threshold). The track, lanes, ticks and reference line share one frame, inset by half a marker on
+  // each side, so a marker sits at exactly its estimate's position and is drawn whole at 0% and 100%.
+  const rate = data.summary.positive_rate;
+  const rateText = `${num(rate * 100, 2)}%`;
   const track = el('div', { class: 'scale-track', 'aria-hidden': 'true' },
-    ...segments.map((s) => el('span', { 'data-band': s.band,
-      style: `${width(s)};background:var(${BAND_VAR[s.band]});opacity:${BAND_OPACITY[s.band]}` })));
+    ...TICKS.slice(1, -1).map((f) => el('span', { class: 'scale-grid', style: `left:${f * 100}%` })),
+    el('span', { class: 'scale-ref', style: `left:${rate * 100}%` }));
   const markers = {};
   const lanes = models.map((m) => {
     markers[m.name] = el('span', { class: `marker ${m.key}` }, glyph(m.key, 'marker-glyph'));
@@ -206,12 +251,23 @@ export function setupPredictor(data) {
   });
   const laneIds = el('div', { class: 'lane-ids', 'aria-hidden': 'true' },
     ...models.map((m) => el('span', { class: 'lane-id', 'data-key': m.key }, glyph(m.key), m.abbr)));
-  // Label widths come from the same segments, as custom properties read by styles.css.
-  const labels = el('div', { class: 'scale-labels', style: segments.map((s) => `--w-${s.band}:${(s.to - s.from) * 100}%`).join(';') },
-    ...segments.map((s) => el('span', { 'data-band': s.band }, t(s.band))));
-  const ends = el('div', { class: 'scale-ends' }, el('span', {}, `${num(0)}%`), el('span', {}, `${num(100)}%`));
-  const plot = el('div', { class: 'scale-plot' }, track, el('div', { class: 'lanes', 'aria-hidden': 'true' }, ...lanes), labels, ends);
+  const ticks = el('div', { class: 'scale-ticks', 'aria-hidden': 'true' },
+    ...TICKS.map((f) => el('span', { 'data-tick': String(f * 100), style: `left:${f * 100}%` }, `${num(f * 100)}%`)));
+  const plot = el('div', { class: 'scale-plot' }, track, el('div', { class: 'lanes', 'aria-hidden': 'true' }, ...lanes), ticks);
   const scale = el('div', { class: 'scale', role: 'img', 'aria-label': t('Model estimate scale') }, laneIds, plot);
+  // The reference line's key, beneath the scale: its name, value and what it is (and is not).
+  const reference = el('div', { class: 'scale-key' },
+    el('p', { class: 'scale-key-label' }, el('span', { class: 'scale-key-line', 'aria-hidden': 'true' }),
+      el('span', {}, `${COMPARISON.reference()}: `, el('span', { class: 'scale-key-value' }, rateText))),
+    el('p', { class: 'scale-key-note' }, COMPARISON.referenceNote()));
+
+  // Model disagreement, always shown beneath the chart: the highest minus the lowest unrounded estimate.
+  const spreadValue = el('span', { class: 'disagreement-number' }, '–');
+  const spread = el('div', { class: 'disagreement', role: 'group', 'aria-labelledby': 'disagreement-h' },
+    el('h4', { id: 'disagreement-h' }, COMPARISON.disagreement()),
+    el('p', { class: 'disagreement-value' }, spreadValue, ` ${COMPARISON.unit()}`),
+    el('p', { class: 'disagreement-note' }, COMPARISON.disagreementNote()));
+
   const drivers = el('p', { class: 'drivers' });
   const notice = coverageNotice();
   // Link to the sensitivity section (P8); focus moves to its heading.
@@ -225,35 +281,75 @@ export function setupPredictor(data) {
     if (location.hash !== '#sensitivity') history.pushState(null, '', '#sensitivity');
     heading.focus();
   });
-  // The page's explanatory note stays after the results.
-  result.prepend(readoutWrap, scale, notice.node, drivers, el('p', { class: 'sens-link' }, sensLink));
+  // Reading order of the results column (I5C-2B), in the DOM itself rather than by CSS:
+  //   the comparison group: heading, cards, exact-output note (while shown), the section's educational
+  //   disclaimer, scale, reference key, disagreement and the model-differences qualification;
+  //   then the coverage notice, the "Understanding the model estimates" disclosure (closed by default,
+  //   holding the Logistic Regression driver sentence and the model explanation) and the sensitivity link.
+  // The disclaimer is the page's own paragraph (HTML, after the predictor grid), moved next to the
+  // estimates; without this script it stays where the HTML puts it.
+  const disclaimer = document.querySelector('#predict > .disclaimer');
+  const differences = el('p', { class: 'differences-note' }, COMPARISON.differences());
+  const comparison = el('div', { class: 'comparison', role: 'group', 'aria-labelledby': 'comparison-h' },
+    el('h3', { id: 'comparison-h', class: 'comparison-h' }, COMPARISON.heading()),
+    readoutWrap, exactNote, ...(disclaimer ? [disclaimer] : []), scale, reference, spread, differences);
+  // A native disclosure (HTML): no script opens, closes or remembers it. The driver sentence is updated by
+  // render() whether it is open or closed, and is never announced (the live summary is unchanged).
+  const interpretation = result.querySelector('details.estimate-note');
+  if (interpretation) interpretation.querySelector('summary').after(drivers);
+  else result.append(drivers);
+  result.prepend(comparison, notice.node);
+  result.append(el('p', { class: 'sens-link' }, sensLink));
 
-  // Category labels that would touch (narrow screens, longer Greek words) move to a second row.
-  // Only the labels move; segments and markers keep their exact positions.
-  function fitLabels() {
-    labels.classList.remove('two-rows');
-    const r = [...labels.children].map((s) => {
-      const range = document.createRange();
-      range.selectNodeContents(s);
-      return range.getBoundingClientRect();
-    });
-    if (r.some((b, i) => i && r[i - 1].right + 8 > b.left)) labels.classList.add('two-rows');
-  }
-  addEventListener('resize', fitLabels);
-  document.fonts?.ready.then(fitLabels);
+  // Results strip (I5C-1): a compact copy of the three estimates and the model disagreement directly beneath
+  // the laboratory inputs, shown only while the form and the results are stacked (narrow screens; see
+  // styles.css), so the estimates stay in view while a laboratory value is edited. It repeats the cards'
+  // own text, set in render() from the same values (nothing is recalculated or re-rounded), and is hidden
+  // from assistive technology, which already reaches the cards and hears the one live-region summary.
+  const stripValues = {};
+  const stripGap = el('span', { class: 'strip-value' }, '–');
+  // Beneath the disagreement, only while a model's raw output is exactly 0 or 1 (estimateParts, as for the cards).
+  const stripExact = el('p', { class: 'strip-exact', hidden: '' });
+  const strip = el('div', { class: 'result-strip', 'aria-hidden': 'true' },
+    ...models.map((m) => {
+      stripValues[m.name] = el('span', { class: 'strip-value' }, '–');
+      return el('div', { class: 'strip-model', 'data-key': m.key },
+        el('span', { class: 'strip-id' }, glyph(m.key), el('span', { class: 'strip-abbr' }, m.abbr)), stripValues[m.name]);
+    }),
+    el('p', { class: 'strip-gap' }, `${COMPARISON.disagreement()}: `, stripGap, ` ${COMPARISON.unit()}`), stripExact);
+  inputs.blood_glucose_level.node.after(strip);
 
-  // Training-data coverage: a compact notice beneath the results, shown only when an input or the
-  // combination has a limitation. A native disclosure holds the details; it is updated in place, so its
-  // open state and keyboard focus survive input changes. Coverage never changes inputs or estimates.
+  // Training-data coverage: a compact panel beneath the results, shown for every valid input (I5B). It
+  // summarises whether HbA1c and blood glucose are recorded training values and whether the exact pair
+  // occurs in a training record; the earlier limitations (gaps, unusual recorded values, the coarse
+  // combination) follow with a native disclosure for their details. Everything is updated in place, so
+  // the disclosure's open state and keyboard focus survive input changes. Coverage describes the training
+  // data only: it never changes inputs or estimates and is not a confidence or reliability measure.
   function coverageNotice() {
     const heading = el('h3', { id: 'coverage-heading' }, COVERAGE.heading());
+    // Compact laboratory summary, shown for every valid input: each value recorded or not, and the exact
+    // pair recorded together or not (with its number of training records). Plain text, no badge or colour.
+    const row = (labelText, cls) => {
+      const dd = el('dd', {});
+      return { node: el('div', { class: `coverage-row ${cls}` }, el('dt', {}, labelText), dd), dd };
+    };
+    const rows = {
+      hba1c: row(shortName(HBA1C), 'coverage-row-hba1c'),
+      glucose: row(shortName(GLUCOSE), 'coverage-row-glucose'),
+      pair: row(COVERAGE.pair.label(), 'coverage-row-pair'),
+      records: row(COVERAGE.pair.records(), 'coverage-row-records'),
+    };
+    const lab = el('dl', { class: 'coverage-lab' }, ...Object.values(rows).map((r) => r.node));
+    const pairNote = el('p', { class: 'coverage-pair-note' });
+    const pairLimit = el('p', { class: 'coverage-pair-limit' }, COVERAGE.pair.limitation());
     const summaryText = el('p', { class: 'coverage-summary' });
     const toggleText = el('span', {}, COVERAGE.show());
     const list = el('ul', { class: 'coverage-list' });
-    const details = el('details', {}, el('summary', {}, toggleText), list, el('p', { class: 'coverage-disclaimer' }, COVERAGE.disclaimer()));
+    const details = el('details', {}, el('summary', {}, toggleText), list);
     details.addEventListener('toggle', () => { toggleText.textContent = details.open ? COVERAGE.hide() : COVERAGE.show(); });
-    const node = el('div', { class: 'coverage', role: 'group', 'aria-labelledby': 'coverage-heading', hidden: '' },
-      infoIcon(), el('div', { class: 'coverage-body' }, heading, summaryText, details));
+    const disclaimer = el('p', { class: 'coverage-disclaimer' }, COVERAGE.disclaimer());
+    const node = el('div', { class: 'coverage', role: 'group', 'aria-labelledby': 'coverage-heading' },
+      infoIcon(), el('div', { class: 'coverage-body' }, heading, lab, pairNote, pairLimit, summaryText, details, disclaimer));
     // A space before a unit, except the percent sign (6.7%, 6,7%).
     const unit = (f) => (!UNITS[f] ? '' : UNITS[f] === '%' ? '%' : ` ${unitsOf(f)}`);
     const fmt = (f, v) => v.toLocaleString(locale, { minimumFractionDigits: STEP_DECIMALS[f], maximumFractionDigits: Math.max(2, STEP_DECIMALS[f]) });
@@ -293,22 +389,37 @@ export function setupPredictor(data) {
     return {
       node,
       update(p) {
+        const parts = [lab, pairNote, pairLimit, summaryText, details, disclaimer];
         if (!data.coverage) {
           // Without the metadata, the inputs are never presented as adequately represented.
           summaryText.textContent = COVERAGE.unavailable();
-          details.hidden = true;
-          node.hidden = false;
+          for (const part of parts) part.hidden = part !== summaryText;
           node.dataset.state = 'unavailable';
+          delete node.dataset.pair;
           return summaryText.textContent;
         }
+        // Exact lookup of the two laboratory values as entered: never rounded or moved to a recorded value.
+        const pair = pairStatus(data.coverage, p[HBA1C], p[GLUCOSE]);
+        rows.hba1c.dd.textContent = pair.hba1c_recorded ? COVERAGE.pair.recorded() : COVERAGE.pair.notRecorded();
+        rows.glucose.dd.textContent = pair.glucose_recorded ? COVERAGE.pair.recorded() : COVERAGE.pair.notRecorded();
+        rows.pair.dd.textContent = pair.recorded_together ? COVERAGE.pair.together() : COVERAGE.pair.notTogether();
+        rows.records.node.hidden = !pair.recorded_together;
+        rows.records.dd.textContent = !pair.recorded_together ? '' : typeof pair.records === 'number' ? num(pair.records) : pair.records;
+        const state = pair.recorded_together ? 'recorded' : pair.hba1c_recorded && pair.glucose_recorded ? 'not-recorded' : 'value-not-recorded';
+        pairNote.textContent = { recorded: COVERAGE.pair.explainTogether, 'not-recorded': COVERAGE.pair.explainNotTogether,
+          'value-not-recorded': COVERAGE.pair.explainValueMissing }[state]();
+        pairLimit.hidden = !pair.recorded_together;
+        lab.hidden = pairNote.hidden = disclaimer.hidden = false;
+        node.dataset.pair = state;
+        node.dataset.records = pair.recorded_together ? String(pair.records) : '';
+        // The earlier limitations (gaps, unusual recorded values, coarse combination), with their details.
         const found = limitations(data.coverage, p);
-        node.hidden = found.length === 0;
         node.dataset.state = found.length ? 'limited' : 'none';
         node.dataset.kinds = found.map((l) => l.kind).join(' ');
-        if (!found.length) return '';
-        summaryText.textContent = found.length > 1 ? COVERAGE.summary.multiple() : COVERAGE.summary[found[0].kind]();
+        summaryText.hidden = details.hidden = found.length === 0;
+        summaryText.textContent = !found.length ? '' : found.length > 1 ? COVERAGE.summary.multiple() : COVERAGE.summary[found[0].kind]();
         list.replaceChildren(...found.map((l) => item(l, p)));
-        return summaryText.textContent;
+        return [`${COVERAGE.pair.label()}: ${rows.pair.dd.textContent}`, summaryText.textContent].filter(Boolean).join('. ');
       },
     };
   }
@@ -325,29 +436,43 @@ export function setupPredictor(data) {
   }
 
   function render() {
-    fitLabels();
     const p = patient();
     // Each model's own estimate, unchanged: no smoothing, averaging or adjustment.
     const probs = Object.fromEntries(models.map((m) => [m.name, m.predict(m.model, vectorize(m.model.features, p))]));
+    let anyExact = false;
     for (const [name, prob] of Object.entries(probs)) {
-      const band = riskBand(prob, prior);
       const r = readouts[name];
-      r.card.dataset.band = band;
-      r.card.style.setProperty('--band', `var(${BAND_VAR[band]})`);
-      r.value.textContent = formatProb(prob, prior);
-      r.band.textContent = pick(`${band} model estimate`, `${t(band)} εκτίμηση του μοντέλου`);
-      markers[name].dataset.band = band;
+      const { exact } = estimateParts(prob);
+      anyExact ||= exact;
+      r.value.textContent = estimatePercent(prob);
+      stripValues[name].textContent = r.value.textContent;
+      r.exact.hidden = !exact;
+      r.exact.textContent = exact ? COMPARISON.exact() : '';
+      r.card.toggleAttribute('data-exact', exact);
+      r.card.setAttribute('aria-labelledby', (exact ? r.ids : r.ids.slice(0, 3)).join(' '));
+      if (exact) r.card.setAttribute('aria-describedby', exactNote.id);
+      else r.card.removeAttribute('aria-describedby');
       // Exact position: never moved away from the estimate's value (no clamping at the ends).
       markers[name].style.left = `${prob * 100}%`;
       markers[name].dataset.prob = String(prob);
     }
+    exactNote.hidden = !anyExact;
+    exactNote.textContent = anyExact ? COMPARISON.exactNote() : '';
+    stripExact.hidden = !anyExact;
+    stripExact.textContent = anyExact ? COMPARISON.stripExactNote() : '';
+    // From the unrounded estimates, never from the text shown in the cards.
+    const gap = disagreement(probs);
+    spreadValue.textContent = disagreementNumber(gap);
+    stripGap.textContent = spreadValue.textContent;
+    spread.dataset.value = String(gap);
     drivers.textContent = explain(p);
     const coverageSummary = notice.update(p);
     const spoken = Object.entries(probs)
-      .map(([name, prob]) => `${modelName(name)} ${formatProb(prob, prior)}, ${pick(riskBand(prob, prior).toLowerCase(), t(riskBand(prob, prior)).toLowerCase())}`)
+      .map(([name, prob]) => `${englishModelName(name)} ${estimatePercent(prob)}${estimateParts(prob).exact ? `, ${COMPARISON.exact()}` : ''}`)
       .join('; ');
-    scale.setAttribute('aria-label', `${t('Model estimate scale')}: ${spoken}`);
-    announce(coverageSummary ? `${spoken}. ${coverageSummary}` : spoken);
+    scale.setAttribute('aria-label', `${t('Model estimate scale')}: ${spoken}. ${COMPARISON.reference()}: ${rateText}`);
+    const spokenGap = `${COMPARISON.disagreement()}: ${disagreementNumber(gap)} ${COMPARISON.unit()}`;
+    announce([spoken, spokenGap, coverageSummary].filter(Boolean).join('. '));
     // The sensitivity section follows the same inputs (sensitivity.js).
     document.dispatchEvent(new CustomEvent('predictor:change', { detail: p }));
   }
@@ -364,7 +489,7 @@ export function setupPredictor(data) {
     const names = explainLR(data.model_lr, vectorize(data.model_lr.features, p))
       .map((f) => shortName(f) ?? t(LABELS[f] ?? f))
       .map((name) => (['HbA1c', 'BMI'].includes(name) ? name : name.toLowerCase()));
-    const model = modelName('Logistic Regression');
+    const model = englishModelName('Logistic Regression');
     if (!names.length) {
       return pick(
         `${model}: no value raises the estimate noticeably above the training-set averages.`,

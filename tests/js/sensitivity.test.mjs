@@ -179,6 +179,8 @@ const STATE = () => {
     rf_paths: chart.querySelectorAll('g.curve-rf path').length,
     markers: ['lr', 'rf', 'gam'].map((k) => chart.querySelectorAll(`g.marker-${k} path`).length),
     legend: [...document.querySelectorAll('#sens-legend .legend-item')].map((e) => e.dataset.mark || e.dataset.key),
+    // I5C-3B-1: the coverage legend under the chart.
+    coverage: [...document.querySelectorAll('#sens-coverage-legend .legend-item')].map((e) => e.dataset.mark),
     rows: [...document.querySelectorAll('#sens-table tr[data-x], #sens-table tbody[data-x]')].map((r) => Number(r.dataset.x)),
     held: document.getElementById('sens-held').textContent,
   };
@@ -218,7 +220,8 @@ test('the sensitivity section follows the predictor, caches curves and is access
             assert.equal(s.current_rules, 1);
             assert.equal(s.rf_paths, S.rfThresholds(models.rf, 'blood_glucose_level', 80, 300).length + 1, `${where}: one path per forest segment (no connecting lines)`);
             assert.deepEqual(s.markers, [1, 1, 1], `${where}: one shape per model at the current value`);
-            assert.deepEqual(s.legend, ['lr', 'rf', 'gam', 'gap', 'recorded', 'isolated', 'current']);
+            assert.deepEqual(s.legend, ['lr', 'rf', 'gam', 'current', 'inspect']);
+            assert.deepEqual(s.coverage, ['pair', 'unrecorded', 'gap', 'isolated'], `${where}: coverage legend (18 of 18 recorded together at HbA1c 5.7)`);
             assert.deepEqual(s.rows, [140, ...gGaps.flatMap((g) => [g.lo, g.hi])], `${where}: table rows (current value, gap ends)`);
             assert.match(s.label, /Logistic|Λογιστική/);
 
@@ -248,7 +251,9 @@ test('the sensitivity section follows the predictor, caches curves and is access
             assert.equal(s.isolated, 0, `${where}: no isolated HbA1c value`);
             assert.equal(s.gaps, hGaps.length, `${where}: HbA1c transition gaps shaded`);
             assert.equal(s.recorded, coverage.lab.HbA1c_level.values.length);
-            assert.deepEqual(s.legend, ['lr', 'rf', 'gam', 'gap', 'recorded', 'current']);
+            assert.deepEqual(s.legend, ['lr', 'rf', 'gam', 'current', 'inspect']);
+            // Glucose is 210 here (set above): no recorded HbA1c value occurs with it, so only hollow heads.
+            assert.deepEqual(s.coverage, ['single', 'unrecorded', 'gap'], `${where}: HbA1c coverage legend (0 of 18 recorded together with glucose 210)`);
             assert.deepEqual(s.rows, [5.7, ...hGaps.flatMap((g) => [g.lo, g.hi])], `${where}: HbA1c table rows`);
 
             // The disclosure opens with the keyboard and holds a table with header cells.

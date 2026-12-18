@@ -87,9 +87,24 @@ def _keys(o):
             yield from _keys(v)
 
 
+def _without_lab_pair_counts(name, data):
+    """The one authorised aggregate under a "counts" key (I5B): coverage.json's training-record counts per exact
+    HbA1c x glucose pair. It is checked here instead: a flat map of "<HbA1c>|<glucose>" to a count of at least
+    10 (or "<10"), with no outcome and nothing nested."""
+    if name != "coverage.json":
+        return data
+    pairs = data["pairs"]
+    assert set(pairs) == {"key", "small_count", "counts"}
+    for k, n in pairs["counts"].items():
+        h, g = k.split("|")
+        float(h), float(g)
+        assert (isinstance(n, int) and n >= 10) or n == "<10", (k, n)
+    return {**data, "pairs": {k: v for k, v in pairs.items() if k != "counts"}}
+
+
 def test_no_published_file_contains_record_level_data():
     for name in FILES + EVALUATION_FILES:
-        keys = set(_keys(json.loads((WEB_DATA / name).read_text())))
+        keys = set(_keys(_without_lab_pair_counts(name, json.loads((WEB_DATA / name).read_text()))))
         assert not keys & FORBIDDEN_KEYS, (name, keys & FORBIDDEN_KEYS)
     clusters = json.loads((WEB_DATA / "clusters.json").read_text())
     assert all(g["n"] >= 5 for g in clusters["grid"])

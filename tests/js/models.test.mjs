@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { predictLR, predictRF, vectorize, riskBand, clampInput } from '../../web/js/models.js';
+import { predictLR, predictRF, vectorize, clampInput } from '../../web/js/models.js';
 
 const load = (n) => JSON.parse(readFileSync(new URL(`../../web/data/${n}`, import.meta.url)));
 const lr = load('model_lr.json');
@@ -20,14 +20,6 @@ test('RF matches Python on all parity cases', () => {
     const p = predictRF(rf, vectorize(rf.features, c.input));
     assert.ok(Math.abs(p - c.rf) < 1e-6, `rf ${p} vs ${c.rf}`);
   }
-});
-
-test('riskBand boundaries are relative to the base rate', () => {
-  const base = 0.088;
-  assert.equal(riskBand(0.17, base), 'Low');
-  assert.equal(riskBand(2 * base, base), 'Moderate');
-  assert.equal(riskBand(0.43, base), 'Moderate');
-  assert.equal(riskBand(5 * base, base), 'High');
 });
 
 test('clampInput handles empty, NaN and out-of-range', () => {
@@ -86,7 +78,6 @@ test('clampInput treats overflowing numbers as out of range', () => {
 });
 
 // ---------- audit scenarios and category boundaries ----------
-import { BAND_MULTIPLES, BANDS, bandEdges, bandSegments } from '../../web/js/models.js';
 
 const scenarios = JSON.parse(readFileSync(new URL('../fixtures/model_scenarios.json', import.meta.url))).cases;
 const prior = load('summary.json').positive_rate;
@@ -125,7 +116,13 @@ test('changing glucose or HbA1c changes only that feature', () => {
   }
 });
 
-test('the reported scenarios fall in the expected categories', () => {
+// The estimate categories the page showed before Phase I5A (Moderate from 2x and High from 5x the
+// dataset's positive-label rate). The page no longer shows categories; this historical definition is kept
+// here only so the recorded scenario outputs below stay checked exactly as before.
+const historicalBand = (p, base) => (p >= 5 * base ? 'High' : p >= 2 * base ? 'Moderate' : 'Low');
+
+test('the reported scenarios fall in the expected (historical) categories', () => {
+  const riskBand = historicalBand;
   const at = (h, g) => scenarios.find((c) => c.input.HbA1c_level === h && c.input.blood_glucose_level === g);
   const bands = (key) => [[6, 210], [6, 211], [6.7, 210], [6.8, 210]].map(([h, g]) => riskBand(at(h, g)[key], prior));
   // As originally reported, on the historical depth-7 forest.
@@ -136,41 +133,6 @@ test('the reported scenarios fall in the expected categories', () => {
   assert.deepEqual(bands('gam'), ['High', 'High', 'High', 'High']);
 });
 
-test('category edges come from one definition and the dataset base rate', () => {
-  assert.deepEqual(BANDS, ['Low', 'Moderate', 'High']);
-  const edges = bandEdges(prior);
-  assert.equal(edges.Low, 0);
-  assert.equal(edges.Moderate, BAND_MULTIPLES.Moderate * prior);
-  assert.equal(edges.High, BAND_MULTIPLES.High * prior);
-  assert.ok(Object.isFrozen(BAND_MULTIPLES) && Object.isFrozen(BANDS));
-});
-
-test('values just below, at and just above each edge are categorised consistently', () => {
-  const edges = bandEdges(prior);
-  const below = (v) => v - Math.max(Number.EPSILON * v, Number.MIN_VALUE);
-  for (const [band, lower] of [['Moderate', 'Low'], ['High', 'Moderate']]) {
-    const e = edges[band];
-    assert.equal(riskBand(below(e), prior), lower, `${band} edge - ε`);
-    assert.equal(riskBand(e, prior), band, `${band} edge`);
-    assert.equal(riskBand(e + Number.EPSILON, prior), band, `${band} edge + ε`);
-  }
-  assert.equal(riskBand(0, prior), 'Low');
-  assert.equal(riskBand(1, prior), 'High');
-});
-
-test('scale segments tile 0–1 and agree with riskBand everywhere', () => {
-  const segs = bandSegments(prior);
-  assert.deepEqual(segs.map((s) => s.band), BANDS);
-  assert.equal(segs[0].from, 0);
-  assert.equal(segs.at(-1).to, 1);
-  for (let i = 1; i < segs.length; i++) assert.equal(segs[i].from, segs[i - 1].to);
-  for (let k = 0; k <= 10000; k++) {
-    const p = k / 10000;
-    const seg = segs.find((s) => p >= s.from && (p < s.to || s.to === 1));
-    assert.equal(seg.band, riskBand(p, prior), `p = ${p}`);
-  }
-});
-
 test('no scale or category percentages are hard-coded in the page code', () => {
   const src = ['js/predictor.js', 'styles.css']
     .map((f) => readFileSync(new URL(`../../web/${f}`, import.meta.url), 'utf8')).join('\n');
@@ -178,67 +140,104 @@ test('no scale or category percentages are hard-coded in the page code', () => {
   assert.doesNotMatch(src, /\b0?\.(176|441)\b|\b(17\.6|44\.1)\b/);
 });
 
-// ---------- displayed percentages ----------
-import { displayPercent } from '../../web/js/models.js';
+// ---------- displayed percentages (Phase I5A) ----------
+import { estimateParts, disagreement } from '../../web/js/models.js';
 
-const shown = (p) => {
-  const { prefix, hundredths } = displayPercent(p, prior);
-  return `${prefix}${(hundredths / 100).toFixed(2)}%`;
-};
-const shownBand = (p) => {
-  const { hundredths } = displayPercent(p, prior);
-  return riskBand(hundredths / 10000, prior);
-};
+// The page's text for an estimate, with a decimal point (the Greek page swaps it for a comma).
+const shown = (p) => { const e = estimateParts(p); return `${e.prefix}${e.percent.toFixed(e.digits)}%`; };
 
-test('estimates are shown with two decimals', () => {
+test('exact 0 and exact 1 are shown as 0% and 100% and marked as exact outputs', () => {
+  assert.equal(shown(0), '0%');
+  assert.equal(shown(1), '100%');
+  assert.equal(estimateParts(0).exact, true);
+  assert.equal(estimateParts(1).exact, true);
+  assert.equal(shown(-0), '0%'); // -0 === 0
+});
+
+test('outputs near 0 or 1 are never shown as 0% or 100%', () => {
+  for (const p of [Number.MIN_VALUE, 1e-300, 1e-12, 8.004876026722123e-8, 0.000017863505873568226, 0.00005, 0.0000999999]) {
+    assert.equal(shown(p), '<0.01%', `p = ${p}`);
+    assert.equal(estimateParts(p).exact, false);
+  }
+  const below1 = 1 - Number.EPSILON / 2; // the largest double below 1
+  for (const p of [below1, 1 - 1e-12, 0.99999964, 0.99995, 0.9999000001]) {
+    assert.equal(shown(p), '>99.99%', `p = ${p}`);
+    assert.equal(estimateParts(p).exact, false);
+  }
+});
+
+test('formatting boundaries: 0.0001 and 0.9999 are shown with two decimals, everything else rounds normally', () => {
+  assert.equal(shown(0.0001), '0.01%');
+  assert.equal(shown(0.9999), '99.99%');
+  assert.equal(shown(0.00014), '0.01%');
+  assert.equal(shown(0.000151), '0.02%');
+  assert.equal(shown(0.99985), '99.99%');
   assert.equal(shown(0.0652155526), '6.52%');
   assert.equal(shown(0.2129652500), '21.30%');
   assert.equal(shown(0.8645560847), '86.46%');
   assert.equal(shown(0.5), '50.00%');
-  assert.equal(shown(0.000049), '<0.01%');
-  assert.equal(shown(0.00005), '0.01%');
-  assert.equal(shown(0.99994), '99.99%');
-  assert.equal(shown(0.99995), '>99.99%');
-  assert.equal(shown(1), '>99.99%');
-  assert.equal(shown(0), '<0.01%');
+  assert.equal(shown(0.0882), '8.82%');
+  // The former category edges are ordinary values now: plain rounding, no category-preserving rule
+  // (before I5A these were shown as 17.63% and 44.09% to stay below the edge).
+  assert.equal(shown(2 * prior - 0.00001), '17.64%');
+  assert.equal(shown(5 * prior - 0.00001), '44.10%');
 });
 
-test('values just below, at and just above each category edge are shown in their own category', () => {
-  const edges = bandEdges(prior);
-  const cases = [];
-  for (const band of ['Moderate', 'High']) {
-    const e = edges[band];
-    const ulp = Math.max(Number.EPSILON * e, Number.MIN_VALUE);
-    cases.push(
-      [e - 0.00004, 'below, would round up to the edge'],
-      [e - 0.000005, 'below, would round up to the edge'],
-      [e - ulp, 'immediately below'],
-      [e, 'at'],
-      [e + ulp, 'immediately above'],
-      [e + 0.000004, 'above'],
-      [e + 0.00006, 'above, rounds up'],
-    );
-  }
-  for (const [p, what] of cases) {
-    assert.equal(shownBand(p), riskBand(p, prior), `${p} (${what}) shown as ${shown(p)}`);
-    const { hundredths } = displayPercent(p, prior);
-    assert.ok(Math.abs(hundredths / 100 - p * 100) <= 0.01 + 1e-9, `${p} shown as ${shown(p)}`);
-  }
-  // With this dataset's rate (8.82%) the edges are 17.64% and 44.10%.
-  assert.equal(shown(edges.Moderate - 0.00001), '17.63%');
-  assert.equal(shown(edges.Moderate), '17.64%');
-  assert.equal(shown(edges.Moderate + 0.00001), '17.64%');
-  assert.equal(shown(edges.High - 0.00001), '44.09%');
-  assert.equal(shown(edges.High), '44.10%');
-  assert.equal(shown(edges.High + 0.00001), '44.10%');
-});
-
-test('the shown value never leaves its category and stays within 0.01 percentage points', () => {
-  for (let k = 0; k <= 200000; k++) {
+test('every shown value is within half a hundredth of a percent of the output and stays inside (0%, 100%)', () => {
+  for (let k = 1; k < 200000; k++) {
     const p = k / 200000;
-    const { prefix, hundredths } = displayPercent(p, prior);
-    if (prefix) continue;
-    assert.equal(shownBand(p), riskBand(p, prior), `p = ${p}`);
-    assert.ok(Math.abs(hundredths / 100 - p * 100) < 0.01 + 1e-9, `p = ${p}`);
+    const e = estimateParts(p);
+    if (e.prefix) continue;
+    assert.ok(Math.abs(e.percent - p * 100) <= 0.005 + 1e-9, `p = ${p}`);
+    assert.ok(e.percent >= 0.01 && e.percent <= 99.99, `p = ${p}`);
   }
+});
+
+test('the formatter has no tolerance: only exactly 0 and exactly 1 are exact', () => {
+  const src = readFileSync(new URL('../../web/js/models.js', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('export function estimateParts'), src.indexOf('export function disagreement'));
+  assert.match(body, /p === 0/);
+  assert.match(body, /p === 1/);
+  assert.doesNotMatch(body, /EPSILON|toFixed|Math\.(min|max)\(/);
+});
+
+test('model disagreement is computed from the unrounded outputs, in percentage points', () => {
+  assert.equal(disagreement({ a: 0.3, b: 0.3, c: 0.3 }), 0);
+  assert.equal(disagreement({ a: 0, b: 1, c: 0.5 }), 100);
+  // The default profile's recorded outputs (I5A-0): 1.79 percentage points.
+  const d = disagreement({ lr: 0.004560753441327677, rf: 0.02243394006666668, gam: 0.015878171731557367 });
+  assert.ok(Math.abs(d - 1.7873186625339001) < 1e-12);
+  // Not from the rounded text: 0.00004 and 0.00006 are both shown as "<0.01%" / "0.01%", but differ by 0.002 points.
+  assert.ok(Math.abs(disagreement({ a: 0.00004, b: 0.00006 }) - 0.002) < 1e-12);
+  // HbA1c 7.0, glucose 140: LR 8.23%, RF exactly 100%, GAM 97.51% → 91.77 points.
+  assert.ok(Math.abs(disagreement({ lr: 0.0823426330963379, rf: 1, gam: 0.9750670106043116 }) - 91.7657366903662) < 1e-9);
+});
+
+// I5B: how a disagreement is displayed. Exactly zero -> 0.00; positive but below 0.01 -> <0.01; otherwise
+// two decimals. No tolerance or epsilon: only an exact zero is shown as 0.00.
+import { disagreementParts } from '../../web/js/models.js';
+
+test('disagreement display: exact zero, tiny positive differences, the 0.01 boundary and ordinary values', () => {
+  const show = (g) => { const d = disagreementParts(g); return `${d.prefix}${d.value.toFixed(2)}`; };
+  assert.equal(show(0), '0.00');
+  assert.equal(show(disagreement({ a: 0.25, b: 0.25, c: 0.25 })), '0.00');
+  assert.equal(show(Number.MIN_VALUE), '<0.01');
+  assert.equal(show(1e-12), '<0.01');
+  assert.equal(show(0.0018), '<0.01');
+  assert.equal(show(0.004999), '<0.01');
+  assert.equal(show(0.005), '<0.01'); // would round to 0.01, but is below it
+  assert.equal(show(0.0099999), '<0.01');
+  assert.equal(show(0.01), '0.01');
+  assert.equal(show(0.0100001), '0.01');
+  assert.equal(show(0.011), '0.01');
+  assert.equal(show(1.79), '1.79');
+  assert.equal(show(91.7657366903662), '91.77');
+  assert.equal(show(100), '100.00');
+  // The I5A scenario 4.0/90: raw outputs differ by about 0.0018 points, which is not zero.
+  const g = disagreement({ lr: 0.0000171, rf: 0, gam: 0.0000143 });
+  assert.ok(g > 0 && g < 0.01); assert.equal(show(g), '<0.01');
+  // Only the shown number changes; ordinary values pass through unchanged (the page keeps the raw value in
+  // data-value, checked in predictor-three.test.mjs).
+  assert.equal(disagreementParts(0.0018).value, 0.01);
+  assert.equal(disagreementParts(0.37).value, 0.37);
 });

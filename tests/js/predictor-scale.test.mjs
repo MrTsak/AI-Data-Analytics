@@ -1,6 +1,7 @@
-// The three model rows, their colours, the scale segments, the scale labels and the three lane
-// markers must all tell the same story. Runs the four reported scenarios in English and Greek, light and dark
-// themes, at six widths, in Chromium, Firefox and WebKit (Firefox and WebKit are required in CI).
+// The three model rows, the neutral scale, its ticks, the dataset reference line and the three lane
+// markers must all tell the same story. Runs the four reported scenarios in English and Greek, light and
+// dark themes, at seven widths, in Chromium, Firefox and WebKit (Firefox and WebKit are required in CI).
+// Phase I5A: no estimate categories; each card is identified by its model, never by the size of its estimate.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -9,7 +10,7 @@ import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { riskBand, bandSegments } from '../../web/js/models.js';
+import { estimateParts } from '../../web/js/models.js';
 
 const require = createRequire(import.meta.url);
 let playwright;
@@ -42,27 +43,38 @@ function serve() {
 const prior = JSON.parse(readFileSync(`${web}data/summary.json`, 'utf8')).positive_rate;
 const scenarios = JSON.parse(readFileSync(new URL('../fixtures/model_scenarios.json', import.meta.url))).cases
   .filter((c) => c.reported);
-const WIDTHS = [1440, 1280, 1024, 768, 390, 320];
+const WIDTHS = [1440, 1280, 1024, 768, 390, 360, 320];
 const MODELS = [['Logistic Regression', 'lr'], ['Random Forest', 'rf'], ['Monotone piecewise-linear GAM', 'gam']];
+// Approved I5A wording, verbatim.
 const LANG = {
   en: {
     path: '',
-    bands: { Low: 'Low', Moderate: 'Moderate', High: 'High' },
     noInfo: 'No info',
     names: ['Logistic Regression', 'Random Forest', 'Generalised Additive Model'],
+    roles: ['Linear baseline', 'Tree ensemble', 'Constrained additive model'],
+    section: 'Educational model comparison',
     heading: 'Understanding the model estimates',
-    note: 'Random Forest estimates may change abruptly when an input crosses a learned decision threshold. The Generalised Additive Model assumes gradual transitions between recorded values, even where no training observations exist. These differences reflect the models\' structure and the limitations of the training dataset, rather than sudden changes in medical risk. The displayed percentages and categories are educational model outputs, not clinically validated risk estimates.',
-    disclaimer: /have not been clinically validated/,
+    note: 'Logistic Regression provides an interpretable linear baseline, but its estimates performed worse than those of the other two models in the mixed-label region of this dataset. Random Forest can change abruptly at learned decision thresholds. The Generalised Additive Model assumes continuous, non-decreasing relationships for HbA1c and blood glucose, including between recorded values.',
+    // I5C-2B: the note's last sentence was replaced by the standalone model-differences qualification.
+    differences: 'Differences between model estimates reflect model structure and dataset limitations, not established differences in medical risk.',
+    disclaimer: "These estimates describe patterns learned from the dataset. They are provided for educational comparison and are not clinically validated estimates of an individual's diabetes risk.",
+    reference: 'Dataset positive-label rate',
+    referenceNote: 'The proportion of records labelled positive in the cleaned dataset. This is a descriptive reference, not a medical threshold or an estimate of population prevalence.',
     shown: (s) => s,
   },
   el: {
     path: 'el/',
-    bands: { Low: 'Χαμηλή', Moderate: 'Μέτρια', High: 'Υψηλή' },
     noInfo: 'Χωρίς στοιχεία',
-    names: ['Λογιστική Παλινδρόμηση', 'Random Forest', 'Γενικευμένο Προσθετικό Μοντέλο'],
-    heading: 'Κατανόηση των εκτιμήσεων των μοντέλων',
-    note: 'Οι εκτιμήσεις του Random Forest ενδέχεται να μεταβάλλονται απότομα όταν μια τιμή εισόδου υπερβαίνει ένα όριο που έχει μάθει το μοντέλο κατά την εκπαίδευσή του. Το Γενικευμένο Προσθετικό Μοντέλο υποθέτει ομαλές μεταβάσεις μεταξύ καταγεγραμμένων τιμών, ακόμη και όταν δεν υπάρχουν ενδιάμεσες παρατηρήσεις στα δεδομένα εκπαίδευσης. Οι διαφορές αυτές αντανακλούν τη δομή των μοντέλων και τους περιορισμούς των δεδομένων εκπαίδευσης και όχι απότομες μεταβολές του πραγματικού κινδύνου εμφάνισης διαβήτη. Τα ποσοστά και οι κατηγορίες παρουσιάζονται για εκπαιδευτικούς σκοπούς και δεν αποτελούν κλινικά επικυρωμένες εκτιμήσεις κινδύνου.',
-    disclaimer: /Δεν έχουν επικυρωθεί κλινικά/,
+    // I5B: the predictor keeps the English model names on the Greek page.
+    names: ['Logistic Regression', 'Random Forest', 'Generalised Additive Model'],
+    roles: ['Γραμμικό μοντέλο αναφοράς', 'Σύνολο δέντρων αποφάσεων', 'Προσθετικό μοντέλο με περιορισμούς'],
+    section: 'Εκπαιδευτική σύγκριση μοντέλων',
+    heading: 'Ερμηνεία των εκτιμήσεων των μοντέλων',
+    note: 'Το Logistic Regression αποτελεί ένα ερμηνεύσιμο γραμμικό μοντέλο αναφοράς, αλλά οι εκτιμήσεις του παρουσίασαν χαμηλότερη επίδοση από εκείνες των άλλων δύο μοντέλων στην περιοχή του συγκεκριμένου συνόλου δεδομένων όπου συνυπάρχουν θετικές και αρνητικές καταγραφές. Οι εκτιμήσεις του Random Forest μπορούν να μεταβάλλονται απότομα στα όρια διαχωρισμού που έμαθε το μοντέλο. Το Generalised Additive Model υιοθετεί συνεχείς, μη φθίνουσες σχέσεις για την HbA1c και τη γλυκόζη αίματος, ακόμη και μεταξύ καταγεγραμμένων τιμών.',
+    differences: 'Οι διαφορές μεταξύ των εκτιμήσεων οφείλονται στη δομή των μοντέλων και στους περιορισμούς του συνόλου δεδομένων και δεν τεκμηριώνουν διαφορές στον ιατρικό κίνδυνο.',
+    disclaimer: 'Οι εκτιμήσεις αυτές αποτυπώνουν μοτίβα που έμαθαν τα μοντέλα από το σύνολο δεδομένων. Παρουσιάζονται για εκπαιδευτική σύγκριση και δεν αποτελούν κλινικά επικυρωμένες εκτιμήσεις του ατομικού κινδύνου εμφάνισης διαβήτη.',
+    reference: 'Ποσοστό θετικών καταγραφών στο σύνολο δεδομένων',
+    referenceNote: 'Το ποσοστό των εγγραφών που έχουν χαρακτηριστεί ως θετικές στο σύνολο δεδομένων μετά τον καθαρισμό του. Αποτελεί περιγραφικό σημείο αναφοράς και όχι ιατρικό όριο ή εκτίμηση του επιπολασμού στον γενικό πληθυσμό.',
     shown: (s) => s.replace('.', ','),
   },
 };
@@ -85,39 +97,48 @@ const READ = () => {
   const rect = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, width: r.width, top: r.top, bottom: r.bottom }; };
   const textRect = (e) => { const r = document.createRange(); r.selectNodeContents(e); return rect(r); };
   const track = document.querySelector('.scale-track');
+  const ref = track.querySelector('.scale-ref').getBoundingClientRect();
   return {
     theme: document.documentElement.dataset.theme,
-    track: rect(track),
-    segments: [...track.children].map((s) => ({ band: s.dataset.band, ...rect(s), colour: getComputedStyle(s).backgroundColor })),
-    labels: [...document.querySelectorAll('.scale-labels span')].map((s) => ({ band: s.dataset.band, text: s.textContent, ...rect(s), text_: textRect(s) })),
+    track: { ...rect(track), colour: getComputedStyle(track).backgroundColor },
+    ref: { x: ref.left + ref.width / 2, top: ref.top, bottom: ref.bottom },
+    ticks: [...document.querySelectorAll('.scale-ticks span')].map((s) => ({ tick: Number(s.dataset.tick), text: s.textContent, box: textRect(s),
+      // The tick mark (a 1px line drawn by ::before): the centre of the line.
+      mark: (() => { const b = getComputedStyle(s, '::before'); return s.getBoundingClientRect().left + parseFloat(b.left) + 0.5; })() })),
     cards: Object.fromEntries([...document.querySelectorAll('.readout')].map((c) => [c.dataset.model, {
-      band: c.dataset.band,
+      key: c.dataset.key,
       value: c.querySelector('.readout-value').textContent,
       valueFits: textRect(c.querySelector('.readout-value')).right <= c.getBoundingClientRect().right - parseFloat(getComputedStyle(c).paddingRight) + 0.5,
-      label: c.querySelector('.readout-band').textContent,
+      role: c.querySelector('.readout-role').textContent,
       colour: getComputedStyle(c.querySelector('.readout-value')).color,
-      labelColour: getComputedStyle(c.querySelector('.readout-band')).color,
+      ink: getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(),
       border: getComputedStyle(c).borderLeftColor,
+      glyph: getComputedStyle(c.querySelector('.readout-id .glyph')).fill,
+      exactShown: !c.querySelector('.readout-exact').hidden,
     }])),
     markers: Object.fromEntries([...document.querySelectorAll('.readout')].map((c) => {
       const m = document.querySelector(`.marker.${c.dataset.key}`);
       const r = m.getBoundingClientRect();
-      return [c.dataset.model, { band: m.dataset.band, x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left, right: r.right }];
+      return [c.dataset.model, { x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left, right: r.right }];
     })),
     plot: rect(document.querySelector('.scale-plot')),
+    section: document.querySelector('#comparison-h').textContent,
+    key: document.querySelector('.scale-key-label').textContent,
+    keyNote: document.querySelector('.scale-key-note').textContent,
     predict: { ...rect(document.querySelector('#predict')), overflowing: [...document.querySelectorAll('#predict *')]
       .filter((e) => e.getBoundingClientRect().right > document.querySelector('#predict').getBoundingClientRect().right + 0.5)
       .map((e) => e.className || e.tagName) },
     viewport: document.documentElement.clientWidth,
   };
 };
+// An rgb() colour from a #rrggbb custom property, as computed styles report it.
+const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
-test('cards, colours, scale segments, labels and markers agree in every language, theme, width and browser',
-  { skip: !playwright && 'playwright not installed', timeout: 600000 }, async () => {
+test('cards, model colours, the neutral scale, ticks, reference line and markers agree in every language, theme, width and browser',
+  { skip: !playwright && 'playwright not installed', timeout: 900000 }, async () => {
     const server = await serve();
     const base = `http://localhost:${server.address().port}${PREFIX}`;
     const browsers = await launchAll();
-    const segments = bandSegments(prior);
     try {
       for (const [name, browser] of browsers) {
         for (const [lang, L] of Object.entries(LANG)) {
@@ -127,6 +148,7 @@ test('cards, colours, scale segments, labels and markers agree in every language
             const page = await ctx.newPage();
             const errors = [];
             page.on('pageerror', (e) => errors.push(e.message));
+            page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
             await page.goto(base + L.path, { waitUntil: 'networkidle' });
             await page.waitForSelector('.readout-value', { timeout: 15000 });
             const where0 = `${name} ${lang} ${theme}`;
@@ -135,15 +157,21 @@ test('cards, colours, scale segments, labels and markers agree in every language
             assert.equal(await page.inputValue('#in-smoking'), 'No Info', `${where0}: default smoking value`);
             assert.equal((await page.locator('#in-smoking option:checked').textContent()).trim(), L.noInfo);
 
-            // The approved note, verbatim, after the model results; the disclaimer is kept.
-            assert.equal((await page.textContent('.estimate-note h3')).trim(), L.heading);
-            assert.equal((await page.textContent('.estimate-note p')).trim(), L.note);
+            // The approved I5A wording, verbatim: the section heading, the note after the results and the disclaimer.
+            // I5C-2B: the note is a closed-by-default disclosure whose summary carries the former heading text; the
+            // driver sentence is its first paragraph; the disclaimer sits in the comparison group after the cards
+            // (full order, behaviour and wording: predictor-disclosure.test.mjs).
+            assert.equal((await page.textContent('#comparison-h')).trim(), L.section);
+            assert.equal((await page.textContent('.estimate-note > summary')).trim(), L.heading);
+            assert.equal((await page.textContent('.estimate-note p:not(.drivers)')).trim(), L.note);
+            assert.equal((await page.textContent('.differences-note')).trim(), L.differences);
             assert.ok(await page.evaluate(() => {
               const note = document.querySelector('.estimate-note');
               return note.parentElement.id === 'predict-result'
-                && Boolean(document.querySelector('.drivers').compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING);
+                && document.querySelector('.drivers').parentElement === note
+                && Boolean(document.querySelector('.coverage').compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING);
             }), `${where0}: note follows the results`);
-            assert.match(await page.textContent('#predict .disclaimer'), L.disclaimer);
+            assert.equal((await page.textContent('#predict .disclaimer')).trim(), L.disclaimer);
             // The approved display names (content inventory P1); the metadata keeps the full technical name.
             assert.deepEqual(await page.$$eval('.readout-name', (els) => els.map((e) => e.textContent)), L.names, `${where0}: model names`);
 
@@ -157,52 +185,42 @@ test('cards, colours, scale segments, labels and markers agree in every language
                 const s = await page.evaluate(READ);
                 const where = `${where0} ${width}px HbA1c ${c.input.HbA1c_level} glucose ${c.input.blood_glucose_level}`;
                 assert.equal(s.theme, theme, `${where}: theme`);
+                assert.equal(s.section, L.section);
 
-                // Segments: in category order, sized from the same edges riskBand uses.
-                assert.deepEqual(s.segments.map((g) => g.band), ['Low', 'Moderate', 'High'], `${where}: segment order`);
-                s.segments.forEach((g, i) => {
-                  const want = (segments[i].to - segments[i].from) * s.track.width;
-                  assert.ok(Math.abs(g.width - want) <= 1, `${where}: ${g.band} segment ${g.width}px, want ${want}px`);
-                  assert.ok(Math.abs(g.left - (s.track.left + segments[i].from * s.track.width)) <= 1, `${where}: ${g.band} segment start`);
+                // A neutral track, with no category segments or category labels.
+                assert.equal(await page.locator('.scale-track [data-band], .scale-labels, .readout-band, [data-band]').count(), 0, `${where}: category elements`);
+                // Ticks at 0, 25, 50, 75 and 100%, each mark at its exact position, labels apart and inside the scale.
+                assert.deepEqual(s.ticks.map((t) => t.tick), [0, 25, 50, 75, 100], `${where}: ticks`);
+                assert.deepEqual(s.ticks.map((t) => t.text), ['0%', '25%', '50%', '75%', '100%'], `${where}: tick labels`);
+                s.ticks.forEach((t, i) => {
+                  assert.ok(Math.abs(t.mark - (s.track.left + (t.tick / 100) * s.track.width)) <= 1, `${where}: ${t.tick}% tick mark at ${t.mark}`);
+                  if (i) assert.ok(s.ticks[i - 1].box.right + 2 <= t.box.left, `${where}: tick labels ${s.ticks[i - 1].text} and ${t.text} touch`);
                 });
+                assert.ok(s.ticks[0].box.left >= s.plot.left - 0.5 && s.ticks.at(-1).box.right <= s.plot.right + 0.5, `${where}: tick labels inside the scale`);
+                // The reference line: at the dataset's positive-label rate (summary.json), through all three lanes.
+                assert.ok(Math.abs(s.ref.x - (s.track.left + prior * s.track.width)) <= 1, `${where}: reference line at ${s.ref.x}, want ${s.track.left + prior * s.track.width}`);
+                assert.ok(s.ref.top <= s.track.top + 0.5 && s.ref.bottom >= s.track.bottom - 0.5, `${where}: reference line spans the lanes`);
+                assert.equal(s.key, `${L.reference}: ${L.shown('8.82%')}`, `${where}: reference key`);
+                assert.equal(s.keyNote, L.referenceNote, `${where}: reference explanation`);
 
-                // Labels: one per segment, same span, readable and not overlapping.
-                assert.deepEqual(s.labels.map((l) => [l.band, l.text]), Object.entries(L.bands), `${where}: labels`);
-                s.labels.forEach((l, i) => {
-                  assert.ok(Math.abs(l.left - s.segments[i].left) <= 1 && Math.abs(l.width - s.segments[i].width) <= 1, `${where}: ${l.band} label spans its segment`);
-                  // Labels never overlap: side by side, or the middle one on a second row below the others.
-                  if (i) {
-                    const a = s.labels[i - 1].text_, b = l.text_;
-                    assert.ok(a.right <= b.left || a.bottom <= b.top || b.bottom <= a.top, `${where}: ${s.labels[i - 1].band} and ${l.band} labels overlap`);
-                  }
-                });
-                assert.ok(s.labels[0].text_.left >= s.track.left - 0.5 && s.labels.at(-1).text_.right <= s.track.right + 0.5, `${where}: labels inside the scale`);
-
-                // Cards, colours and markers: one category per model, shown the same way everywhere.
+                // Cards: identified by the model (colour, role), the estimate in the neutral text colour.
                 assert.deepEqual(Object.keys(s.cards), MODELS.map(([m]) => m), `${where}: one row per model, in the fixed order`);
-                for (const [model, key] of MODELS) {
+                MODELS.forEach(([model, key], i) => {
                   const prob = c[key];
-                  const want = riskBand(prob, prior);
                   const card = s.cards[model];
                   const marker = s.markers[model];
-                  const seg = s.segments.find((g) => g.band === want);
-                  assert.equal(card.band, want, `${where}: ${model} card category`);
-                  // Two decimals; none of these scenarios is near a category edge, so this is plain rounding,
-                  // except at the ends of the scale, where the page shows ">99.99%" and "<0.01%" (models.test.mjs).
-                  const plain = `${(Math.round(prob * 10000) / 100).toFixed(2)}%`;
-                  const shownWant = prob >= 0.99995 ? '>99.99%' : prob < 0.00005 ? '<0.01%' : plain;
-                  assert.equal(card.value, L.shown(shownWant), `${where}: ${model} value`);
+                  const e = estimateParts(prob);
+                  assert.equal(card.value, L.shown(`${e.prefix}${e.percent.toFixed(e.digits)}%`), `${where}: ${model} value`);
+                  assert.equal(card.exactShown, prob === 0 || prob === 1, `${where}: ${model} exact descriptor`);
                   assert.ok(card.valueFits, `${where}: ${model} value fits its card`);
-                  assert.ok(card.label.startsWith(L.bands[want]), `${where}: ${model} card label "${card.label}"`);
-                  assert.equal(marker.band, want, `${where}: ${model} marker category`);
-                  assert.ok(marker.x >= seg.left - 0.5 && marker.x <= seg.right + 0.5, `${where}: ${model} marker at ${marker.x}px outside ${want} segment ${seg.left}–${seg.right}`);
+                  assert.equal(card.role, L.roles[i], `${where}: ${model} role`);
+                  assert.equal(card.colour, rgb(card.ink), `${where}: ${model} value in the neutral text colour`);
+                  assert.equal(card.border, card.glyph, `${where}: ${model} card border is the model's colour`);
                   assert.ok(Math.abs(marker.x - (s.track.left + prob * s.track.width)) <= 1, `${where}: ${model} marker position`);
-                  assert.equal(card.colour, seg.colour, `${where}: ${model} value colour matches its segment`);
-                  assert.equal(card.labelColour, seg.colour, `${where}: ${model} label colour matches its segment`);
-                  assert.equal(card.border, seg.colour, `${where}: ${model} card border matches its segment`);
                   // Markers are drawn whole inside the scale, even at exactly 0% or 100%.
                   assert.ok(marker.left >= s.plot.left - 0.5 && marker.right <= s.plot.right + 0.5, `${where}: ${model} marker clipped`);
-                }
+                });
+                assert.equal(new Set(Object.values(s.cards).map((c2) => c2.border)).size, 3, `${where}: three model colours`);
                 // One lane per model, in the row order, so equal estimates never hide each other.
                 const ys = MODELS.map(([m]) => s.markers[m].y);
                 ys.forEach((y, i) => { if (i) assert.ok(y - ys[i - 1] >= 16, `${where}: lanes ${i - 1} and ${i} overlap`); });

@@ -9,6 +9,7 @@
 // Logistic Regression and GAM: evaluated on a fine grid that also contains every GAM knot, every
 // recorded training value and the current input.
 import { predictGAM, predictLR, predictRF, vectorize } from './models.js';
+import { GLUCOSE, HBA1C, pairStatus } from './coverage.js';
 
 export const PREDICT = { lr: predictLR, rf: predictRF, gam: predictGAM };
 
@@ -100,6 +101,12 @@ export function largestStep(values, grid) {
   return best;
 }
 
+/** True only when every value is exactly equal (a constant model on the selectable grid). A change too
+ *  small to show after rounding is still a change: nothing is rounded here. */
+export function isConstant(values) {
+  return values.every((v) => v === values[0]);
+}
+
 /** Every curve for one feature and one held profile. `models` holds model_lr / model_rf / model_gam. */
 export function computeCurves(models, profile, feature, lo, hi, recorded = []) {
   const xs = samplePoints(feature, lo, hi, { knots: gamKnots(models.gam, feature), recorded });
@@ -115,6 +122,7 @@ export function computeCurves(models, profile, feature, lo, hi, recorded = []) {
   return {
     feature, lo, hi, thresholds, segments, lr: smooth('lr'), gam: smooth('gam'), grid,
     steps: { lr: largestStep(onGrid.lr, grid), rf: largestStep(onGrid.rf, grid), gam: largestStep(onGrid.gam, grid) },
+    constant: { lr: isConstant(onGrid.lr), rf: isConstant(onGrid.rf), gam: isConstant(onGrid.gam) },
   };
 }
 
@@ -163,4 +171,51 @@ export function fanTicks(values, lo, hi, plotWidth, minGap = 3.5) {
     });
   }
   return out;
+}
+
+/** Joint laboratory coverage along a curve: for each recorded training value of the varied lab input,
+ *  whether that exact value occurs together with the held value of the other lab input in a training
+ *  record. The lookup is the predictor's own exact-match pair lookup (coverage.js pairStatus): no
+ *  tolerance and no rounding. `count` may be 0; that is a result, not missing metadata. */
+export function jointCoverage(cov, feature, heldValue) {
+  if (feature !== GLUCOSE && feature !== HBA1C) throw new RangeError(`not a laboratory input: ${feature}`);
+  const values = cov.lab[feature].values.map((x) => {
+    const s = feature === GLUCOSE ? pairStatus(cov, heldValue, x) : pairStatus(cov, x, heldValue);
+    return { x, together: s.recorded_together };
+  });
+  return { values, count: values.filter((v) => v.together).length, total: values.length };
+}
+
+/** The inspector's value: a selectable value of the form's grid, as the same JavaScript number the
+ *  predictor uses (5.7, not 5.700000000000001). `raw` is the range input's value. */
+export function inspectionValue(feature, raw, lo, hi) {
+  const step = FORM_STEP[feature];
+  const n = Math.round((Number(raw) - lo) / step);
+  const x = round(lo + n * step, step);
+  return Math.min(hi, Math.max(lo, x));
+}
+
+/** An exact endpoint of a model output: 0 or 1 only when the evaluator returned exactly that number
+ *  (strict equality, before any formatting); otherwise null. 0.99999 is not exact. */
+export function exactOutput(v) {
+  return v === 0 ? 0 : v === 1 ? 1 : null;
+}
+
+/** Training coverage of one inspected laboratory value with the other laboratory input held: whether the
+ *  value itself was recorded, whether it was recorded together with the held value (the predictor's
+ *  exact-match lookup, coverage.js pairStatus: no rounding), whether it lies strictly inside a marked
+ *  transition gap, and whether it is an isolated recorded value. Without metadata: { available: false },
+ *  never "unrecorded". */
+export function inspectionCoverage(cov, feature, x, heldValue) {
+  if (feature !== GLUCOSE && feature !== HBA1C) throw new RangeError(`not a laboratory input: ${feature}`);
+  if (!cov) return { available: false };
+  const s = feature === GLUCOSE ? pairStatus(cov, heldValue, x) : pairStatus(cov, x, heldValue);
+  const lab = cov.lab[feature];
+  return {
+    available: true,
+    recorded: feature === GLUCOSE ? s.glucose_recorded : s.hba1c_recorded,
+    pair: s.recorded_together,
+    inGap: lab.gaps.some((g) => g.status === 'transition' && x > g.lo && x < g.hi),
+    isolated: lab.isolated_values.includes(x),
+  };
 }

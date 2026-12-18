@@ -188,7 +188,7 @@ These describe this dataset and these models only.
 - **Observed concentrations.** A BMI of exactly 27.32 occurs in 22.5% of records and an age of 80 in 5.1%.
   These may reflect filled-in or capped values in the source data, but this cannot be confirmed.
 
-<img src="docs/screenshots/sensitivity-glucose-light.png" alt="Line chart of each model's estimate as blood glucose varies from 80 to 300 mg/dL with all other inputs fixed. Shaded bands mark ranges with no training observations. The Random Forest changes in steps, and the Generalised Additive Model rises steeply between 200 and 220 mg/dL.">
+<img src="docs/screenshots/sensitivity-glucose-light.png" alt="Line chart of each model's estimate as blood glucose varies from 80 to 300 mg/dL with all other inputs fixed. Shaded bands mark ranges with no training observations. The Random Forest changes in steps, and the Generalised Additive Model rises steeply between 200 and 220 mg/dL. Below the chart, the inspector lists the three estimates and the training-data coverage at a chosen value.">
 
 ## Model performance
 
@@ -329,7 +329,7 @@ The full methodology, including the coverage rules and their validation, is in
 estimates: the browser loads the same files as the hosted version and runs the same JavaScript inference.
 
 - Uses the Python standard library only, and needs Python 3.11 or later.
-- Reads the 35 application files it serves into memory at start-up and answers from that copy.
+- Reads the 37 application files it serves into memory at start-up and answers from that copy.
 - Exits with code 0 when stopped, 2 if application files are missing or unreadable, and 3 if the server
   cannot start.
 
@@ -339,7 +339,7 @@ estimates: the browser loads the same files as the hosted version and runs the s
 |---|---|
 | Loopback only | Listens on 127.0.0.1, on a port chosen by the operating system |
 | Host validation | Each request must carry exactly one `Host` header naming this server, which blocks DNS rebinding from other websites |
-| Explicit allowlist | Only 35 listed files are served. Other files in `web/`, the repository, the dataset and Git metadata cannot be reached. Symbolic links and Windows junctions are refused. |
+| Explicit allowlist | Only 37 listed files are served. Other files in `web/`, the repository, the dataset and Git metadata cannot be reached. Symbolic links and Windows junctions are refused. |
 | Request methods | Only GET and HEAD are answered |
 | Response headers | `nosniff`, no referrer, no framing, same-origin opener and resource policies |
 | Content Security Policy | Each page permits scripts, styles, fonts and data from its own origin only, with no `unsafe-inline` or `unsafe-eval` |
@@ -476,7 +476,7 @@ are skipped.
   are much smaller: about 7e-16 (LR), 6e-10 (RF, whose leaf values are exported to eight decimals) and
   2e-15 (GAM). Parity shows that the browser reproduces the trained models; it says nothing about their
   medical accuracy.
-- **Training-data coverage.** 2,242 synthetic coverage cases (`tests/fixtures/coverage_cases.json`) check
+- **Training-data coverage.** 2,310 synthetic coverage cases (`tests/fixtures/coverage_cases.json`) check
   that the JavaScript coverage evaluator matches its Python reference exactly. They are not
   probability-parity cases.
 - **Responsive layout.** A viewport sweep loads every width from 320 to 1440 px, in 1 px steps, in

@@ -20,7 +20,7 @@
   <meta property="og:image" content="https://tsakioan.com/projects/diabetes/og-image-el.png?v=5">
   <meta property="og:image:width" content="2400">
   <meta property="og:image:height" content="1260">
-  <meta property="og:image:alt" content="Προεπισκόπηση του έργου «Πρόβλεψη Διαβήτη και Ανάλυση Δεδομένων», με διαδραστική σύγκριση των εκτιμήσεων της Λογιστικής Παλινδρόμησης, του Random Forest και του Γενικευμένου Προσθετικού Μοντέλου για ένα συνθετικό προφίλ εισόδου.">
+  <meta property="og:image:alt" content="Προεπισκόπηση του έργου «Πρόβλεψη Διαβήτη και Ανάλυση Δεδομένων», με διαδραστική σύγκριση των εκτιμήσεων των μοντέλων Logistic Regression, Random Forest και Generalised Additive Model για ένα συνθετικό προφίλ εισόδου.">
   <meta property="og:locale" content="el_GR">
   <meta property="og:locale:alternate" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
@@ -28,6 +28,7 @@
   <link rel="preload" href="../vendor/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="../vendor/fonts/manrope-greek.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../styles.css">
+  <noscript><link rel="stylesheet" href="../noscript.css"></noscript>
   <script src="../vendor/d3.min.js" defer></script>
   <script src="../vendor/plot.umd.min.js" defer></script>
   <script>
@@ -37,24 +38,33 @@
 <body>
   <a class="skip" href="#main">Μετάβαση στο περιεχόμενο</a>
   <header class="topbar">
-    <a class="home-link" href="https://tsakioan.com/el/"><span aria-hidden="true">←</span> <span class="sr-only">Επιστροφή στην </span>Αρχική</a>
+    <a class="home-link" href="https://tsakioan.com/el/"><span aria-hidden="true">←</span> <span class="sr-only">Επιστροφή στο </span>Χαρτοφυλάκιο</a>
     <a class="brand" href="#top">Πρόβλεψη Διαβήτη και Ανάλυση Δεδομένων</a>
     <nav aria-label="Ενότητες">
       <a href="#explore">Δεδομένα</a>
       <a href="#clusters">Ομάδες δεδομένων</a>
       <a href="#models">Μοντέλα</a>
-      <a href="#predict">Δοκιμή μοντέλων</a>
+      <a href="#predict">Προβλέψεις μοντέλων</a>
+      <a href="#sensitivity">Ευαισθησία μοντέλων</a>
       <a href="../" hreflang="en" lang="en">English</a>
     </nav>
     <button class="theme-toggle" type="button" aria-label="Σκούρο θέμα">Σκούρο θέμα</button>
   </header>
 
   <main id="main">
+    <p class="load-status" id="load-status" role="status" data-text="Φόρτωση δεδομένων και διαδραστικών οπτικοποιήσεων…"></p>
+    <div class="app-error" id="load-error" hidden></div>
+    <template id="load-error-content">
+      <h2 class="app-error-h">Το διαδραστικό περιεχόμενο δεν είναι διαθέσιμο</h2>
+      <p>Δεν ήταν δυνατή η φόρτωση των δεδομένων ή των διαδραστικών στοιχείων. Ανανέωσε τη σελίδα για να δοκιμάσεις ξανά.</p>
+      <button type="button" class="button app-reload">Ανανέωση σελίδας</button>
+    </template>
+    <noscript><p class="noscript-note">Για την εμφάνιση των διαδραστικών διαγραμμάτων και των εκτιμήσεων των μοντέλων απαιτείται JavaScript. Το επεξηγηματικό περιεχόμενο παραμένει διαθέσιμο παρακάτω.</p></noscript>
     <section class="hero" id="top">
       <h1>Τι δείχνουν τα δεδομένα για τον διαβήτη;</h1>
-      <p class="lede" data-bind="hero-lede">Μετά την αφαίρεση 3.854 διπλότυπων εγγραφών και την ολοκλήρωση της προεπεξεργασίας, χρησιμοποιήθηκαν 96.128 εγγραφές για την ανάπτυξη και αξιολόγηση τριών μοντέλων πρόβλεψης: Λογιστική Παλινδρόμηση, Random Forest και Γενικευμένο Προσθετικό Μοντέλο. Η απόδοση, οι περιορισμοί και η συμπεριφορά τους για διαφορετικές τιμές εισόδου παρουσιάζονται μέσα από διαδραστικές οπτικοποιήσεις.</p>
+      <p class="lede" data-bind="hero-lede">Μετά την αφαίρεση 3.854 διπλότυπων εγγραφών και την ολοκλήρωση της προεπεξεργασίας, χρησιμοποιήθηκαν 96.128 εγγραφές για την ανάπτυξη και αξιολόγηση τριών μοντέλων πρόβλεψης: Logistic Regression, Random Forest και Generalised Additive Model. Η απόδοση, οι περιορισμοί και η συμπεριφορά των μοντέλων για διαφορετικές τιμές εισόδου παρουσιάζονται μέσα από διαδραστικές οπτικοποιήσεις.</p>
       <p class="hero-actions">
-        <a class="button" href="#predict">Δοκίμασε τα μοντέλα</a>
+        <a class="button" href="#predict">Εξερεύνησε τις προβλέψεις των μοντέλων</a>
         <a class="link" href="https://github.com/MrTsak/AI-Data-Analytics">Δες τον κώδικα στο GitHub</a>
       </p>
       <p class="disclaimer">Εκπαιδευτικό έργο μηχανικής μάθησης. Δεν προορίζεται για ιατρική χρήση ή διάγνωση.</p>
@@ -64,23 +74,23 @@
       <div class="block-text">
         <h2 id="explore-h">Εξερεύνηση των δεδομένων</h2>
         <p>Επίλεξε μια μεταβλητή για να συγκρίνεις τις εγγραφές με και χωρίς διαβήτη. Για τις αριθμητικές μεταβλητές, το διάγραμμα δείχνει ποσοστά μέσα σε κάθε ομάδα, ώστε οι κατανομές να συγκρίνονται παρά τη διαφορά στο μέγεθος των ομάδων.</p>
-        <label class="field">
+        <label class="field" data-requires-js>
           <span>Μεταβλητή</span>
           <select id="feature-picker"></select>
         </label>
-        <p class="note" id="feature-note"></p>
+        <p class="note" id="feature-note" data-requires-js></p>
       </div>
-      <figure class="block-chart" id="explore-chart" aria-live="polite"></figure>
+      <figure class="block-chart" id="explore-chart" aria-live="polite" data-requires-js></figure>
     </section>
 
     <section class="block" aria-labelledby="corr-h">
       <div class="block-text">
         <h2 id="corr-h">Συσχετίσεις μεταξύ των μεταβλητών</h2>
         <p>Το διάγραμμα δείχνει τον συντελεστή συσχέτισης Pearson για κάθε ζεύγος μεταβλητών. Στην τελευταία γραμμή φαίνεται η συσχέτιση κάθε μεταβλητής με την παρουσία διαβήτη στις εγγραφές.</p>
-        <p class="note hypotheses-lead">Στοιχεία από δημοσιευμένες πηγές, όχι αποτελέσματα από αυτό το σύνολο δεδομένων:</p>
-        <ul class="hypotheses" id="hypotheses"></ul>
+        <p class="note hypotheses-lead" data-requires-js>Στοιχεία από δημοσιευμένες πηγές, όχι αποτελέσματα από αυτό το σύνολο δεδομένων:</p>
+        <ul class="hypotheses" id="hypotheses" data-requires-js></ul>
       </div>
-      <figure class="block-chart" id="corr-chart"></figure>
+      <figure class="block-chart" id="corr-chart" data-requires-js></figure>
     </section>
 
     <section class="block" id="clusters" aria-labelledby="clusters-h">
@@ -88,20 +98,20 @@
         <h2 id="clusters-h">Ομαδοποίηση των εγγραφών</h2>
         <p>Ο αλγόριθμος K-means χωρίζει τις εγγραφές σε τρεις ομάδες, με βάση την ηλικία, τον δείκτη μάζας σώματος (BMI) και την HbA1c. Η πληροφορία για την παρουσία διαβήτη δεν χρησιμοποιείται στην ομαδοποίηση. Στη συνέχεια υπολογίζεται το ποσοστό εγγραφών με διαβήτη σε κάθε ομάδα.</p>
       </div>
-      <figure class="block-chart" id="cluster-chart"></figure>
-      <ol class="cluster-list" id="cluster-list" start="0"></ol>
+      <figure class="block-chart" id="cluster-chart" data-requires-js></figure>
+      <ol class="cluster-list" id="cluster-list" start="0" data-requires-js></ol>
     </section>
 
     <section class="compare" id="models" aria-labelledby="models-h">
       <div class="compare-grid">
         <div class="compare-text">
           <h2 id="models-h">Σύγκριση των μοντέλων</h2>
-          <p>Τα τρία μοντέλα αξιολογούνται στο ίδιο σύνολο δεδομένων ελέγχου, στο οποίο το <span data-bind="positive_pct">8,8%</span> των εγγραφών ανήκει στην κατηγορία του διαβήτη. Επομένως, η συνολική ακρίβεια δεν αρκεί από μόνη της για την αξιολόγηση της απόδοσης. Η σύγκριση εξετάζει τη διακριτική ικανότητα, την απόδοση ταξινόμησης με όριο 0,5, την ακρίβεια των εκτιμώμενων πιθανοτήτων και τη βαθμονόμησή τους.</p>
-          <ul class="model-key" id="model-key"></ul>
-          <table class="metrics" id="metrics-table"></table>
-          <p class="note" id="metrics-note">↑ Υψηλότερη τιμή · ↓ Χαμηλότερη τιμή</p>
+          <p>Τα τρία μοντέλα αξιολογούνται στο ίδιο σύνολο ελέγχου, στο οποίο το <span data-bind="positive_pct">8,8%</span> των εγγραφών ανήκει στην κατηγορία του διαβήτη. Επομένως, το ποσοστό σωστών προβλέψεων δεν αρκεί από μόνο του για την αξιολόγηση της απόδοσης. Η σύγκριση εξετάζει τη διακριτική ικανότητα, την απόδοση ταξινόμησης με όριο 0,5, την ακρίβεια των εκτιμώμενων πιθανοτήτων και τη βαθμονόμησή τους.</p>
+          <ul class="model-key" id="model-key" data-requires-js></ul>
+          <table class="metrics" id="metrics-table" data-requires-js></table>
+          <p class="note" id="metrics-note" data-requires-js>↑ Υψηλότερη τιμή · ↓ Χαμηλότερη τιμή</p>
         </div>
-        <div class="compare-charts">
+        <div class="compare-charts" data-requires-js>
           <figure class="chart" id="roc-figure">
             <h3 class="chart-heading">Καμπύλες ROC</h3>
             <div class="chart-body" id="roc-chart"></div>
@@ -123,32 +133,32 @@
       <details class="analysis" id="analysis">
         <summary>Αναλυτική αξιολόγηση απόδοσης</summary>
         <div class="analysis-body">
-          <figure class="chart" id="pr-figure">
-            <h3 class="chart-heading">Καμπύλες ακρίβειας–ανάκλησης</h3>
+          <figure class="chart" id="pr-figure" data-requires-js>
+            <h3 class="chart-heading">Καμπύλες ορθότητας θετικών προβλέψεων–ανάκλησης</h3>
             <div class="chart-body" id="pr-chart"></div>
-            <figcaption class="note">Οι καμπύλες παρουσιάζουν τη σχέση μεταξύ ακρίβειας και ανάκλησης για διαφορετικά όρια ταξινόμησης. Η οριζόντια γραμμή αναφοράς αντιστοιχεί στο ποσοστό θετικών εγγραφών του συνόλου ελέγχου, ενώ η μέση ακρίβεια συνοψίζει τις κλιμακωτές καμπύλες.</figcaption>
+            <figcaption class="note">Οι καμπύλες παρουσιάζουν τη σχέση μεταξύ ορθότητας θετικών προβλέψεων και ανάκλησης για διαφορετικά όρια ταξινόμησης. Η οριζόντια γραμμή αναφοράς αντιστοιχεί στο ποσοστό θετικών εγγραφών του συνόλου ελέγχου, ενώ η μέση ορθότητα θετικών προβλέψεων συνοψίζει τις κλιμακωτές καμπύλες.</figcaption>
           </figure>
-          <div class="analysis-metrics">
+          <div class="analysis-metrics" data-requires-js>
             <h3 class="chart-heading" id="full-metrics-h">Μετρικές αξιολόγησης και διαστήματα bootstrap</h3>
             <div class="full-metrics" id="full-metrics" role="region" aria-labelledby="full-metrics-h"></div>
             <p class="note">Τα διαστήματα εμπιστοσύνης 95% υπολογίζονται με 1.000 επαναδειγματοληψίες bootstrap των εγγραφών ελέγχου, κοινές για όλα τα μοντέλα, και περιγράφουν τη δειγματοληπτική μεταβλητότητα των μετρικών αξιολόγησης. Η επικάλυψη των διαστημάτων δεν τεκμηριώνει ισότητα, ενώ η απουσία τεκμηριωμένης διαφοράς δεν αποδεικνύει ισοδυναμία.</p>
           </div>
-          <div class="analysis-wide">
+          <div class="analysis-wide" data-requires-js>
             <h3 class="chart-heading">Πίνακες σύγχυσης</h3>
             <p class="note">Χρωματική ένταση: ποσοστό πραγματικής κλάσης</p>
             <p class="note">Όριο ταξινόμησης: 0,5</p>
             <div class="confusions" id="confusion-charts"></div>
           </div>
           <div class="analysis-wide analysis-notes">
-            <div>
+            <div data-requires-js>
               <h3 class="chart-heading">Κατανόηση των μετρικών</h3>
               <dl class="definitions" id="definitions"></dl>
             </div>
             <div>
               <h3 class="chart-heading">Κατανόηση των μοντέλων</h3>
               <div class="model-note" data-key="lr">
-                <h4>Λογιστική Παλινδρόμηση</h4>
-                <p>Η Λογιστική Παλινδρόμηση εκτιμά τον λογάριθμο του λόγου πιθανοτήτων της θετικής κλάσης ως γραμμικό συνδυασμό των κωδικοποιημένων μεταβλητών εισόδου. Το αρχικό δημοσιευμένο μοντέλο διατηρήθηκε αμετάβλητο ως σημείο αναφοράς.</p>
+                <h4>Logistic Regression</h4>
+                <p>Το μοντέλο Logistic Regression εκτιμά τον λογάριθμο του λόγου πιθανοτήτων της θετικής κλάσης ως γραμμικό συνδυασμό των κωδικοποιημένων μεταβλητών εισόδου. Το αρχικό δημοσιευμένο μοντέλο διατηρήθηκε αμετάβλητο ως σημείο αναφοράς.</p>
                 <p>Η γραμμική δομή του περιορίζει τη δυνατότητα αναπαράστασης των απότομων μεταβάσεων που εμφανίζονται στο συγκεκριμένο σύνολο δεδομένων. Κατά συνέπεια, ενδέχεται να υπερεκτιμά ή να υποεκτιμά την πιθανότητα της θετικής κλάσης κοντά σε αυτές τις μεταβάσεις.</p>
               </div>
               <div class="model-note" data-key="rf">
@@ -157,14 +167,14 @@
                 <p>Οι εκτιμήσεις μπορούν να μεταβάλλονται απότομα όταν μια τιμή εισόδου υπερβαίνει ένα όριο που έχει μάθει το μοντέλο κατά την εκπαίδευσή του. Η συμπεριφορά του μοντέλου δεν υπόκειται σε περιορισμούς μονοτονίας.</p>
               </div>
               <div class="model-note" data-key="gam">
-                <h4>Γενικευμένο Προσθετικό Μοντέλο</h4>
-                <p>Το Γενικευμένο Προσθετικό Μοντέλο αναπαριστά τον λογάριθμο του λόγου πιθανοτήτων ως άθροισμα των επιμέρους επιδράσεων των μεταβλητών εισόδου, χωρίς όρους αλληλεπίδρασης. Οι επιδράσεις της γλυκόζης και της HbA1c περιορίζονται ώστε να είναι μη φθίνουσες και κατά τμήματα γραμμικές μεταξύ των καταγεγραμμένων τιμών εκπαίδευσης, με κανονικοποίηση L2 (λ = 10⁻⁵).</p>
+                <h4>Generalised Additive Model</h4>
+                <p>Το Generalised Additive Model (GAM) αναπαριστά τον λογάριθμο του λόγου πιθανοτήτων ως άθροισμα των επιμέρους επιδράσεων των μεταβλητών εισόδου, χωρίς όρους αλληλεπίδρασης. Οι επιδράσεις της γλυκόζης αίματος και της HbA1c υπόκεινται σε περιορισμούς μονοτονίας, ώστε να είναι μη φθίνουσες και κατά τμήματα γραμμικές μεταξύ των καταγεγραμμένων τιμών στα δεδομένα εκπαίδευσης. Εφαρμόζεται επίσης κανονικοποίηση L2 (regularisation, λ = 10⁻⁵).</p>
                 <p>Οι ομαλές μεταβολές μεταξύ καταγεγραμμένων εργαστηριακών τιμών αντανακλούν υποθέσεις του μοντέλου και όχι άμεσες παρατηρήσεις. Οι ομαλότερες εκτιμήσεις δεν είναι απαραίτητα ακριβέστερες, ενώ η προσθετική δομή δεν επιτρέπει την αναπαράσταση αλληλεπιδράσεων μεταξύ μεταβλητών.</p>
               </div>
               <h3 class="chart-heading">Επιλογή μοντέλων</h3>
               <p>Οι ρυθμίσεις των μοντέλων επιλέχθηκαν με διασταυρούμενη επικύρωση σε 15 προκαθορισμένες πτυχές του συνόλου εκπαίδευσης και βάσει εκ των προτέρων καθορισμένων κριτηρίων επιλογής. Οι επιλεγμένες ρυθμίσεις οριστικοποιήθηκαν πριν από την τελική αξιολόγηση στο σύνολο ελέγχου.</p>
               <h3 class="chart-heading">Περιορισμοί αξιολόγησης</h3>
-              <p>Το σύνολο δεδομένων ελέγχου είχε ήδη εξεταστεί κατά τη διάρκεια προηγούμενων διερευνήσεων και δεν αποτελεί ανεξάρτητη εξωτερική επικύρωση. Τα κενά και τα ασυνήθιστα μοτίβα των δεδομένων περιορίζουν την ερμηνεία των εκτιμήσεων, ιδιαίτερα μεταξύ καταγεγραμμένων εργαστηριακών τιμών. Κανένα από τα μοντέλα δεν έχει επικυρωθεί κλινικά.</p>
+              <p>Το σύνολο ελέγχου είχε ήδη εξεταστεί κατά τη διάρκεια προηγούμενων διερευνήσεων και δεν αποτελεί ανεξάρτητη εξωτερική επικύρωση. Τα κενά και τα ασυνήθιστα μοτίβα των δεδομένων περιορίζουν την ερμηνεία των εκτιμήσεων, ιδιαίτερα μεταξύ καταγεγραμμένων εργαστηριακών τιμών. Κανένα από τα μοντέλα δεν έχει επικυρωθεί κλινικά.</p>
             </div>
           </div>
         </div>
@@ -177,31 +187,72 @@
         <p>Άλλαξε τις τιμές για να δεις πώς μεταβάλλεται η εκτίμηση κάθε μοντέλου. Οι υπολογισμοί γίνονται τοπικά στον browser σου. Οι τιμές που εισάγεις δεν αποστέλλονται σε διακομιστή ούτε αποθηκεύονται.</p>
       </div>
       <div class="predict-grid">
-        <form class="predict-form" id="predict-form" novalidate></form>
+        <form class="predict-form" id="predict-form" novalidate data-requires-js></form>
         <div class="predict-result" id="predict-result">
-          <div class="estimate-note">
-            <h3>Κατανόηση των εκτιμήσεων των μοντέλων</h3>
-            <p>Οι εκτιμήσεις του Random Forest ενδέχεται να μεταβάλλονται απότομα όταν μια τιμή εισόδου υπερβαίνει ένα όριο που έχει μάθει το μοντέλο κατά την εκπαίδευσή του. Το Γενικευμένο Προσθετικό Μοντέλο υποθέτει ομαλές μεταβάσεις μεταξύ καταγεγραμμένων τιμών, ακόμη και όταν δεν υπάρχουν ενδιάμεσες παρατηρήσεις στα δεδομένα εκπαίδευσης. Οι διαφορές αυτές αντανακλούν τη δομή των μοντέλων και τους περιορισμούς των δεδομένων εκπαίδευσης και όχι απότομες μεταβολές του πραγματικού κινδύνου εμφάνισης διαβήτη. Τα ποσοστά και οι κατηγορίες παρουσιάζονται για εκπαιδευτικούς σκοπούς και δεν αποτελούν κλινικά επικυρωμένες εκτιμήσεις κινδύνου.</p>
-          </div>
+          <details class="estimate-note">
+            <summary>Ερμηνεία των εκτιμήσεων των μοντέλων</summary>
+            <p>Το Logistic Regression αποτελεί ένα ερμηνεύσιμο γραμμικό μοντέλο αναφοράς, αλλά οι εκτιμήσεις του παρουσίασαν χαμηλότερη επίδοση από εκείνες των άλλων δύο μοντέλων στην περιοχή του συγκεκριμένου συνόλου δεδομένων όπου συνυπάρχουν θετικές και αρνητικές καταγραφές. Οι εκτιμήσεις του Random Forest μπορούν να μεταβάλλονται απότομα στα όρια διαχωρισμού που έμαθε το μοντέλο. Το Generalised Additive Model υιοθετεί συνεχείς, μη φθίνουσες σχέσεις για την HbA1c και τη γλυκόζη αίματος, ακόμη και μεταξύ καταγεγραμμένων τιμών.</p>
+          </details>
         </div>
-        <p class="sr-only" id="predict-summary" role="status" aria-live="polite"></p>
+        <p class="sr-only" id="predict-summary" data-requires-js role="status" aria-live="polite"></p>
       </div>
-      <p class="disclaimer">Οι εκτιμήσεις προέρχονται από μοντέλα που εκπαιδεύτηκαν στο συγκεκριμένο σύνολο δεδομένων. Δεν έχουν επικυρωθεί κλινικά και δεν εκφράζουν τον πραγματικό προσωπικό κίνδυνο εμφάνισης διαβήτη. Το έργο προορίζεται αποκλειστικά για εκπαιδευτική χρήση.</p>
+      <p class="disclaimer">Οι εκτιμήσεις αυτές αποτυπώνουν μοτίβα που έμαθαν τα μοντέλα από το σύνολο δεδομένων. Παρουσιάζονται για εκπαιδευτική σύγκριση και δεν αποτελούν κλινικά επικυρωμένες εκτιμήσεις του ατομικού κινδύνου εμφάνισης διαβήτη.</p>
     </section>
 
     <section class="sensitivity" id="sensitivity" aria-labelledby="sensitivity-h">
       <div class="sens-head">
         <h2 id="sensitivity-h" tabindex="-1">Διερεύνηση ευαισθησίας των μοντέλων</h2>
-        <p>Εξερευνήστε πώς ανταποκρίνεται κάθε μοντέλο όταν μεταβάλλεται μια εργαστηριακή τιμή, ενώ όλες οι υπόλοιπες τιμές εισόδου παραμένουν σταθερές. Οι καμπύλες υπολογίζονται με τα ίδια μοντέλα που χρησιμοποιούνται στη διαδραστική εκτίμηση και αναδεικνύουν τις διαφορές στη συμπεριφορά τους σε όλο το επιλεγμένο εύρος τιμών.</p>
+        <p>Δες πώς μεταβάλλονται οι εκτιμήσεις των μοντέλων όταν αλλάζει μία εργαστηριακή τιμή, ενώ όλες οι υπόλοιπες παραμένουν σταθερές.</p>
       </div>
-      <div class="sens-controls" id="sens-controls"></div>
-      <p class="note sens-held" id="sens-held"></p>
-      <figure class="chart sens-figure">
+      <div class="sens-bar" data-requires-js>
+        <div class="sens-controls" id="sens-controls"></div>
+        <div class="sens-held" id="sens-held">
+          <p class="sens-held-lab" id="sens-held-lab"></p>
+          <details class="sens-fixed" id="sens-fixed">
+            <summary>Υπόλοιπες σταθερές τιμές εισόδου</summary>
+            <ul class="sens-fixed-list" id="sens-fixed-list"></ul>
+          </details>
+        </div>
+      </div>
+      <p class="sens-guide" id="sens-guide">Οι καμπύλες απεικονίζουν τη συμπεριφορά των μοντέλων για υποθετικές τιμές εισόδου και όχι τεκμηριωμένες ιατρικές σχέσεις.</p>
+      <figure class="chart sens-figure" data-requires-js>
         <div class="sens-legend" id="sens-legend"></div>
         <div class="chart-body" id="sens-chart"></div>
-        <figcaption class="note">Οι καμπύλες περιγράφουν τη συμπεριφορά των εκπαιδευμένων μοντέλων και όχι τεκμηριωμένες ιατρικές σχέσεις. Στις σκιασμένες περιοχές δεν υπάρχουν παρατηρήσεις εκπαίδευσης μεταξύ των καταγεγραμμένων οριακών τιμών, επομένως η συμπεριφορά κάθε μοντέλου αντανακλά τη δομή και τις υποθέσεις του. Το Random Forest παρουσιάζει απότομες μεταβάσεις, ενώ το GAM υποθέτει ομαλές μεταβολές μεταξύ καταγεγραμμένων εργαστηριακών τιμών.</figcaption>
+        <div class="sens-inspect" id="sens-inspect" role="group" aria-labelledby="sens-inspect-h">
+          <h3 class="sens-inspect-h" id="sens-inspect-h">Εξερεύνηση εκτιμήσεων μοντέλων</h3>
+          <p class="note sens-inspect-intro">Εξερεύνησε τις εκτιμήσεις των μοντέλων σε διαφορετική εργαστηριακή τιμή, χωρίς να αλλάξεις τις τιμές εισόδου της διαδραστικής εκτίμησης.</p>
+          <div class="sens-inspect-row">
+            <label class="sens-inspect-label" for="sens-inspect-range">Τιμή προς διερεύνηση</label>
+            <span class="sens-inspect-value" id="sens-inspect-value" aria-hidden="true"></span>
+            <button type="button" class="sens-inspect-reset" id="sens-inspect-reset">Επαναφορά στην τρέχουσα τιμή εισόδου</button>
+          </div>
+          <input type="range" class="sens-range" id="sens-inspect-range">
+          <div class="sens-inspect-out">
+            <h4 class="sens-inspect-est-h" id="sens-inspect-est-h">Εκτιμήσεις μοντέλων</h4>
+            <ul class="sens-inspect-est" id="sens-inspect-est" aria-labelledby="sens-inspect-est-h"></ul>
+            <ul class="sens-inspect-cov" id="sens-inspect-cov"></ul>
+            <p class="note sens-inspect-iso" id="sens-inspect-iso" hidden>Στα 158 mg/dL, το παρατηρούμενο ποσοστό εγγραφών με θετική ετικέτα διαφέρει σημαντικά από τα αντίστοιχα ποσοστά στις γειτονικές καταγεγραμμένες τιμές γλυκόζης.</p>
+            <p class="note sens-inspect-exact" id="sens-inspect-exact" hidden>Οι εκτιμήσεις που ισούνται ακριβώς με 0% ή 100% αποτελούν ιδιότητες των μοντέλων και δεν συνεπάγονται ιατρική βεβαιότητα.</p>
+          </div>
+          <p class="sr-only" id="sens-inspect-live" aria-live="polite"></p>
+        </div>
+        <div class="sens-coverage" id="sens-coverage">
+          <div class="sens-coverage-legend" id="sens-coverage-legend"></div>
+          <p class="note">Στα δεδομένα εκπαίδευσης καταγράφονται μόνο οι επισημασμένες εργαστηριακές τιμές.</p>
+          <p class="note sens-joint" id="sens-joint"></p>
+          <p class="note sens-joint-note" id="sens-joint-note"></p>
+        </div>
+        <p class="note sens-steps-note" id="sens-steps-note">Οι μεταβάσεις του Random Forest στα κενά δεδομένων αντιστοιχούν σε σημεία διαχωρισμού του αλγορίθμου και όχι σε παρατηρημένα σημεία μετάβασης.</p>
       </figure>
-      <details class="sens-data" id="sens-data">
+      <details class="sens-explain" id="sens-explain">
+        <summary>Ερμηνεία των καμπυλών</summary>
+        <p>Η Logistic Regression παράγει εκτιμήσεις που μεταβάλλονται συνεχώς. Το Random Forest παράγει εκτιμήσεις που μεταβάλλονται κατά διακριτά βήματα, ενώ το GAM υποθέτει συνεχείς, μη φθίνουσες σχέσεις μεταξύ των εργαστηριακών τιμών και των εκτιμήσεων του μοντέλου.</p>
+        <p>Οι εκτιμήσεις που ισούνται ακριβώς με 0% ή 100% αποτελούν ιδιότητες των μοντέλων και δεν συνεπάγονται ιατρική βεβαιότητα.</p>
+        <p>Μεταξύ διαδοχικών καταγεγραμμένων εργαστηριακών τιμών δεν υπάρχουν παρατηρήσεις στα δεδομένα εκπαίδευσης. Η γραμμή κάλυψης επισημαίνει τις καταγεγραμμένες τιμές.</p>
+        <p>Οι θέσεις των μεταβάσεων του Random Forest μέσα σε διαστήματα χωρίς καταγεγραμμένες τιμές καθορίζονται από τον αλγόριθμο εκπαίδευσης των δέντρων και όχι από παρατηρημένα σημεία μετάβασης.</p>
+        <p class="sens-isolated" id="sens-isolated">Στα 158 mg/dL, το παρατηρούμενο ποσοστό εγγραφών με θετική ετικέτα διαφέρει σημαντικά από τα αντίστοιχα ποσοστά στις γειτονικές καταγεγραμμένες τιμές γλυκόζης.</p>
+      </details>
+      <details class="sens-data" id="sens-data" data-requires-js>
         <summary>Προβολή τιμών ευαισθησίας</summary>
         <div class="sens-table-wrap" id="sens-table"></div>
         <p class="note">Η μέγιστη μεταβολή είναι η μεγαλύτερη απόλυτη διαφορά μεταξύ εκτιμήσεων για δύο διαδοχικές επιλέξιμες τιμές εισόδου και εκφράζεται σε ποσοστιαίες μονάδες.</p>
@@ -214,27 +265,31 @@
       </div>
       <div class="block-chart">
         <ul class="findings-list">
-          <li>Οι εγγραφές χωρίστηκαν σε σύνολο εκπαίδευσης (80%) και σύνολο δοκιμής (20%), με διατήρηση της αναλογίας των δύο κατηγοριών σε κάθε σύνολο.</li>
-          <li>Αξιολογούνται τρία μοντέλα πρόβλεψης: η αρχική Λογιστική Παλινδρόμηση, ένα βελτιστοποιημένο Random Forest και ένα Γενικευμένο Προσθετικό Μοντέλο με περιορισμούς μονοτονίας και κατά τμήματα γραμμικές επιδράσεις. Το Random Forest χρησιμοποιεί 150 δένδρα με μέγιστο βάθος 10 και τουλάχιστον 40 εγγραφές εκπαίδευσης ανά φύλλο. Το GAM χρησιμοποιεί προσθετικές επιδράσεις με περιορισμούς μονοτονίας για τη γλυκόζη και την HbA1c.</li>
-          <li>Η αξιολόγηση περιλαμβάνει τις μετρικές ROC-AUC, μέση ακρίβεια, ανάκληση, ακρίβεια, F1, συνολική ακρίβεια, δείκτη Brier, λογαριθμική απώλεια και αναμενόμενο σφάλμα βαθμονόμησης, με όριο ταξινόμησης 0,5 όπου απαιτείται. Παράγονται οι ακριβείς καμπύλες ROC και ακρίβειας–ανάκλησης, ενώ η βαθμονόμηση αξιολογείται με ομάδες βάσει ποσοστημορίων, των οποίων τα όρια συγχωνεύονται όπου χρειάζεται. Η δειγματοληπτική μεταβλητότητα αξιολογείται με 1.000 επαναδειγματοληψίες bootstrap και η συνολική σημαντικότητα των μεταβλητών με επαναλαμβανόμενες αναδιατάξεις.</li>
-          <li id="method-checks">Οι υλοποιήσεις σε Python και JavaScript συγκρίθηκαν με 198 δημοσιευμένες περιπτώσεις ελέγχου και 3.277 πρόσθετες συνθετικές εισόδους. Οι εκτεταμένοι έλεγχοι αριθμητικής συμφωνίας χρησιμοποιούν όρια ανοχής 10⁻¹² για τη Λογιστική Παλινδρόμηση, 10⁻⁸ για το Random Forest και 10⁻¹² για το GAM.</li>
+          <li>Οι εγγραφές χωρίστηκαν σε σύνολο εκπαίδευσης (80%) και σύνολο ελέγχου (20%), με διατήρηση της αναλογίας των δύο κατηγοριών σε κάθε σύνολο.</li>
+          <li>Αξιολογούνται τρία μοντέλα πρόβλεψης: το αρχικό μοντέλο Logistic Regression, ένα βελτιστοποιημένο Random Forest και ένα Generalised Additive Model με περιορισμούς μονοτονίας και κατά τμήματα γραμμικές επιδράσεις. Το Random Forest χρησιμοποιεί 150 δένδρα αποφάσεων με μέγιστο βάθος 10 και τουλάχιστον 40 εγγραφές εκπαίδευσης ανά φύλλο. Το GAM χρησιμοποιεί προσθετικές επιδράσεις με περιορισμούς μονοτονίας για τη γλυκόζη αίματος και την HbA1c.</li>
+          <li>Η αξιολόγηση περιλαμβάνει τις μετρικές ROC-AUC, μέση ορθότητα θετικών προβλέψεων (AP), ανάκληση, ορθότητα θετικών προβλέψεων (precision), F1, ποσοστό σωστών προβλέψεων (accuracy), δείκτη Brier, λογαριθμική απώλεια και αναμενόμενο σφάλμα βαθμονόμησης, με όριο ταξινόμησης 0,5 όπου απαιτείται. Παράγονται οι ακριβείς καμπύλες ROC και ορθότητας θετικών προβλέψεων–ανάκλησης, ενώ η βαθμονόμηση αξιολογείται με ομάδες βάσει ποσοστημορίων, των οποίων τα όρια συγχωνεύονται όπου χρειάζεται. Η δειγματοληπτική μεταβλητότητα αξιολογείται με 1.000 επαναδειγματοληψίες bootstrap και η συνολική σημαντικότητα των μεταβλητών με επαναλαμβανόμενες αναδιατάξεις.</li>
+          <li id="method-checks">Οι υλοποιήσεις σε Python και JavaScript συγκρίθηκαν με 198 δημοσιευμένες περιπτώσεις ελέγχου και 3.277 πρόσθετες συνθετικές εισόδους. Στους εκτεταμένους ελέγχους αριθμητικής συμφωνίας χρησιμοποιούνται όρια ανοχής 10⁻¹² για το Logistic Regression, 10⁻⁸ για το Random Forest και 10⁻¹² για το GAM.</li>
           <li>Το σύνολο δεδομένων δεν περιλαμβάνει πληροφορίες για τον τρόπο ζωής, τη διατροφή, το οικογενειακό ιστορικό ή γενετικούς παράγοντες. Η προέλευση των αρχικών εγγραφών δεν είναι τεκμηριωμένη και τα αποτελέσματα δεν έχουν επικυρωθεί κλινικά ή σε ανεξάρτητο πληθυσμό. Κανένα από τα τρία μοντέλα δεν προορίζεται για ιατρική διάγνωση ή λήψη κλινικών αποφάσεων. Οι εκτιμήσεις τους παρουσιάζονται αποκλειστικά για εκπαιδευτικούς σκοπούς.</li>
         </ul>
       </div>
     </section>
-    <section class="block findings" aria-labelledby="findings-h">
+    <section class="block findings" aria-labelledby="findings-h" data-requires-js>
       <div class="block-text">
         <h2 id="findings-h">Ευρήματα και περιορισμοί</h2>
       </div>
       <div class="block-chart">
         <ul class="findings-list" id="findings"></ul>
-        <p class="about">Το έργο αναπτύχθηκε από τον <a href="https://tsakioan.com/el/">Ιωάννη Τσακαλίδη</a>. Ξεκίνησε ως εφαρμογή υπολογιστή με CustomTkinter, στο πλαίσιο πιστοποίησης της Gatehouse Awards, και στη συνέχεια προσαρμόστηκε για χρήση στον browser. Ο κώδικας Python, οι αυτοματοποιημένοι έλεγχοι και η αρχική εφαρμογή είναι διαθέσιμα στο <a href="https://github.com/MrTsak/AI-Data-Analytics">GitHub</a>.</p>
-        <p class="about">Δεδομένα: το <a href="https://www.kaggle.com/datasets/iammustafatz/diabetes-prediction-dataset">Diabetes Prediction Dataset</a> του iammustafatz, δημοσιευμένο στο Kaggle. Άδεια στο Kaggle: «Data files © Original Authors». Η σελίδα εμφανίζει μόνο συνοπτικά αποτελέσματα και μοντέλα που εκπαιδεύτηκαν στα δεδομένα, όχι τις εγγραφές. Η προέλευση των αρχικών δεδομένων δεν είναι τεκμηριωμένη. Τα αποτελέσματα παρουσιάζονται για εκπαιδευτικούς σκοπούς και δεν πρέπει να γενικεύονται στον πληθυσμό.</p>
       </div>
     </section>
   </main>
 
-  <p class="load-error" id="load-error" hidden>Τα δεδομένα ανάλυσης δεν φορτώθηκαν. Έλεγξε ότι ο φάκελος data/ βρίσκεται δίπλα στον φάκελο js/ του έργου, και φόρτωσε ξανά.</p>
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <p class="about">Το έργο αναπτύχθηκε από τον <a href="https://tsakioan.com/el/">Ιωάννη Τσακαλίδη</a>. Ξεκίνησε ως εφαρμογή υπολογιστή με CustomTkinter, στο πλαίσιο πιστοποίησης της Gatehouse Awards, και στη συνέχεια προσαρμόστηκε για χρήση στον browser. Ο κώδικας Python, οι αυτοματοποιημένοι έλεγχοι και η αρχική εφαρμογή είναι διαθέσιμα στο <a href="https://github.com/MrTsak/AI-Data-Analytics">GitHub</a>.</p>
+      <p class="about">Δεδομένα: το <a href="https://www.kaggle.com/datasets/iammustafatz/diabetes-prediction-dataset">Diabetes Prediction Dataset</a> του iammustafatz, δημοσιευμένο στο Kaggle. Άδεια στο Kaggle: «Data files © Original Authors». Η σελίδα εμφανίζει μόνο συνοπτικά αποτελέσματα και μοντέλα που εκπαιδεύτηκαν στα δεδομένα, όχι τις εγγραφές. Η προέλευση των αρχικών δεδομένων δεν είναι τεκμηριωμένη. Τα αποτελέσματα παρουσιάζονται για εκπαιδευτικούς σκοπούς και δεν πρέπει να γενικεύονται στον πληθυσμό.</p>
+    </div>
+  </footer>
+  <script type="module" src="../js/shell.js"></script>
   <script type="module" src="../js/app.js"></script>
 </body>
 </html>

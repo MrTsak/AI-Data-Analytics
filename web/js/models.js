@@ -69,49 +69,6 @@ export function predictGAM(model, x) {
   return 1 / (1 + Math.exp(-gamLogit(model, x)));
 }
 
-/** The one definition of the estimate categories. They are relative to the dataset's base rate
- *  (Moderate from 2x, High from 5x) and are not clinical risk categories. The cards, their
- *  colours and the scale segments all derive from these multiples. */
-export const BAND_MULTIPLES = Object.freeze({ Moderate: 2, High: 5 });
-export const BANDS = Object.freeze(['Low', 'Moderate', 'High']);
-
-/** Where each category starts on the 0–1 probability scale, for a given base rate. */
-export function bandEdges(base) {
-  return { Low: 0, Moderate: BAND_MULTIPLES.Moderate * base, High: BAND_MULTIPLES.High * base };
-}
-
-/** Each category's share of the 0–1 scale: [from, to), the last one ending at 1. */
-export function bandSegments(base) {
-  const edges = bandEdges(base);
-  return BANDS.map((band, i) => ({ band, from: edges[band], to: i + 1 < BANDS.length ? edges[BANDS[i + 1]] : 1 }));
-}
-
-/** A category starts at its edge: p equal to an edge belongs to the higher category. `base` is the
- *  dataset's positive rate (summary.json), passed in so no second copy of it lives here. */
-export function riskBand(p, base) {
-  const edges = bandEdges(base);
-  if (p >= edges.High) return 'High';
-  if (p >= edges.Moderate) return 'Moderate';
-  return 'Low';
-}
-
-/** How an estimate is shown: a percentage with two decimals, as a whole number of hundredths of a
- *  percent (`hundredths`, 1764 for 17.64%), plus '<' or '>' at the ends of the scale.
- *  Ordinary rounding is used, except where it would put the shown value in a different category
- *  from the estimate itself: an estimate just below an edge is then rounded down, never up to the
- *  edge, so the number shown always belongs to the category shown. Only the text changes; the
- *  estimate, its category and the marker position use the unrounded value. */
-export function displayPercent(p, base) {
-  if (p < 0.00005) return { prefix: '<', hundredths: 1 };
-  if (p >= 0.99995) return { prefix: '>', hundredths: 9999 };
-  const band = BANDS.indexOf(riskBand(p, base));
-  let hundredths = Math.round(p * 10000);
-  const shown = BANDS.indexOf(riskBand(hundredths / 10000, base));
-  if (shown > band) hundredths = Math.floor(p * 10000);
-  else if (shown < band) hundredths = Math.ceil(p * 10000);
-  return { prefix: '', hundredths };
-}
-
 /** The predictor's starting profile, also used when a number box is emptied or invalid. Chosen for how
  *  well the training data represent it (docs/three-model-pipeline.md, "Default inputs"), never for the
  *  estimates it produces: HbA1c 5.7% and glucose 140 mg/dL are recorded values with many training
@@ -150,4 +107,39 @@ export function stepAlign({ p01, p99, mean, step }) {
   const hi = round(Math.ceil(p99 / step - 1e-9) * step);
   const start = round(Math.min(hi, Math.max(lo, Math.round(mean / step) * step)));
   return { lo, hi, start };
+}
+
+// ---------- presentation of the estimates (Phase I5A) ----------
+// Pure functions: they read the unrounded model outputs and never change them (no clipping, smoothing,
+// tolerance or transformation). They take no part in the model calculations above.
+
+/** How one estimate is shown, from the unrounded output `p` (0 to 1):
+ *  - exactly 0 → "0%", exactly 1 → "100%" (checked first, before any rounding; `exact` is true);
+ *  - 0 < p < 0.0001 → "<0.01%", 0.9999 < p < 1 → ">99.99%", so an output near either end is never
+ *    shown as 0% or 100%;
+ *  - otherwise a percentage with two decimals.
+ *  Returns the parts of the text: an optional '<' or '>' prefix, the percentage as a number and its
+ *  number of decimals. The page formats the number with its own decimal separator (i18n.js). */
+export function estimateParts(p) {
+  if (p === 0) return { prefix: '', percent: 0, digits: 0, exact: true };
+  if (p === 1) return { prefix: '', percent: 100, digits: 0, exact: true };
+  if (p > 0 && p < 0.0001) return { prefix: '<', percent: 0.01, digits: 2, exact: false };
+  if (p > 0.9999 && p < 1) return { prefix: '>', percent: 99.99, digits: 2, exact: false };
+  return { prefix: '', percent: Math.round(p * 10000) / 100, digits: 2, exact: false };
+}
+
+/** The difference between the highest and lowest of the models' unrounded outputs, in percentage
+ *  points (unrounded). Computed from the outputs themselves, never from the formatted text. */
+/** How a model disagreement (percentage points, from disagreement()) is shown: exactly zero as 0.00, a
+ *  positive difference below 0.01 as <0.01, anything else to two decimals. No tolerance: only an exact
+ *  zero is shown as 0.00. */
+export function disagreementParts(gap) {
+  if (gap === 0) return { prefix: '', value: 0 };
+  if (gap > 0 && gap < 0.01) return { prefix: '<', value: 0.01 };
+  return { prefix: '', value: gap };
+}
+
+export function disagreement(outputs) {
+  const values = Object.values(outputs);
+  return 100 * (Math.max(...values) - Math.min(...values));
 }

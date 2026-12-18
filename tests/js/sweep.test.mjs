@@ -92,8 +92,9 @@ const CHART_TEXTS = (selector) => {
 };
 
 // The three-model predictor at the current width: each row's text inside its row (names wrap, never cut
-// off; the estimate stays on one line), the lane markers whole inside the scale, the scale's labels
-// apart from each other and inside the scale, and the coverage notice's text inside the notice.
+// off; the estimate stays on one line), the lane markers whole inside the scale, the scale's tick labels
+// and lane names apart from each other, the reference key and disagreement text inside their boxes, and
+// the coverage notice's text inside the notice.
 const PREDICTOR = () => {
   const problems = [];
   const box = (e) => e.getBoundingClientRect();
@@ -101,7 +102,7 @@ const PREDICTOR = () => {
   for (const row of document.querySelectorAll('.readout')) {
     const r = box(row);
     const inner = { left: r.left + parseFloat(getComputedStyle(row).borderLeftWidth), right: r.right - 1 };
-    for (const part of row.querySelectorAll('.readout-abbr, .readout-name, .readout-value, .readout-band')) {
+    for (const part of row.querySelectorAll('.readout-abbr, .readout-name, .readout-value, .readout-role, .readout-exact:not([hidden])')) {
       const t = text(part);
       if (t.left < inner.left - 0.5 || t.right > inner.right + 0.5) problems.push(`${row.dataset.key} ${part.className} outside its row`);
       if (part.scrollWidth > part.clientWidth + 1) problems.push(`${row.dataset.key} ${part.className} cut off`);
@@ -114,9 +115,11 @@ const PREDICTOR = () => {
     const r = box(m);
     if (r.left < plot.left - 0.5 || r.right > plot.right + 0.5) problems.push(`${m.className} marker outside the scale`);
   }
-  // The coverage notice, when shown: every line of its text inside the notice, nothing cut off.
-  const notice = document.querySelector('.coverage:not([hidden])');
-  if (notice) {
+  const ticks = [...document.querySelectorAll('.scale-ticks span')].map(text);
+  if (ticks.length && (ticks[0].left < plot.left - 0.5 || ticks.at(-1).right > plot.right + 0.5)) problems.push('tick labels outside the scale');
+  // The coverage notice, the reference key and the disagreement box, when shown: every line of their text
+  // inside the box, nothing cut off.
+  for (const notice of document.querySelectorAll('.coverage:not([hidden]), .scale-key, .disagreement')) {
     const n = box(notice);
     const walker = document.createTreeWalker(notice, NodeFilter.SHOW_TEXT);
     for (let t = walker.nextNode(); t; t = walker.nextNode()) {
@@ -124,14 +127,14 @@ const PREDICTOR = () => {
       const range = document.createRange();
       range.selectNodeContents(t);
       for (const r of range.getClientRects()) {
-        if (r.left < n.left - 0.5 || r.right > n.right + 0.5 || r.bottom > n.bottom + 0.5) problems.push(`coverage text "${t.textContent.slice(0, 24)}" outside the notice`);
+        if (r.left < n.left - 0.5 || r.right > n.right + 0.5 || r.bottom > n.bottom + 0.5) problems.push(`${notice.className} text "${t.textContent.slice(0, 24)}" outside its box`);
       }
     }
     for (const e of notice.querySelectorAll('*')) {
-      if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible') problems.push(`coverage ${e.className || e.tagName} cut off`);
+      if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible') problems.push(`${notice.className} ${e.className || e.tagName} cut off`);
     }
   }
-  const labels = [...document.querySelectorAll('.scale-labels span, .scale-ends span, .lane-id')].map((e) => ({ name: e.textContent, r: text(e) }));
+  const labels = [...document.querySelectorAll('.scale-ticks span, .lane-id')].map((e) => ({ name: e.textContent, r: text(e) }));
   for (let i = 0; i < labels.length; i++) {
     for (let j = i + 1; j < labels.length; j++) {
       const a = labels[i].r; const b = labels[j].r;

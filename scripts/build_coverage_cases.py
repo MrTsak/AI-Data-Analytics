@@ -33,6 +33,12 @@ def profiles() -> list[dict]:
     # Values typed between steps, and halves (Python rounds them to even).
     out += [{**BASE, "age": a + 0.5} for a in range(0, 80, 7)] + [{**BASE, "bmi": b} for b in (26.45, 26.55, 59.05, 59.15, 60.45, 12.35)]
     out += [{**BASE, GLUCOSE: g} for g in (155.5, 157.9, 158.0000000001, 200.5, 219.99)] + [{**BASE, HBA1C: h} for h in (5.65, 6.75, 6.61)]
+    # Values immediately beside recorded values, inside the former 1e-9 matching tolerance (I5B correction U3):
+    # exact-value membership puts each of them in the gap beside the recorded value, never on it.
+    near = (1e-12, 1e-10, 5e-10, 9e-10)
+    out += [{**BASE, GLUCOSE: g + s * d} for g in (80.0, 140.0, 158.0, 300.0) for d in near for s in (-1, 1)]
+    out += [{**BASE, HBA1C: h + s * d} for h in (3.5, 5.7, 6.6, 9.0) for d in near for s in (-1, 1)]
+    out += [{**BASE, GLUCOSE: 158.0 + d, HBA1C: 6.6 - d} for d in near]
     # Random profiles across all inputs, for the combination cells.
     rng = np.random.default_rng(11)
     for _ in range(1000):

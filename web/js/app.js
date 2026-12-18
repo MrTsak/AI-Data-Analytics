@@ -6,6 +6,7 @@ import { findingInputs, inputInSentence, renderAnalysisCharts, renderCompareChar
 import { CONTENT, powerOfTen } from './content.js';
 import { PARITY_CHECKS } from './checks.js';
 import { t, pick, pct, num, featureLabel, isGreek } from './i18n.js';
+import { markStarted, markReady, showFailure } from './shell.js';
 
 const FILES = ['summary', 'explore', 'clusters', 'models', 'model_lr', 'model_rf', 'model_gam', 'form', 'curves', 'importance'];
 // Background from published sources, shown apart from this dataset's own results.
@@ -32,7 +33,7 @@ const DEFAULT_NOTE = pick(
   'Οι στήλες δείχνουν το ποσοστό των εγγραφών με διαβήτη σε κάθε κατηγορία.',
 );
 
-const state = { data: null };
+const state = { data: null, ready: false };
 const $ = (sel) => document.querySelector(sel);
 // English model names inside sentences, and the English group labels for the cluster tags in clusters.json.
 const EN_GROUP = {
@@ -248,75 +249,45 @@ function setupPicker() {
   picker.addEventListener('change', renderExplore);
 }
 
-// ---------- theme ----------
-function currentTheme() {
-  const set = document.documentElement.dataset.theme;
-  if (set) return set;
-  return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
-function setupTheme() {
-  const btn = $('.theme-toggle');
-  const label = () => {
-    const text = currentTheme() === 'dark' ? t('Light') : t('Dark');
-    btn.textContent = text;
-    btn.setAttribute('aria-label', pick(`${text} theme`, text));
-  };
-  label();
-  btn.addEventListener('click', () => {
-    const next = currentTheme() === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem('theme', next); } catch (e) { /* storage unavailable */ }
-    label();
-    renderCharts();
-  });
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { label(); renderCharts(); });
-}
-
-// Narrow screens: the section links scroll sideways. A fade at an edge shows that more links lie that
-// way and disappears once that end is reached. Scrolling stays native, and keyboard focus is unaffected
-// (scroll-padding in styles.css keeps a focused link clear of the fade).
-function setupNavCue() {
-  const nav = $('.topbar nav');
-  if (!nav) return;
-  const update = () => {
-    const max = nav.scrollWidth - nav.clientWidth;
-    nav.classList.toggle('more-start', max > 1 && nav.scrollLeft > 1);
-    nav.classList.toggle('more-end', max > 1 && nav.scrollLeft < max - 1);
-  };
-  nav.addEventListener('scroll', update, { passive: true });
-  addEventListener('resize', update);
-  document.fonts?.ready.then(update);
-  update();
-}
-
 function debounce(fn, ms) {
   let timer;
   return (...a) => { clearTimeout(timer); timer = setTimeout(() => fn(...a), ms); };
 }
 
+// Both vendored libraries are classic scripts that run before this module. A missing one is a fatal failure.
+function requireLibraries() {
+  if (typeof globalThis.d3?.select !== 'function' || typeof globalThis.Plot?.plot !== 'function') {
+    throw new Error('A vendored chart library (d3 or Observable Plot) did not load.');
+  }
+}
+
+// I5D: the theme toggle, the overflow cue and the loading status are set up by shell.js before this module
+// runs. Any failure here (required data, a vendored library, initialisation or rendering) ends in the same
+// visitor-facing notice; the optional coverage file is handled inside loadData and is never fatal.
 async function init() {
-  setupNavCue();
   try {
+    requireLibraries();
     state.data = await loadData();
+    setupPicker();
+    renderText(state.data);
+    keepTermsTogether($('main'));
+    renderCharts();
+    $('#analysis').addEventListener('toggle', () => renderAnalysisCharts(state.data));
+    setupSensitivity(state.data);
+    setupPredictor(state.data);
   } catch (err) {
-    $('#load-error').hidden = false;
-    console.error(err);
+    showFailure(err);
     return;
   }
-  setupPicker();
-  setupTheme();
-  renderText(state.data);
-  keepTermsTogether($('main'));
-  renderCharts();
-  $('#analysis').addEventListener('toggle', () => renderAnalysisCharts(state.data));
-  setupSensitivity(state.data);
-  setupPredictor(state.data);
+  state.ready = true;
+  document.addEventListener('dashboard:theme', () => { if (state.ready) renderCharts(); });
   let lastWidth = innerWidth;
   addEventListener('resize', debounce(() => {
     if (innerWidth !== lastWidth) { lastWidth = innerWidth; renderCharts(); }
   }, 200));
+  markReady();
   document.dispatchEvent(new CustomEvent('dashboard:ready', { detail: state.data }));
 }
 
+markStarted();
 init();

@@ -1,11 +1,13 @@
 // The three-model predictor in the browser: every input updates all three rows at once with the
-// browser's own evaluators, the shown values follow the formatting and category rules, markers sit at
-// their exact positions (0% and 100% included), equal and nearly equal estimates stay readable, long
+// browser's own evaluators, the shown values follow the I5A formatting rules (exact 0% and 100% marked as
+// exact model outputs, near-saturated values never shown as 0% or 100%), the model disagreement is computed
+// from the unrounded estimates, markers sit at their exact positions (0% and 100% included), equal and
+// nearly equal estimates stay readable, no estimate categories or ranking badges are shown, long
 // names wrap without being cut off, and the controls work from the keyboard with visible focus and
 // accessible names, in both languages and themes. Runs in Chromium, Firefox and WebKit.
 //
-// Some checks need estimates the real models do not give (all three identical, exactly 0%, exactly on
-// a category edge). For those, the test serves stand-in models with a constant output through
+// Some checks need estimates the real models do not give (all three identical, all exactly 0%, values
+// just inside the formatting limits). For those, the test serves stand-in models with a constant output through
 // Playwright's request routing. The published model files are never changed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +17,7 @@ import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_PROFILE, predictLR, predictRF, predictGAM, vectorize, riskBand, bandEdges, displayPercent, clampInput } from '../../web/js/models.js';
+import { DEFAULT_PROFILE, predictLR, predictRF, predictGAM, vectorize, estimateParts, disagreement, clampInput } from '../../web/js/models.js';
 
 const require = createRequire(import.meta.url);
 let playwright;
@@ -49,17 +51,27 @@ const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url)));
 const MODEL = { lr: json('../../web/data/model_lr.json'), rf: json('../../web/data/model_rf.json'), gam: json('../../web/data/model_gam.json') };
 const META = json('../../web/data/models.json');
 const FORM = json('../../web/data/form.json');
-const prior = json('../../web/data/summary.json').positive_rate;
 const PREDICT = { lr: predictLR, rf: predictRF, gam: predictGAM };
 const KEYS = ['lr', 'rf', 'gam'];
 const NAME = Object.fromEntries(Object.entries(META.keys).map(([n, k]) => [k, n]));
 const LANG = {
-  en: { path: '', bands: { Low: 'Low', Moderate: 'Moderate', High: 'High' }, dec: (s) => s, other: 'el/' },
-  el: { path: 'el/', bands: { Low: 'Χαμηλή', Moderate: 'Μέτρια', High: 'Υψηλή' }, dec: (s) => s.replace('.', ','), other: '../' },
+  en: { path: '', dec: (s) => s, other: 'el/', roles: { lr: 'Linear baseline', rf: 'Tree ensemble', gam: 'Constrained additive model' },
+    exact: 'Exact model output', exactNote: "An exact 0% or 100% is a property of the model's output. It does not establish medical certainty.",
+    unit: 'percentage points', gapHeading: 'Model disagreement',
+    gapNote: 'The difference between the highest and lowest model estimates. This is not a measure of prediction uncertainty.' },
+  el: { path: 'el/', dec: (s) => s.replace('.', ','), other: '../', roles: { lr: 'Γραμμικό μοντέλο αναφοράς', rf: 'Σύνολο δέντρων αποφάσεων', gam: 'Προσθετικό μοντέλο με περιορισμούς' },
+    exact: 'Ακριβής τιμή εξόδου του μοντέλου', exactNote: 'Η ακριβής τιμή 0% ή 100% αποτελεί χαρακτηριστικό της εξόδου του μοντέλου και δεν συνεπάγεται ιατρική βεβαιότητα.',
+    unit: 'ποσοστιαίες μονάδες', gapHeading: 'Απόκλιση μεταξύ μοντέλων',
+    gapNote: 'Η διαφορά μεταξύ της υψηλότερης και της χαμηλότερης εκτίμησης των μοντέλων. Δεν αποτελεί μέτρο της αβεβαιότητας των προβλέψεων.' },
 };
 const shown = (p, lang) => {
-  const { prefix, hundredths } = displayPercent(p, prior);
-  return LANG[lang].dec(`${prefix}${(hundredths / 100).toFixed(2)}%`);
+  const e = estimateParts(p);
+  return LANG[lang].dec(`${e.prefix}${e.percent.toFixed(e.digits)}%`);
+};
+// Words that must not appear in the comparison: estimate categories and ranking or preference badges.
+const FORBIDDEN = {
+  en: /\b(low|moderate|high|preferred|recommended|best|most accurate|winner)\b/i,
+  el: /(χαμηλή|μέτρια|υψηλή|προτιμώμενο|προτεινόμενο|καλύτερο|ακριβέστερο)/i,
 };
 
 async function launchAll() {
@@ -102,10 +114,8 @@ async function open(browser, base, { lang = 'en', theme = 'light', width = 1280,
 const READ = () => {
   const text = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
   const track = document.querySelector('.scale-track').getBoundingClientRect();
-  const segments = [...document.querySelectorAll('.scale-track span')].map((s) => {
-    const r = s.getBoundingClientRect();
-    return { band: s.dataset.band, left: r.left, right: r.right, colour: getComputedStyle(s).backgroundColor };
-  });
+  const ink = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
+  const gap = document.querySelector('.disagreement');
   const rows = [...document.querySelectorAll('.readout')].map((row) => {
     const m = document.querySelector(`.marker.${row.dataset.key}`).getBoundingClientRect();
     const rr = row.getBoundingClientRect();
@@ -115,19 +125,29 @@ const READ = () => {
       name: row.querySelector('.readout-name').textContent,
       abbr: row.querySelector('.readout-abbr').textContent,
       value: row.querySelector('.readout-value').textContent,
-      band: row.dataset.band,
-      label: row.querySelector('.readout-band').textContent,
+      role: row.querySelector('.readout-role').textContent,
+      exact: !row.querySelector('.readout-exact').hidden && row.querySelector('.readout-exact').getClientRects().length > 0 ? row.querySelector('.readout-exact').textContent : null,
+      accName: row.getAttribute('aria-labelledby').split(' ').map((id) => document.getElementById(id).textContent).join(' '),
       colour: getComputedStyle(row.querySelector('.readout-value')).color,
+      ink: `rgb(${[1, 3, 5].map((i) => parseInt(ink.slice(i, i + 2), 16)).join(', ')})`,
+      border: getComputedStyle(row).borderLeftColor,
+      text: row.textContent,
       glyph: getComputedStyle(row.querySelector('.readout-id .glyph')).fill,
       laneGlyph: getComputedStyle(document.querySelector(`.marker.${row.dataset.key} .glyph`)).fill,
       shape: row.querySelector('.readout-id .glyph').firstElementChild.tagName,
-      marker: { x: m.left + m.width / 2, y: m.top + m.height / 2, left: m.left, right: m.right, top: m.top, bottom: m.bottom, band: document.querySelector(`.marker.${row.dataset.key}`).dataset.band },
+      marker: { x: m.left + m.width / 2, y: m.top + m.height / 2, left: m.left, right: m.right, top: m.top, bottom: m.bottom },
       nameBox: text(row.querySelector('.readout-name')),
       row: { left: rr.left, right: rr.right, top: rr.top, bottom: rr.bottom },
     };
   });
   const plot = document.querySelector('.scale-plot').getBoundingClientRect();
-  return { track: { left: track.left, right: track.right, width: track.width }, plot: { left: plot.left, right: plot.right }, segments, rows,
+  const note = document.querySelector('#exact-note');
+  return { track: { left: track.left, right: track.right, width: track.width }, plot: { left: plot.left, right: plot.right }, rows,
+    exactNote: note.hidden || !note.getClientRects().length ? null : note.textContent,
+    gap: { heading: gap.querySelector('h4').textContent, value: gap.querySelector('.disagreement-value').textContent, note: gap.querySelector('.disagreement-note').textContent,
+      raw: Number(gap.dataset.value), visible: gap.getClientRects().length > 0, colour: getComputedStyle(gap.querySelector('.disagreement-value')).color },
+    comparison: document.querySelector('.comparison').textContent,
+    categories: document.querySelectorAll('[data-band], .readout-band, .scale-labels').length,
     scaleLabel: document.querySelector('.scale').getAttribute('aria-label'), csp: window.__csp };
 };
 
@@ -149,20 +169,39 @@ async function expected(page) {
 }
 
 function checkShown(s, probs, lang, where) {
+  const L = LANG[lang];
   assert.deepEqual(s.rows.map((r) => r.key), KEYS, `${where}: rows in the fixed order`);
   for (const r of s.rows) {
     const prob = probs[r.key];
-    const band = riskBand(prob, prior);
-    const seg = s.segments.find((g) => g.band === band);
+    const isExact = prob === 0 || prob === 1;
     assert.equal(r.value, shown(prob, lang), `${where}: ${r.key} value`);
-    assert.equal(r.band, band, `${where}: ${r.key} category`);
-    assert.ok(r.label.startsWith(LANG[lang].bands[band]), `${where}: ${r.key} label "${r.label}"`);
-    assert.equal(r.colour, seg.colour, `${where}: ${r.key} colour`);
-    assert.equal(r.marker.band, band, `${where}: ${r.key} marker category`);
+    // Exact 0% or 100% only for an exact output; a near-saturated output never shows 0% or 100%.
+    if (!isExact) assert.doesNotMatch(r.value, /^(0|100)%$/, `${where}: ${r.key} near-saturated value shown as exact`);
+    assert.equal(r.exact, isExact ? L.exact : null, `${where}: ${r.key} exact-output descriptor`);
+    if (!isExact) assert.ok(!r.text.includes(L.exact), `${where}: ${r.key} carries a hidden descriptor`);
+    assert.equal(r.accName, [r.name, r.value, r.role, ...(isExact ? [L.exact] : [])].join(' '), `${where}: ${r.key} accessible name`);
+    assert.equal(r.role, L.roles[r.key], `${where}: ${r.key} role`);
+    assert.equal(r.colour, r.ink, `${where}: ${r.key} value in the neutral text colour`);
+    assert.equal(r.border, r.glyph, `${where}: ${r.key} card border in the model's colour`);
     assert.ok(Math.abs(r.marker.x - (s.track.left + prob * s.track.width)) <= 1, `${where}: ${r.key} marker at ${r.marker.x}, want ${s.track.left + prob * s.track.width}`);
-    assert.ok(r.marker.x >= seg.left - 0.5 && r.marker.x <= seg.right + 0.5, `${where}: ${r.key} marker outside its segment`);
     assert.ok(r.marker.left >= s.plot.left - 0.5 && r.marker.right <= s.plot.right + 0.5, `${where}: ${r.key} marker clipped`);
   }
+  const anyExact = KEYS.some((k) => probs[k] === 0 || probs[k] === 1);
+  assert.equal(s.exactNote, anyExact ? L.exactNote : null, `${where}: exact-output explanation`);
+  // Disagreement: always shown, from the unrounded estimates, two decimals, in percentage points.
+  const gap = disagreement(probs);
+  assert.ok(s.gap.visible, `${where}: disagreement shown`);
+  assert.equal(s.gap.heading, L.gapHeading);
+  assert.equal(s.gap.note, L.gapNote);
+  // The fixture's recorded scikit-learn outputs can differ from the browser's by ~1e-9 (models.test.mjs).
+  assert.ok(Math.abs(s.gap.raw - gap) < 1e-6, `${where}: disagreement ${s.gap.raw}, want ${gap}`);
+  // I5B display rule, from the page's own raw value: exactly 0 -> 0.00, below 0.01 -> <0.01, else two decimals.
+  const gapShown = s.gap.raw === 0 ? '0.00' : s.gap.raw < 0.01 ? '<0.01' : s.gap.raw.toFixed(2);
+  assert.equal(s.gap.value, `${L.dec(gapShown)} ${L.unit}`, `${where}: disagreement text`);
+  assert.equal(s.gap.colour, s.rows[0].ink, `${where}: disagreement in the neutral text colour`);
+  // No estimate categories and no ranking or preference badges anywhere in the comparison.
+  assert.equal(s.categories, 0, `${where}: category elements`);
+  assert.doesNotMatch(s.comparison, FORBIDDEN[lang], `${where}: category or ranking words`);
   for (let i = 1; i < s.rows.length; i++) {
     assert.ok(s.rows[i].marker.top >= s.rows[i - 1].marker.bottom - 0.5, `${where}: ${s.rows[i - 1].key} and ${s.rows[i].key} markers overlap`);
   }
@@ -259,17 +298,61 @@ test('the original glucose and HbA1c scenarios, and their transition boundaries'
   }
 }));
 
-test('markers at exactly 0% and 100%, identical and nearly identical estimates, and category edges', { skip, timeout: 400000 }, withBrowsers(async (browser, base, name) => {
-  const edges = bandEdges(prior);
+test('the published models: Random Forest exactly 0% and 100%, near-saturated estimates and large disagreement', { skip, timeout: 300000 }, withBrowsers(async (browser, base, name) => {
+  // Synthetic inputs on the default profile (I5A-0 scenarios). The raw outputs come from the published
+  // model files through the same evaluators; nothing is rounded before the comparison.
+  const CASES = [
+    ['RF exactly 0%', { HbA1c_level: 4.0, blood_glucose_level: 90 }, { rf: 0 }, ['<0.01%', '0%', '<0.01%']],
+    ['RF exactly 100%', { HbA1c_level: 7.0, blood_glucose_level: 140 }, { rf: 1 }, ['8.23%', '100%', '97.51%']],
+    ['near saturation', { HbA1c_level: 9.0, blood_glucose_level: 300 }, { rf: 1 }, null],
+    ['never-observed pair', { HbA1c_level: 7.0, blood_glucose_level: 90 }, {}, null],
+  ];
+  for (const lang of ['en', 'el']) {
+    for (const width of [1280, 360]) {
+      const { ctx, page, problems } = await open(browser, base, { lang, width });
+      await page.waitForSelector('.readout-value', { timeout: 15000 });
+      for (const [what, input, exact, values] of CASES) {
+        for (const [f, v] of Object.entries(input)) await page.fill(`#in-${f}`, String(v));
+        const probs = await expected(page);
+        for (const [k, v] of Object.entries(exact)) assert.equal(probs[k], v, `${what}: ${k} raw output`);
+        const s = await page.evaluate(READ);
+        const where = `${name} ${lang} ${width}px ${what}`;
+        checkShown(s, probs, lang, where);
+        if (values) assert.deepEqual(s.rows.map((r) => r.value), values.map(LANG[lang].dec), `${where}: values`);
+        if (what === 'RF exactly 0%') {
+          // I5B: the raw disagreement (about 0.0018 points) is not zero, so it is shown as <0.01 (never 0.00), in
+          // the visible text and in the announcement; data-value keeps the raw number.
+          assert.ok(s.gap.raw > 0 && s.gap.raw < 0.01, `${where}: raw disagreement ${s.gap.raw}`);
+          assert.equal(s.gap.value, `${LANG[lang].dec('<0.01')} ${LANG[lang].unit}`, `${where}: disagreement text`);
+          await page.waitForFunction((t) => document.querySelector('#predict-summary').textContent.includes(t), `${LANG[lang].gapHeading}: ${LANG[lang].dec('<0.01')} ${LANG[lang].unit}`, { timeout: 5000 });
+        }
+        if (what === 'near saturation') {
+          // GAM is above 99.99% but below 1: never shown as 100%, never marked exact.
+          assert.ok(probs.gam > 0.9999 && probs.gam < 1, `${where}: GAM ${probs.gam}`);
+          assert.equal(s.rows[2].value, '>' + LANG[lang].dec('99.99%'));
+        }
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, `${where}: page wider than the screen`);
+      }
+      assert.deepEqual(problems, [], `${name} ${lang} ${width}: errors`);
+      await ctx.close();
+    }
+  }
+}));
+
+test('exact 0% and 100%, near-saturated values, identical and nearly identical estimates, and zero disagreement', { skip, timeout: 400000 }, withBrowsers(async (browser, base, name) => {
   const sets = [
     ['all exactly 0%', { lr: 0, rf: 0, gam: 0 }],
     ['all exactly 100%', { lr: 1, rf: 1, gam: 1 }],
     ['identical 50%', { lr: 0.5, rf: 0.5, gam: 0.5 }],
-    ['identical at the Moderate edge', { lr: edges.Moderate, rf: edges.Moderate, gam: edges.Moderate }],
     ['nearly identical', { lr: 0.3, rf: 0.3001, gam: 0.3002 }],
     ['ends and middle', { lr: 0, rf: 1, gam: 0.5 }],
-    ['just below the edges', { lr: edges.Moderate - 1e-6, rf: edges.High - 1e-9, gam: edges.High - 0.00004 }],
-    ['at the edges', { lr: edges.High, rf: edges.Moderate, gam: edges.High }],
+    ['near both ends', { lr: 0.00004, rf: 0.99999, gam: 0.0001 }],
+    ['near 100% and exactly 0%', { lr: 0.9999, rf: 0, gam: 0.99995 }],
+    ['at the dataset rate', { lr: 0.0882, rf: 0.0882, gam: 0.0882 }],
+    // I5B disagreement display: a tiny positive difference (shown <0.01) and one just above the 0.01 boundary
+    // (shown 0.01). The stand-ins reproduce a value only to ~1e-12, so the exact boundary is tested in models.test.mjs.
+    ['tiny positive disagreement', { lr: 0.3, rf: 0.3, gam: 0.30000001 }],
+    ['disagreement just above the 0.01 boundary', { lr: 0.3, rf: 0.3, gam: 0.30011 }],
   ];
   for (const lang of ['en', 'el']) {
     for (const theme of ['light', 'dark']) {
@@ -291,7 +374,11 @@ test('markers at exactly 0% and 100%, identical and nearly identical estimates, 
           checkShown(s, probs, lang, where);
           if (what.startsWith('all exactly 0')) for (const r of s.rows) assert.ok(Math.abs(r.marker.x - s.track.left) <= 0.5, `${where}: ${r.key} not at 0%`);
           if (what.startsWith('all exactly 100')) for (const r of s.rows) assert.ok(Math.abs(r.marker.x - s.track.right) <= 0.5, `${where}: ${r.key} not at 100%`);
-          if (what.startsWith('identical') || what.startsWith('all')) {
+          if (new Set(KEYS.map((k) => probs[k])).size === 1) assert.equal(s.gap.raw, 0, `${where}: zero disagreement`);
+          if (what.startsWith('tiny')) assert.ok(s.gap.raw > 0 && s.gap.value.startsWith(LANG[lang].dec('<0.01')), `${where}: ${s.gap.value}`);
+          if (what.includes('0.01 boundary')) assert.ok(s.gap.raw > 0.01 && s.gap.value.startsWith(LANG[lang].dec('0.01')), `${where}: ${s.gap.value}`);
+          if (new Set(KEYS.map((k) => probs[k])).size === 1) assert.ok(s.gap.value.startsWith(LANG[lang].dec('0.00')), `${where}: ${s.gap.value}`);
+          if (what.startsWith('identical') || what.startsWith('all') || what.startsWith('at the')) {
             const xs = s.rows.map((r) => r.marker.x);
             assert.ok(Math.max(...xs) - Math.min(...xs) <= 0.5, `${where}: identical estimates drawn at different positions`);
           }
@@ -319,7 +406,7 @@ test('long Greek model names wrap inside their rows and are never cut off', { sk
         assert.ok(r.nameBox.left >= r.row.left && r.nameBox.right <= r.row.right + 0.5, `${where}: ${r.key} name outside its row`);
         assert.ok(r.nameBox.bottom <= r.row.bottom, `${where}: ${r.key} name below its row`);
       }
-      const cut = await page.evaluate(() => [...document.querySelectorAll('.readout-name, .readout-value, .readout-band')]
+      const cut = await page.evaluate(() => [...document.querySelectorAll('.readout-name, .readout-value, .readout-role, .readout-exact')]
         .filter((e) => e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === 'ellipsis').map((e) => e.className));
       assert.deepEqual(cut, [], `${where}: cut-off text`);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, `${where}: page wider than the screen`);
@@ -335,17 +422,24 @@ test('keyboard use, focus, accessible names, identity without colour, and langua
     await page.waitForSelector('.readout-value', { timeout: 15000 });
     const where = `${name} ${lang}`;
 
-    // Each row is a group named by its own visible text: model, estimate and category.
+    // Each row is a group named by its own visible text: model, estimate and role.
     for (const k of KEYS) {
       const row = page.locator(`.readout[data-key="${k}"]`);
       const label = await row.evaluate((r) => r.getAttribute('aria-labelledby').split(' ').map((id) => document.getElementById(id).textContent).join(' '));
-      const visible = await row.evaluate((r) => ['.readout-name', '.readout-value', '.readout-band'].map((s) => r.querySelector(s).textContent).join(' '));
+      const visible = await row.evaluate((r) => ['.readout-name', '.readout-value', '.readout-role'].map((s) => r.querySelector(s).textContent).join(' '));
       assert.equal(label, visible, `${where}: ${k} row name`);
       assert.equal(await page.getByRole('group', { name: label, exact: true }).count(), 1, `${where}: ${k} group by name`);
     }
-    // The decorative shapes and lane names are hidden from assistive technology; the scale has one description.
-    assert.equal(await page.locator('.readout .glyph:not([aria-hidden="true"]), .lane-ids:not([aria-hidden="true"]), .lanes:not([aria-hidden="true"])').count(), 0, `${where}: hidden decorations`);
+    // The decorative shapes, lane names, ticks and lines are hidden from assistive technology; the scale has
+    // one description, which includes the dataset reference rate.
+    assert.equal(await page.locator('.readout .glyph:not([aria-hidden="true"]), .lane-ids:not([aria-hidden="true"]), .lanes:not([aria-hidden="true"]), .scale-ticks:not([aria-hidden="true"]), .scale-track:not([aria-hidden="true"]), .scale-key-line:not([aria-hidden="true"])').count(), 0, `${where}: hidden decorations`);
     assert.equal(await page.getAttribute('.scale', 'role'), 'img');
+    assert.match(await page.getAttribute('.scale', 'aria-label'), lang === 'en' ? /Dataset positive-label rate: 8\.82%$/ : /Ποσοστό θετικών καταγραφών στο σύνολο δεδομένων: 8,82%$/);
+    assert.equal(await page.getAttribute('.comparison', 'role'), 'group');
+    assert.equal(await page.getAttribute('.disagreement', 'role'), 'group');
+    // The announcement (after the inputs settle) includes the disagreement.
+    await page.waitForFunction(() => document.querySelector('#predict-summary').textContent.length > 0, null, { timeout: 5000 });
+    assert.match(await page.textContent('#predict-summary'), lang === 'en' ? /Model disagreement: \d+\.\d\d percentage points/ : /Απόκλιση μεταξύ μοντέλων: \d+,\d\d ποσοστιαίες μονάδες/);
     assert.equal(await page.locator('#predict-summary[role="status"][aria-live="polite"]').count(), 1);
 
     // Identity never relies on colour alone: a different shape and abbreviation for each model, in the rows and the lanes.
@@ -377,7 +471,7 @@ test('keyboard use, focus, accessible names, identity without colour, and langua
     assert.notEqual(await page.textContent('.readout[data-key="gam"] .readout-value'), v0, `${where}: keyboard changes the estimates`);
     assert.equal(await page.locator('.readout[tabindex], .scale[tabindex], .marker[tabindex]').count(), 0, `${where}: no extra tab stops`);
 
-    // Theme switching: model and category colours follow the theme; rows and segments still agree.
+    // Theme switching: model colours follow the theme; rows, scale and disagreement still agree.
     const lightColours = s.rows.map((r) => r.glyph);
     await page.click('.theme-toggle');
     const d = await page.evaluate(READ);

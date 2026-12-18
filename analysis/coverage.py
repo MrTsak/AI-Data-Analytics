@@ -1,7 +1,8 @@
-"""Aggregate training-data coverage metadata for the future coverage indicator (export coverage-v1).
+"""Aggregate training-data coverage metadata for the coverage panel (export coverage-v1, plus laboratory pairs).
 
 Everything is computed from the training partition only. The export holds thresholded flags and value
-lists, never individual records and never a count of records in a combination cell.
+lists, never individual records and never a count of records in a coarse combination cell (record counts are
+exported only for exact laboratory pairs, below).
 
 Statuses
 --------
@@ -22,6 +23,13 @@ otherwise "unsupported".
 Combinations: a coarse cell of age band x BMI band x glucose range x HbA1c range x hypertension x heart
 disease. Cells with at least `k_anonymity` training records are listed; every other cell (including
 empty ones) is "poorly represented". Counts are never exported.
+
+Laboratory pairs (added in I5B, additive to coverage-v1): every exact HbA1c x blood-glucose pair that occurs
+in the training partition, with the number of training records holding it. A pair is keyed by the two
+values' canonical decimal strings, "<HbA1c>|<glucose>" (see `canonical_value`), so lookups compare values
+exactly: an input is never rounded or moved to a nearby recorded value. Counts from 1 to 9 would be
+exported as "<10" (no pair in this dataset has fewer than 27 records). No outcome count or rate is exported
+for a pair, and no record.
 
 Transition rule (minimum support)
 ---------------------------------
@@ -172,7 +180,42 @@ def build_coverage(X_train: pd.DataFrame, y_train, rules: dict, form: dict) -> d
         * (len(layout["hba1c_regimes"]) + 1) * 4
     out["combinations"] = {"layout": layout, "cells": n_cells,
                            "well_represented": [int(i) for i in counts[counts >= rules["k_anonymity"]].index]}
+    out["pairs"] = {"key": "canonical HbA1c|blood glucose (shortest round-trip decimals, exact match)",
+                    "small_count": f"<{SMALL_COUNT}", "counts": pair_counts(X_train)}
     return out
+
+
+def canonical_value(x) -> str:
+    """Shortest round-trip decimal string of a float, without a trailing ".0": 140.0 -> "140", 6.6 -> "6.6".
+    The same string as JavaScript's String(x) for every value the form can produce (no exponent form)."""
+    x = float(x)
+    if not math.isfinite(x):
+        raise ValueError(f"not a finite laboratory value: {x!r}")
+    r = repr(x)
+    if "e" in r or "E" in r:
+        raise ValueError(f"laboratory value outside the canonical decimal range: {r}")
+    return r[:-2] if r.endswith(".0") else r
+
+
+def pair_key(hba1c, glucose) -> str:
+    return f"{canonical_value(hba1c)}|{canonical_value(glucose)}"
+
+
+SMALL_COUNT = 10
+
+
+def pair_counts(X: pd.DataFrame) -> dict:
+    """Training records per exact (HbA1c, glucose) pair, sorted by HbA1c then glucose. Counts below 10 are "<10"."""
+    t = X.groupby([HBA1C, GLUCOSE]).size().sort_index()
+    return {pair_key(h, g): (int(n) if n >= SMALL_COUNT else f"<{SMALL_COUNT}") for (h, g), n in t.items() if n > 0}
+
+
+def pair_status(cov: dict, hba1c: float, glucose: float) -> dict:
+    """Exact joint support of the two laboratory values (no tolerance, no rounding)."""
+    recorded = lambda f, x: canonical_value(x) in {canonical_value(v) for v in cov["lab"][f]["values"]}
+    count = cov["pairs"]["counts"].get(pair_key(hba1c, glucose))
+    return {"hba1c_recorded": recorded(HBA1C, hba1c), "glucose_recorded": recorded(GLUCOSE, glucose),
+            "recorded_together": count is not None, "records": count}
 
 
 def _dense_status(cov: dict, f: str, x: float) -> str:
@@ -188,8 +231,11 @@ def _dense_status(cov: dict, f: str, x: float) -> str:
 def lab_status(cov: dict, f: str, x: float) -> dict:
     lab = cov["lab"][f]
     v = lab["values"]
+    # Exact-value membership (I5B correction U3): a value counts as recorded only when it equals a recorded
+    # training value, the same rule as pair_status. No tolerance, no rounding: any other value inside the
+    # recorded range falls in the gap between its two neighbouring recorded values.
     for value in v:
-        if abs(x - value) < 1e-9:
+        if x == value:
             return {"status": "sparse value" if value in lab["sparse_values"] else "observed",
                     "isolated": value in lab["isolated_values"]}
     if x < v[0] or x > v[-1]:
@@ -209,4 +255,5 @@ def assess(cov: dict, x) -> dict:
         "age": _dense_status(cov, "age", x["age"]),
         "bmi": _dense_status(cov, "bmi", x["bmi"]),
         "combination": "well represented" if cell in set(cov["combinations"]["well_represented"]) else "poorly represented",
+        "pair": pair_status(cov, x[HBA1C], x[GLUCOSE]),
     }
