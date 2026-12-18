@@ -4,29 +4,14 @@
 
 [![Tests](https://github.com/MrTsak/AI-Data-Analytics/actions/workflows/tests.yml/badge.svg)](https://github.com/MrTsak/AI-Data-Analytics/actions/workflows/tests.yml)
 
+**[Live application — English](https://tsakioan.com/projects/diabetes/) · [Live application — Ελληνικά](https://tsakioan.com/projects/diabetes/el/)**
+
 Originally developed in 2025 as a CustomTkinter application for a Gatehouse Awards qualification, this project was rebuilt and extended in 2026 into a reproducible machine learning and interactive data analytics application. It explores a diabetes dataset, compares three predictive models and demonstrates how their estimates respond to different input values.
 
 The application combines Python-based data analysis and model development with client-side JavaScript inference, interactive visualisations and a lightweight local launcher. The web and offline versions use the same frozen model artifacts and do not require access to the original dataset during normal use.
 
 > [!IMPORTANT]
 > This project is intended exclusively for educational and technical demonstration purposes. Its model estimates are not clinically validated and must not be used for medical diagnosis or clinical decision-making.
-
-## Contents
-
-- [At a glance](#at-a-glance)
-- [Live demonstration and screenshots](#live-demonstration-and-screenshots)
-- [Getting started](#getting-started)
-- [Features and analytical findings](#features-and-analytical-findings)
-- [Model performance](#model-performance)
-- [Data preparation and methodology](#data-preparation-and-methodology)
-- [Offline application and performance](#offline-application-and-performance)
-- [Architecture and technology stack](#architecture-and-technology-stack)
-- [Testing and reproducibility](#testing-and-reproducibility)
-- [Repository structure](#repository-structure)
-- [Project history](#project-history)
-- [Limitations and responsible use](#limitations-and-responsible-use)
-- [Dataset attribution](#dataset-attribution)
-- [Licence and third-party notices](#licence-and-third-party-notices)
 
 ## At a glance
 
@@ -43,14 +28,27 @@ The application combines Python-based data analysis and model development with c
 
 No single model is presented as the best: the Random Forest and the GAM perform similarly, and each leads on different metrics (see [Model performance](#model-performance)).
 
+<img src="docs/screenshots/overview-light.png" alt="The application's opening section in the light theme, with navigation links, the question &quot;What does the data show about diabetes?&quot;, a summary of the three predictive models and a disclaimer that the project is not intended for medical use.">
+
+## Contents
+
+- [Live demonstration and screenshots](#live-demonstration-and-screenshots)
+- [Getting started](#getting-started)
+- [Features and analytical findings](#features-and-analytical-findings)
+- [Model performance](#model-performance)
+- [Data preparation and methodology](#data-preparation-and-methodology)
+- [Offline application and performance](#offline-application-and-performance)
+- [Architecture and technology stack](#architecture-and-technology-stack)
+- [Testing and reproducibility](#testing-and-reproducibility)
+- [Repository structure](#repository-structure)
+- [Project history](#project-history)
+- [Limitations and responsible use](#limitations-and-responsible-use)
+- [Dataset attribution](#dataset-attribution)
+- [Licence and third-party notices](#licence-and-third-party-notices)
+
 ## Live demonstration and screenshots
 
-- [Live application (English)](https://tsakioan.com/projects/diabetes/)
-- [Live application (Greek)](https://tsakioan.com/projects/diabetes/el/)
-
 The hosted application runs entirely in the browser. No installation is required.
-
-<img src="docs/screenshots/overview-light.png" alt="The application's opening section in the light theme, with navigation links, the question &quot;What does the data show about diabetes?&quot;, a summary of the three predictive models and a disclaimer that the project is not intended for medical use.">
 
 <img src="docs/screenshots/predictor-coverage-dark.png" width="560" alt="The model-estimate results and training-data coverage notice in the dark theme for a synthetic profile with HbA1c 6.7% and blood glucose 170 mg/dL. Logistic Regression estimates 10.88%, Random Forest 2.08% and the Generalised Additive Model 30.91%. The notice explains that both input values fall in ranges with no training observations.">
 
