@@ -28,7 +28,7 @@ matplotlib==3.11.2
     #   seaborn
 narwhals==2.31.0
     # via scikit-learn
-numpy==2.5.5
+numpy==2.6.0
     # via
     #   -r requirements.txt
     #   contourpy
